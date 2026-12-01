@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.Core.Items;
 using Game.Core.Stats;
 
 namespace Game.Core.Data
@@ -22,14 +23,18 @@ namespace Game.Core.Data
         /// <summary>Item classes (ring, body_armour, gem_cluster...). One per base.</summary>
         public IdRegistry ItemClasses { get; }
 
+        /// <summary>Item base types: class, item tags, drop level and fixed implicits.</summary>
+        public ItemBaseRegistry ItemBases { get; }
+
         internal GameData(TagRegistry tags, StatRegistry stats, IReadOnlyList<StatGrant> characterBase,
-                          TagRegistry itemTags, IdRegistry itemClasses)
+                          TagRegistry itemTags, IdRegistry itemClasses, ItemBaseRegistry itemBases)
         {
             Tags = tags;
             Stats = stats;
             CharacterBase = characterBase;
             ItemTags = itemTags;
             ItemClasses = itemClasses;
+            ItemBases = itemBases;
         }
 
         /// <summary>Adds the character base grants to a collection under <see cref="CharacterBaseSource"/>.</summary>
@@ -47,8 +52,8 @@ namespace Game.Core.Data
 
     /// <summary>
     /// Loads every data domain in dependency order: tags, stats (which resolve "requires"
-    /// against the tags), the character base (grants checked against the stats), then
-    /// item tags and item classes.
+    /// against the tags), the character base (grants checked against the stats),
+    /// item tags, item classes, then item bases (checked against classes, item tags and stats).
     /// The single entry point for the game, server, tools and tests.
     /// </summary>
     /// <remarks>
@@ -63,6 +68,7 @@ namespace Game.Core.Data
         public const string CharactersFolder = "characters";
         public const string ItemTagsFolder = "item_tags";
         public const string ItemClassesFolder = "item_classes";
+        public const string ItemBasesFolder = "item_bases";
 
         /// <summary>
         /// Loads using a function that returns the files in one domain folder
@@ -79,7 +85,8 @@ namespace Game.Core.Data
             TagRegistry itemTags = TagDataLoader.Load(Read(readFolder, ItemTagsFolder), "Item tag");
             var itemClasses = new IdRegistry("item class",
                 IdListLoader.Load(Read(readFolder, ItemClassesFolder), "classes", "item class", "Item class"));
-            return new GameData(tags, stats, characterBase, itemTags, itemClasses);
+            ItemBaseRegistry itemBases = ItemBaseLoader.Load(Read(readFolder, ItemBasesFolder), itemClasses, itemTags, stats);
+            return new GameData(tags, stats, characterBase, itemTags, itemClasses, itemBases);
         }
 
         /// <summary>Loads from a data folder on disk (tests, tools, server, desktop builds).</summary>

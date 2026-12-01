@@ -1,0 +1,22 @@
+{
+  "bases": [
+    {
+      "id": "plate_vest",
+      "class": "body_armour",
+      "tags": ["body_armour", "armour", "str_armour"],
+      "drop_level": 1
+    },
+    {
+      "id": "shabby_jerkin",
+      "class": "body_armour",
+      "tags": ["body_armour", "armour", "dex_armour"],
+      "drop_level": 1
+    },
+    {
+      "id": "simple_robe",
+      "class": "body_armour",
+      "tags": ["body_armour", "armour", "int_armour"],
+      "drop_level": 1
+    }
+  ]
+}

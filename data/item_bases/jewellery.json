@@ -1,0 +1,27 @@
+{
+  "bases": [
+    {
+      "id": "iron_ring",
+      "class": "ring",
+      "tags": ["ring", "jewellery"],
+      "drop_level": 1,
+      "implicits": [{ "stat": "physical_damage", "min": 1, "max": 4 }]
+    },
+
+    {
+      "id": "coral_ring",
+      "class": "ring",
+      "tags": ["ring", "jewellery"],
+      "drop_level": 1,
+      "implicits": [{ "stat": "maximum_life", "value": 20 }]
+    },
+
+    {
+      "id": "leather_belt",
+      "class": "belt",
+      "tags": ["belt", "jewellery"],
+      "drop_level": 8,
+      "implicits": [{ "stat": "maximum_life", "value": 25 }]
+    }
+  ]
+}

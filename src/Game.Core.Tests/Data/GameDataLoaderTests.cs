@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Game.Core.Data;
+using Game.Core.Items;
 using Game.Core.Stats;
 using NUnit.Framework;
 
@@ -25,6 +26,9 @@ namespace Game.Core.Tests.Data
 
         private const string ItemTags = "{'tags': ['ring', 'jewellery']}";
         private const string ItemClasses = "{'classes': ['ring', 'amulet']}";
+        private const string ItemBases =
+            "{'bases': [{'id': 'coral_ring', 'class': 'ring', 'tags': ['ring', 'jewellery'], 'drop_level': 1, " +
+            "'implicits': [{'stat': 'life', 'value': 20}]}]}";
 
         private const string Base =
             "{'grants': [" +
@@ -60,7 +64,8 @@ namespace Game.Core.Tests.Data
                 .With("stats", "core.json", Stats)
                 .With("characters", "base.json", Base)
                 .With("item_tags", "core.json", ItemTags)
-                .With("item_classes", "core.json", ItemClasses);
+                .With("item_classes", "core.json", ItemClasses)
+                .With("item_bases", "rings.json", ItemBases);
 
         [Test]
         public void LoadsDomainsInOrder_AndResolvesRequires()
@@ -69,10 +74,14 @@ namespace Game.Core.Tests.Data
 
             GameData data = GameDataLoader.Load(fake.Read);
 
-            Assert.That(fake.Reads, Is.EqualTo(new[] { "tags", "stats", "characters", "item_tags", "item_classes" }));
+            Assert.That(fake.Reads, Is.EqualTo(new[] { "tags", "stats", "characters", "item_tags", "item_classes", "item_bases" }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
             Assert.That(data.ItemTags.All, Is.EqualTo(new[] { "jewellery", "ring" }));
             Assert.That(data.ItemClasses.All, Is.EqualTo(new[] { "amulet", "ring" }));
+            ItemBaseDefinition ring = data.ItemBases[data.ItemBases.GetIndex("coral_ring")];
+            Assert.That(ring.ClassIndex, Is.EqualTo(data.ItemClasses.GetIndex("ring")));
+            Assert.That(ring.Tags, Is.EqualTo(data.ItemTags.ToSet("ring", "jewellery")));
+            Assert.That(ring.Implicits[0].StatIndex, Is.EqualTo(data.Stats.GetIndex("life")));
             StatDefinition def = data.Stats[data.Stats.GetIndex("projectile_damage_inc")];
             Assert.That(def.Requires, Is.EqualTo(data.Tags.ToSet("projectile")));
             Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
@@ -190,6 +199,17 @@ namespace Game.Core.Tests.Data
         }
 
         [Test]
+        public void ItemBaseErrors_AreReported()
+        {
+            FakeFolders fake = Valid().With("item_bases", "bad.json", "{'bases': [{'id': 'r', 'class': 'amulet', 'drop_level': 1, 'tags': ['amulet']}]}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Item base data"));
+            Assert.That(ex.Errors[0], Does.StartWith("item_bases/bad.json").And.Contain("unknown item tag 'amulet'"));
+        }
+
+        [Test]
         public void EmptyFolders_GiveEmptyData()
         {
             GameData data = GameDataLoader.Load(new FakeFolders().Read);
@@ -199,6 +219,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.CharacterBase, Is.Empty);
             Assert.That(data.ItemTags.Count, Is.EqualTo(0));
             Assert.That(data.ItemClasses.Count, Is.EqualTo(0));
+            Assert.That(data.ItemBases.Count, Is.EqualTo(0));
         }
 
         [Test]
@@ -236,6 +257,7 @@ namespace Game.Core.Tests.Data
                 Write(root, "characters/base.json", Base);
                 Write(root, "item_tags/core.json", ItemTags);
                 Write(root, "item_classes/core.json", ItemClasses);
+                Write(root, "item_bases/rings.json", ItemBases);
 
                 GameData data = GameDataLoader.LoadFromDisk(root);
 
@@ -268,6 +290,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.CharacterBase, Is.Not.Empty);
             Assert.That(data.ItemTags.Count, Is.GreaterThan(0));
             Assert.That(data.ItemClasses.Count, Is.GreaterThan(0));
+            Assert.That(data.ItemBases.Count, Is.GreaterThan(0));
 
             var stats = new StatCollection(data.Stats);
             data.ApplyCharacterBase(stats);

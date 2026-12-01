@@ -1,0 +1,16 @@
+{
+  "bases": [
+    {
+      "id": "rusted_hatchet",
+      "class": "one_hand_axe",
+      "tags": ["weapon", "axe", "one_hand"],
+      "drop_level": 1
+    },
+    {
+      "id": "crude_bow",
+      "class": "bow",
+      "tags": ["weapon", "bow", "two_hand"],
+      "drop_level": 1
+    }
+  ]
+}
