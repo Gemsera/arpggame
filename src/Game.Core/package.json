@@ -1,5 +1,5 @@
 {
-  "name": "com.yourgame.core",
+  "name": "com.arpg.core",
   "version": "0.1.0",
   "displayName": "Game Core",
   "description": "Shared game logic: stats, items, crafting, loot.",
