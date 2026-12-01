@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using Game.Core.Data;
 using Game.Core.Items;
+using Game.Core.Loot;
 using Game.Core.Stats;
 using NUnit.Framework;
 
@@ -32,6 +33,12 @@ namespace Game.Core.Tests.Data
             "{'mods': [{'id': 'flat_life', 'tags': ['life'], 'categories': ['life'], 'sources': ['forge', 'drop']," +
             " 'spawn': [{'tag': 'ring', 'weight': 1000}]," +
             " 'tiers': [{'level': 1, 'grants': [{'stat': 'life', 'roll': [10, 19]}]}]}]}";
+
+        private const string DropRatesJson =
+            "{'monster_rarities': {" +
+            "'normal': {'items': 0.2, 'mod_counts': [1]}, 'magic': {'items': 0.5, 'mod_counts': [1]}," +
+            "'rare': {'items': 1, 'mod_counts': [1]}, 'unique': {'items': 5, 'mod_counts': [1]}}," +
+            " 'mod_caps': [1], 'max_quantity_bonus': 100, 'max_rarity_bonus': 100}";
 
         private const string ItemBases =
             "{'bases': [{'id': 'coral_ring', 'class': 'ring', 'tags': ['ring', 'jewellery'], 'drop_level': 1, " +
@@ -75,7 +82,8 @@ namespace Game.Core.Tests.Data
                 .With("item_bases", "rings.json", ItemBases)
                 .With("mod_tags", "core.json", ModTags)
                 .With("mod_categories", "core.json", ModCategories)
-                .With("mods", "core.json", Mods);
+                .With("mods", "core.json", Mods)
+                .With("drop_rates", "drops.json", DropRatesJson);
 
         [Test]
         public void LoadsDomainsInOrder_AndResolvesRequires()
@@ -87,6 +95,7 @@ namespace Game.Core.Tests.Data
             Assert.That(fake.Reads, Is.EqualTo(new[]
             {
                 "tags", "stats", "characters", "item_tags", "item_classes", "item_bases", "mod_tags", "mod_categories", "mods",
+                "drop_rates",
             }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
             Assert.That(data.ItemTags.All, Is.EqualTo(new[] { "jewellery", "ring" }));
@@ -100,6 +109,7 @@ namespace Game.Core.Tests.Data
             ModDefinition mod = data.Mods[data.Mods.GetIndex("flat_life")];
             Assert.That(mod.SpawnWeightFor(ring.Tags), Is.EqualTo(1000));
             Assert.That(mod.Tiers[0].Rolls[0].StatIndex, Is.EqualTo(data.Stats.GetIndex("life")));
+            Assert.That(data.DropRates.For(MonsterRarity.Unique).Items, Is.EqualTo(5f));
             StatDefinition def = data.Stats[data.Stats.GetIndex("projectile_damage_inc")];
             Assert.That(def.Requires, Is.EqualTo(data.Tags.ToSet("projectile")));
             Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
@@ -261,6 +271,17 @@ namespace Game.Core.Tests.Data
         }
 
         [Test]
+        public void DropRateErrors_AreReported()
+        {
+            FakeFolders fake = Valid().With("drop_rates", "extra.json", DropRatesJson);
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Drop rate data"));
+            Assert.That(ex.Errors[0], Does.Contain("Expected one drop-rate file"));
+        }
+
+        [Test]
         public void EmptyFolders_GiveEmptyData()
         {
             GameData data = GameDataLoader.Load(new FakeFolders().Read);
@@ -274,6 +295,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.ModTags.Count, Is.EqualTo(0));
             Assert.That(data.ModCategories.Count, Is.EqualTo(0));
             Assert.That(data.Mods.Count, Is.EqualTo(0));
+            Assert.That(data.DropRates.IsEmpty, Is.True);
         }
 
         [Test]
@@ -315,6 +337,7 @@ namespace Game.Core.Tests.Data
                 Write(root, "mod_tags/core.json", ModTags);
                 Write(root, "mod_categories/core.json", ModCategories);
                 Write(root, "mods/core.json", Mods);
+                Write(root, "drop_rates/drops.json", DropRatesJson);
 
                 GameData data = GameDataLoader.LoadFromDisk(root);
 
@@ -351,6 +374,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.ModTags.Count, Is.GreaterThan(0));
             Assert.That(data.ModCategories.Count, Is.GreaterThan(0));
             Assert.That(data.Mods.Count, Is.GreaterThan(0));
+            Assert.That(data.DropRates.IsEmpty, Is.False);
 
             var stats = new StatCollection(data.Stats);
             data.ApplyCharacterBase(stats);

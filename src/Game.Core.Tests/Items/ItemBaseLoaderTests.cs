@@ -49,6 +49,7 @@ namespace Game.Core.Tests.Items
             Assert.That(ring.ClassIndex, Is.EqualTo(_classes.GetIndex("ring")));
             Assert.That(ring.Tags, Is.EqualTo(_itemTags.ToSet("ring", "jewellery")));
             Assert.That(ring.DropLevel, Is.EqualTo(3));
+            Assert.That(ring.DropWeight, Is.EqualTo(ItemBaseLoader.DefaultDropWeight));
             Assert.That(ring.Implicits, Has.Count.EqualTo(2));
             Assert.That(ring.Implicits[0].Kind, Is.EqualTo(StatGrantKind.Range));
             Assert.That(ring.Implicits[1].Value, Is.EqualTo(5f));
@@ -61,6 +62,16 @@ namespace Game.Core.Tests.Items
 
             Assert.That(reg[0].Tags.IsEmpty, Is.True);
             Assert.That(reg[0].Implicits, Is.Empty);
+        }
+
+        [TestCase(0)]
+        [TestCase(250)]
+        public void DropWeight_CanBeSet(int weight)
+        {
+            ItemBaseRegistry reg = Load(F("item_bases/a.json",
+                "{'id': 'r', 'class': 'ring', 'drop_level': 1, 'drop_weight': " + weight + "}"));
+
+            Assert.That(reg[0].DropWeight, Is.EqualTo(weight));
         }
 
         [Test]
@@ -112,6 +123,8 @@ namespace Game.Core.Tests.Items
         [TestCase("{'id': 'r', 'class': 'ring', 'drop_level': 1.5}", "must be a whole number")]
         [TestCase("{'id': 'r', 'class': 'ring', 'drop_level': '1'}", "must be a whole number")]
         [TestCase("{'id': 'r', 'class': 'ring', 'drop_level': 0}", "1 or higher")]
+        [TestCase("{'id': 'r', 'class': 'ring', 'drop_level': 1, 'drop_weight': -1}", "'drop_weight' must be a whole number, 0 or higher")]
+        [TestCase("{'id': 'r', 'class': 'ring', 'drop_level': 1, 'drop_weight': 2.5}", "'drop_weight' must be a whole number, 0 or higher")]
         [TestCase("{'id': 'r', 'class': 'ring', 'drop_level': 1, 'implicits': {}}", "'implicits' must be an array")]
         [TestCase("{'id': 'r', 'class': 'ring', 'drop_level': 1, 'implicits': [{'stat': 'mana', 'value': 1}]}", "unknown stat 'mana'")]
         [TestCase("{'id': 'r', 'class': 'ring', 'drop_level': 1, 'implicits': [{'stat': 'physical_damage', 'value': 1}]}", "is a range")]

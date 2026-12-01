@@ -13,16 +13,12 @@ namespace Game.Core.Tests.Items
 
         private static readonly StatSource Ring1 = new StatSource(StatSourceKind.Item, 1);
 
-        private static string J(string s) => s.Replace('\'', '"');
-
         private static readonly Dictionary<string, string> Folders = new Dictionary<string, string>
         {
-            ["tags"] = "{'tags': []}",
             ["stats"] = "{'stats': [" +
                 "{'id': 'life', 'kind': 'flat', 'stage': 'defences'}," +
                 "{'id': 'armour', 'kind': 'flat', 'stage': 'defences'}," +
                 "{'id': 'fire', 'kind': 'range', 'stage': 'offence'}]}",
-            ["characters"] = "{'grants': []}",
             ["item_tags"] = "{'tags': ['belt', 'ring']}",
             ["item_classes"] = "{'classes': ['belt', 'ring']}",
             ["item_bases"] = "{'bases': [" +
@@ -53,8 +49,7 @@ namespace Game.Core.Tests.Items
         [SetUp]
         public void SetUp()
         {
-            _data = GameDataLoader.Load(folder =>
-                new[] { new DataFile(folder + "/core.json", J(Folders[folder])) });
+            _data = TestData.Load(Folders);
         }
 
         private int M(string id) => _data.Mods.GetIndex(id);

@@ -21,6 +21,7 @@
       "class": "belt",
       "tags": ["belt", "jewellery"],
       "drop_level": 8,
+      "drop_weight": 500,
       "implicits": [{ "stat": "maximum_life", "value": 25 }]
     }
   ]

@@ -10,16 +10,18 @@ namespace Game.Core.Items
     /// Loads item bases from files shaped like:
     /// <code>
     /// { "bases": [ { "id": "iron_ring", "class": "ring", "tags": ["ring", "jewellery"],
-    ///                "drop_level": 1, "implicits": [ { "stat": "physical_damage", "min": 1, "max": 4 } ] } ] }
+    ///                "drop_level": 1, "drop_weight": 1000,
+    ///                "implicits": [ { "stat": "physical_damage", "min": 1, "max": 4 } ] } ] }
     /// </code>
-    /// "tags" and "implicits" are optional. Classes, item tags and implicit stats are checked
+    /// "tags", "drop_weight" (default 1000; 0 never drops) and "implicits" are optional. Classes, item tags and implicit stats are checked
     /// against already-loaded registries. Reports every error from every file at once.
     /// </summary>
     public static class ItemBaseLoader
     {
         private const string Domain = "Item base";
+        public const int DefaultDropWeight = 1000;
 
-        private static readonly string[] AllowedProperties = { "id", "class", "tags", "drop_level", "implicits" };
+        private static readonly string[] AllowedProperties = { "id", "class", "tags", "drop_level", "drop_weight", "implicits" };
 
         public static ItemBaseRegistry Load(IEnumerable<DataFile> files, IdRegistry classes,
                                             TagRegistry itemTags, StatRegistry stats)
@@ -52,7 +54,7 @@ namespace Game.Core.Items
             for (int i = 0; i < parsed.Count; i++)
             {
                 Parsed p = parsed[i];
-                bases[i] = new ItemBaseDefinition(i, p.Id, p.ClassIndex, p.Tags, p.DropLevel, p.Implicits);
+                bases[i] = new ItemBaseDefinition(i, p.Id, p.ClassIndex, p.Tags, p.DropLevel, p.DropWeight, p.Implicits);
             }
             return new ItemBaseRegistry(bases);
         }
@@ -63,6 +65,7 @@ namespace Game.Core.Items
             public int ClassIndex;
             public TagSet Tags;
             public int DropLevel;
+            public int DropWeight;
             public List<StatGrant> Implicits;
         }
 
@@ -120,12 +123,21 @@ namespace Game.Core.Items
             int classIndex = ReadClass(obj, at, classes, errors);
             TagSet tags = ReadTags(obj, at, itemTags, errors);
             int dropLevel = ReadDropLevel(obj, at, errors);
+            int dropWeight = ReadDropWeight(obj, at, errors);
             List<StatGrant> implicits = ReadImplicits(obj, source, at, stats, errors);
 
             if (errors.Count > errorsBefore)
                 return null;
 
-            return new Parsed { Id = id, ClassIndex = classIndex, Tags = tags, DropLevel = dropLevel, Implicits = implicits };
+            return new Parsed
+            {
+                Id = id,
+                ClassIndex = classIndex,
+                Tags = tags,
+                DropLevel = dropLevel,
+                DropWeight = dropWeight,
+                Implicits = implicits,
+            };
         }
 
         private static string ReadId(JObject obj, string at, List<string> errors, Dictionary<string, string> firstSource)
@@ -223,6 +235,19 @@ namespace Game.Core.Items
                 return 0;
             }
             return (int)level;
+        }
+
+        private static int ReadDropWeight(JObject obj, string at, List<string> errors)
+        {
+            JToken t = obj["drop_weight"];
+            if (t == null || t.Type == JTokenType.Null)
+                return DefaultDropWeight;
+            if (t.Type != JTokenType.Integer || (long)t < 0 || (long)t > int.MaxValue)
+            {
+                errors.Add($"{at}: 'drop_weight' must be a whole number, 0 or higher.");
+                return 0;
+            }
+            return (int)(long)t;
         }
 
         private static List<StatGrant> ReadImplicits(JObject obj, string source, string at, StatRegistry stats, List<string> errors)

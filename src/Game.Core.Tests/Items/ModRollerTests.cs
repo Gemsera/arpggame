@@ -8,8 +8,6 @@ namespace Game.Core.Tests.Items
 {
     public class ModRollerTests
     {
-        private static string J(string s) => s.Replace('\'', '"');
-
         private static string Mod(string id, string sources, string fields, string tiers)
             => "{'id': '" + id + "', 'sources': [" + sources + "], " + fields + ", 'tiers': [" + tiers + "]}";
 
@@ -17,12 +15,10 @@ namespace Game.Core.Tests.Items
 
         private static readonly Dictionary<string, string> Folders = new Dictionary<string, string>
         {
-            ["tags"] = "{'tags': []}",
             ["stats"] = "{'stats': [" +
                 "{'id': 'life', 'kind': 'flat', 'stage': 'defences'}," +
                 "{'id': 'armour', 'kind': 'flat', 'stage': 'defences'}," +
                 "{'id': 'fire', 'kind': 'range', 'stage': 'offence'}]}",
-            ["characters"] = "{'grants': []}",
             ["item_tags"] = "{'tags': ['belt', 'ring']}",
             ["item_classes"] = "{'classes': ['ring']}",
             ["item_bases"] = "{'bases': [{'id': 'coral_ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 1}]}",
@@ -52,7 +48,7 @@ namespace Game.Core.Tests.Items
         [SetUp]
         public void SetUp()
         {
-            _data = GameDataLoader.Load(folder => new[] { new DataFile(folder + "/core.json", J(Folders[folder])) });
+            _data = TestData.Load(Folders);
         }
 
         private int M(string id) => _data.Mods.GetIndex(id);

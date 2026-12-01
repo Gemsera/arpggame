@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Core.Items;
+using Game.Core.Loot;
 using Game.Core.Stats;
 
 namespace Game.Core.Data
@@ -35,9 +36,13 @@ namespace Game.Core.Data
         /// <summary>All mods with their tiers, groups, sources and spawn weights.</summary>
         public ModRegistry Mods { get; }
 
+        /// <summary>Loot drop numbers: items per kill, mod counts, mod caps, bonus caps.</summary>
+        public DropRates DropRates { get; }
+
         internal GameData(TagRegistry tags, StatRegistry stats, IReadOnlyList<StatGrant> characterBase,
                           TagRegistry itemTags, IdRegistry itemClasses, ItemBaseRegistry itemBases,
-                          TagRegistry modTags, ModCategoryRegistry modCategories, ModRegistry mods)
+                          TagRegistry modTags, ModCategoryRegistry modCategories, ModRegistry mods,
+                          DropRates dropRates)
         {
             Tags = tags;
             Stats = stats;
@@ -48,6 +53,7 @@ namespace Game.Core.Data
             ModTags = modTags;
             ModCategories = modCategories;
             Mods = mods;
+            DropRates = dropRates;
         }
 
         /// <summary>Adds the character base grants to a collection under <see cref="CharacterBaseSource"/>.</summary>
@@ -67,7 +73,7 @@ namespace Game.Core.Data
     /// Loads every data domain in dependency order: tags, stats (which resolve "requires"
     /// against the tags), the character base (grants checked against the stats),
     /// item tags, item classes, item bases (checked against classes, item tags and stats),
-    /// mod tags, mod categories, then mods (checked against all of the above).
+    /// mod tags, mod categories, mods (checked against all of the above), then drop rates.
     /// The single entry point for the game, server, tools and tests.
     /// </summary>
     /// <remarks>
@@ -86,6 +92,7 @@ namespace Game.Core.Data
         public const string ModTagsFolder = "mod_tags";
         public const string ModCategoriesFolder = "mod_categories";
         public const string ModsFolder = "mods";
+        public const string DropRatesFolder = "drop_rates";
 
         /// <summary>
         /// Loads using a function that returns the files in one domain folder
@@ -106,8 +113,9 @@ namespace Game.Core.Data
             TagRegistry modTags = TagDataLoader.Load(Read(readFolder, ModTagsFolder), "Mod tag");
             ModCategoryRegistry modCategories = ModCategoryLoader.Load(Read(readFolder, ModCategoriesFolder));
             ModRegistry mods = ModLoader.Load(Read(readFolder, ModsFolder), modTags, modCategories, itemTags, stats);
+            DropRates dropRates = DropRatesLoader.Load(Read(readFolder, DropRatesFolder));
             return new GameData(tags, stats, characterBase, itemTags, itemClasses, itemBases,
-                                modTags, modCategories, mods);
+                                modTags, modCategories, mods, dropRates);
         }
 
         /// <summary>Loads from a data folder on disk (tests, tools, server, desktop builds).</summary>

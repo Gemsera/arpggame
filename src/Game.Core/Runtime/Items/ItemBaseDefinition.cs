@@ -22,10 +22,13 @@ namespace Game.Core.Items
         /// <summary>Lowest monster/area level this base can drop at (1 or higher).</summary>
         public int DropLevel { get; }
 
+        /// <summary>Relative chance among bases allowed at an item level (0 never drops; default 1000).</summary>
+        public int DropWeight { get; }
+
         /// <summary>Fixed implicit grants. No crafting step adds, changes or removes them.</summary>
         public IReadOnlyList<StatGrant> Implicits { get; }
 
-        internal ItemBaseDefinition(int index, string id, int classIndex, TagSet tags, int dropLevel,
+        internal ItemBaseDefinition(int index, string id, int classIndex, TagSet tags, int dropLevel, int dropWeight,
                                     IReadOnlyList<StatGrant> implicits)
         {
             Index = index;
@@ -33,6 +36,7 @@ namespace Game.Core.Items
             ClassIndex = classIndex;
             Tags = tags;
             DropLevel = dropLevel;
+            DropWeight = dropWeight;
             Implicits = implicits;
         }
 
