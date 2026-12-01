@@ -1,0 +1,112 @@
+# =========================================================
+#  Unity project (src/Game.Unity)
+# =========================================================
+src/Game.Unity/[Ll]ibrary/
+src/Game.Unity/[Tt]emp/
+src/Game.Unity/[Oo]bj/
+src/Game.Unity/[Bb]uild/
+src/Game.Unity/[Bb]uilds/
+src/Game.Unity/[Ll]ogs/
+src/Game.Unity/[Uu]ser[Ss]ettings/
+src/Game.Unity/[Mm]emoryCaptures/
+src/Game.Unity/[Rr]ecordings/
+
+# Unity-generated IDE files (only inside the Unity project)
+src/Game.Unity/*.csproj
+src/Game.Unity/*.sln
+src/Game.Unity/*.slnx
+src/Game.Unity/*.user
+src/Game.Unity/*.pidb
+src/Game.Unity/*.booproj
+src/Game.Unity/*.svd
+src/Game.Unity/*.pdb
+src/Game.Unity/*.mdb
+src/Game.Unity/*.opendb
+src/Game.Unity/*.VC.db
+
+# Unity crash reports, profiler and build artifacts
+sysinfo.txt
+crashlytics-build.properties
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# Bundled data package written into StreamingAssets by the data build step
+src/Game.Unity/Assets/StreamingAssets/data/
+src/Game.Unity/Assets/StreamingAssets/data.meta
+
+# Burst debug info
+src/Game.Unity/**/*_BurstDebugInformation_DoNotShip/
+
+# =========================================================
+#  .NET (Game.Core.Dotnet, tests, tools, services)
+# =========================================================
+[Bb]in/
+[Oo]bj/
+*.user
+*.suo
+TestResults/
+*.trx
+coverage/
+*.coverage
+*.coveragexml
+
+# =========================================================
+#  Web tools (data editor, crafting prototype)
+# =========================================================
+node_modules/
+dist/
+.vite/
+.cache/
+*.log
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# =========================================================
+#  Data build output
+# =========================================================
+build/
+data-build/
+
+# =========================================================
+#  Local saves, databases and server state from testing
+# =========================================================
+saves/
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+
+# =========================================================
+#  Secrets and local config (never commit)
+# =========================================================
+.env
+.env.*
+!.env.example
+*.pfx
+*.key
+secrets/
+appsettings.Development.json
+appsettings.Local.json
+
+# =========================================================
+#  IDEs and editors
+# =========================================================
+.vs/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+.consulo/
+
+# =========================================================
+#  OS files
+# =========================================================
+.DS_Store
+Thumbs.db
+desktop.ini
