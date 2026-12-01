@@ -185,11 +185,11 @@ namespace Game.Core.Tests.Loot
         // --- identification ---
 
         [Test]
-        public void ItemsWithMods_DropUnidentified_NormalItemsDon't()
+        public void ItemsWithMods_DropUnidentified_NormalItemsDoNot()
         {
             List<Item> items = RollMany(MonsterRarity.Normal, 1000);
 
-        Assert.That(items.Where(i => i.Mods.Count > 0).All(i => !i.IsIdentified), Is.True);
+            Assert.That(items.Where(i => i.Mods.Count > 0).All(i => !i.IsIdentified), Is.True);
             Assert.That(items.Where(i => i.Mods.Count == 0).All(i => i.IsIdentified), Is.True);
             Assert.That(items.Any(i => i.Mods.Count > 0) && items.Any(i => i.Mods.Count == 0), Is.True);
         }
