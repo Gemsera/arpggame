@@ -71,6 +71,19 @@
       "stage": "offence",
       "target": "accuracy_rating"
     },
+    { "id": "physical_damage", "kind": "range", "stage": "offence" },
+    {
+      "id": "physical_damage_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "physical_damage"
+    },
+    {
+      "id": "physical_damage_more_percent",
+      "kind": "more",
+      "stage": "offence",
+      "target": "physical_damage"
+    },
     { "id": "projectiles_fork", "kind": "flag", "stage": "offence" }
   ]
 }

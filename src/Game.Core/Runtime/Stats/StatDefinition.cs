@@ -11,6 +11,11 @@ namespace Game.Core.Stats
         More,
         /// <summary>Present or not; enables behaviour.</summary>
         Flag,
+        /// <summary>
+        /// A min–max pair (e.g. base damage). Entries give both ends; increased and
+        /// more stats can target it and scale both ends by the same factor.
+        /// </summary>
+        Range,
     }
 
     /// <summary>
@@ -35,7 +40,7 @@ namespace Game.Core.Stats
         public StatStage Stage { get; }
 
         /// <summary>
-        /// Index of the flat stat this stat scales (Increased and More only);
+        /// Index of the flat or range stat this stat scales (Increased and More only);
         /// <see cref="NoTarget"/> otherwise.
         /// </summary>
         public int TargetIndex { get; }

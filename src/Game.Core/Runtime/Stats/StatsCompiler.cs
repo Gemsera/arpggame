@@ -9,6 +9,8 @@ namespace Game.Core.Stats
     /// <code>final = (base + flat) × (1 + increased / 100) × Π(1 + more / 100)</code>
     /// "base + flat" is the sum of all of the stat's flat entries (Base sources included)
     /// plus its per entries. Per entries read final values from earlier stages.
+    /// Range stats compile the same way, with the min and max summed separately and
+    /// scaled by the same increased and more factor.
     /// The increased factor and each more factor are clamped at 0, so -150% increased
     /// or 100% less gives 0, never a negative value. Final values are not rounded.
     /// </summary>
@@ -87,7 +89,9 @@ namespace Game.Core.Stats
                 throw new ArgumentException("Collection and result must use the compiler's registry.");
 
             float[] v = result.Values;
+            float[] vMax = result.MaxValues;
             Array.Clear(v, 0, v.Length);
+            Array.Clear(vMax, 0, vMax.Length);
             result.Context = context;
 
             for (int s = 0; s < StageCount; s++)
@@ -118,10 +122,9 @@ namespace Game.Core.Stats
                 foreach (int i in stageStats)
                 {
                     StatDefinition def = _registry[i];
-                    if (def.Kind != StatKind.Flat || !context.ContainsAll(def.Requires))
+                    bool isRange = def.Kind == StatKind.Range;
+                    if ((def.Kind != StatKind.Flat && !isRange) || !context.ContainsAll(def.Requires))
                         continue;
-
-                    double flat = SumWithPer(stats, i, v);
 
                     // Inactive increased stats already read 0.
                     double increased = 0.0;
@@ -135,7 +138,12 @@ namespace Game.Core.Stats
                             more *= MoreMultiplier(stats, t, v);
                     }
 
-                    v[i] = (float)(flat * Math.Max(0.0, 1.0 + increased / 100.0) * more);
+                    double factor = Math.Max(0.0, 1.0 + increased / 100.0) * more;
+
+                    // Ranges have no per entries (StatCollection rejects them).
+                    v[i] = (float)(SumWithPer(stats, i, v) * factor);
+                    if (isRange)
+                        vMax[i] = (float)(SumMax(stats, i) * factor);
                 }
             }
         }
@@ -152,6 +160,15 @@ namespace Game.Core.Stats
             for (int k = 0; k < per.Count; k++)
                 sum += per[k].Evaluate(v[per[k].PerStatIndex]);
 
+            return sum;
+        }
+
+        private static double SumMax(StatCollection stats, int statIndex)
+        {
+            double sum = 0.0;
+            IReadOnlyList<StatEntry> entries = stats.EntriesFor(statIndex);
+            for (int k = 0; k < entries.Count; k++)
+                sum += entries[k].Max;
             return sum;
         }
 

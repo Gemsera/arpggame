@@ -95,7 +95,7 @@ namespace Game.Core.Stats
                 kinds[i] = ParseKind(r.Kind);
                 stages[i] = ParseStage(r.Stage);
                 if (kinds[i] == null)
-                    errors.Add($"{r.Source}: stat '{r.Id}': unknown kind '{r.Kind}' (flat, increased, more, flag).");
+                    errors.Add($"{r.Source}: stat '{r.Id}': unknown kind '{r.Kind}' (flat, range, increased, more, flag).");
                 if (stages[i] == null)
                     errors.Add($"{r.Source}: stat '{r.Id}': unknown stage '{r.Stage}' (attributes, defences, offence).");
             }
@@ -158,8 +158,8 @@ namespace Game.Core.Stats
                 errors.Add($"{r.Source}: stat '{r.Id}': unknown target '{r.Target}'.");
                 return StatDefinition.NoTarget;
             }
-            if (kinds[t] != null && kinds[t] != StatKind.Flat)
-                errors.Add($"{r.Source}: stat '{r.Id}': target '{r.Target}' must be a flat stat.");
+            if (kinds[t] != null && kinds[t] != StatKind.Flat && kinds[t] != StatKind.Range)
+                errors.Add($"{r.Source}: stat '{r.Id}': target '{r.Target}' must be a flat stat or a range stat.");
             if (stage != null && stages[t] != null && stage != stages[t])
                 errors.Add($"{r.Source}: stat '{r.Id}': target '{r.Target}' is in stage {stages[t]}, not {stage}.");
             return t;
@@ -173,6 +173,7 @@ namespace Game.Core.Stats
                 case "increased": return StatKind.Increased;
                 case "more": return StatKind.More;
                 case "flag": return StatKind.Flag;
+                case "range": return StatKind.Range;
                 default: return null;
             }
         }

@@ -3,21 +3,32 @@ using System.Collections.Generic;
 
 namespace Game.Core.Stats
 {
-    /// <summary>One stat value granted by one source.</summary>
+    /// <summary>
+    /// One stat value granted by one source. For range stats, Value is the minimum
+    /// and Max the maximum; for every other kind Max equals Value.
+    /// </summary>
     public readonly struct StatEntry
     {
         public int StatIndex { get; }
         public float Value { get; }
+        public float Max { get; }
         public StatSource Source { get; }
 
         public StatEntry(int statIndex, float value, StatSource source)
+            : this(statIndex, value, value, source)
+        {
+        }
+
+        public StatEntry(int statIndex, float min, float max, StatSource source)
         {
             StatIndex = statIndex;
-            Value = value;
+            Value = min;
+            Max = max;
             Source = source;
         }
 
-        public override string ToString() => $"#{StatIndex} {Value} ({Source})";
+        public override string ToString()
+            => Value == Max ? $"#{StatIndex} {Value} ({Source})" : $"#{StatIndex} {Value}-{Max} ({Source})";
     }
 
     /// <summary>
@@ -32,7 +43,7 @@ namespace Game.Core.Stats
 
         public StatRegistry Registry { get; }
 
-        /// <summary>Number of plain entries across all stats.</summary>
+        /// <summary>Number of plain entries (range entries included) across all stats.</summary>
         public int EntryCount { get; private set; }
 
         /// <summary>Number of per entries across all stats.</summary>
@@ -45,14 +56,15 @@ namespace Game.Core.Stats
             _perByStat = new List<PerEntry>[registry.Count];
         }
 
+        /// <summary>Adds a value to any stat except a range stat (use <see cref="AddRange(int, float, float, StatSource)"/>).</summary>
         public void Add(int statIndex, float value, StatSource source)
         {
             CheckIndex(statIndex);
             CheckFinite(statIndex, value);
+            if (Registry[statIndex].Kind == StatKind.Range)
+                throw new ArgumentException($"Stat '{Registry[statIndex].Id}' is a range; use AddRange with a min and max.", nameof(statIndex));
 
-            List<StatEntry> list = _byStat[statIndex] ??= new List<StatEntry>();
-            list.Add(new StatEntry(statIndex, value, source));
-            EntryCount++;
+            AddEntry(new StatEntry(statIndex, value, source));
         }
 
         public void Add(string statId, float value, StatSource source)
@@ -60,9 +72,30 @@ namespace Game.Core.Stats
             Add(Registry.GetIndex(statId), value, source);
         }
 
+        /// <summary>Adds a min–max pair to a range stat. Requires min ≤ max.</summary>
+        public void AddRange(int statIndex, float min, float max, StatSource source)
+        {
+            CheckIndex(statIndex);
+            CheckFinite(statIndex, min);
+            CheckFinite(statIndex, max);
+
+            StatDefinition def = Registry[statIndex];
+            if (def.Kind != StatKind.Range)
+                throw new ArgumentException($"Stat '{def.Id}' isn't a range; use Add.", nameof(statIndex));
+            if (min > max)
+                throw new ArgumentException($"Stat '{def.Id}': min {min} is greater than max {max}.", nameof(min));
+
+            AddEntry(new StatEntry(statIndex, min, max, source));
+        }
+
+        public void AddRange(string statId, float min, float max, StatSource source)
+        {
+            AddRange(Registry.GetIndex(statId), min, max, source);
+        }
+
         /// <summary>
         /// Adds "+value to stat per perAmount of perStat". The per stat must be a flat
-        /// stat in an earlier stage; the target can't be a flag.
+        /// stat in an earlier stage; the target can't be a flag or a range.
         /// </summary>
         public void AddPer(int statIndex, float value, int perStatIndex, float perAmount, StatSource source)
         {
@@ -76,6 +109,8 @@ namespace Game.Core.Stats
             StatDefinition per = Registry[perStatIndex];
             if (target.Kind == StatKind.Flag)
                 throw new ArgumentException($"Stat '{target.Id}' is a flag; per modifiers need a numeric stat.", nameof(statIndex));
+            if (target.Kind == StatKind.Range)
+                throw new ArgumentException($"Stat '{target.Id}' is a range; per modifiers can't add to ranges yet.", nameof(statIndex));
             if (per.Kind != StatKind.Flat)
                 throw new ArgumentException($"Per stat '{per.Id}' must be a flat stat.", nameof(perStatIndex));
             if (per.Stage >= target.Stage)
@@ -108,8 +143,8 @@ namespace Game.Core.Stats
         }
 
         /// <summary>
-        /// Sum of plain values for one stat; 0 if it has none. Excludes per entries,
-        /// which need final values from the compiler.
+        /// Sum of plain values for one stat (minimums for a range); 0 if it has none.
+        /// Excludes per entries, which need final values from the compiler.
         /// </summary>
         public float Sum(int statIndex)
         {
@@ -121,6 +156,20 @@ namespace Game.Core.Stats
             float sum = 0f;
             foreach (StatEntry e in list)
                 sum += e.Value;
+            return sum;
+        }
+
+        /// <summary>Sum of maximums for one stat; equals <see cref="Sum"/> for non-range stats.</summary>
+        public float SumMax(int statIndex)
+        {
+            CheckIndex(statIndex);
+            List<StatEntry> list = _byStat[statIndex];
+            if (list == null)
+                return 0f;
+
+            float sum = 0f;
+            foreach (StatEntry e in list)
+                sum += e.Max;
             return sum;
         }
 
@@ -164,6 +213,13 @@ namespace Game.Core.Stats
                 list?.Clear();
             EntryCount = 0;
             PerEntryCount = 0;
+        }
+
+        private void AddEntry(StatEntry entry)
+        {
+            List<StatEntry> list = _byStat[entry.StatIndex] ??= new List<StatEntry>();
+            list.Add(entry);
+            EntryCount++;
         }
 
         private void CheckIndex(int statIndex)
