@@ -12,6 +12,11 @@ namespace Game.Core.Crafting
         Strip,
         /// <summary>Rerolls the mod's values within its tier.</summary>
         Polish,
+        /// <summary>
+        /// Replaces the mod with a different forge mod. If no different mod fits, the same mod
+        /// stays at its tier with new values.
+        /// </summary>
+        Reroll,
     }
 
     public enum CraftOutcome : byte
@@ -79,12 +84,12 @@ namespace Game.Core.Crafting
         public static bool CouldLoseUncraftableMod(Item item, Orb orb, ModRegistry mods, int? target)
         {
             CheckArgs(item, mods);
-            if (Check(item, orb, mods, target) != null || !Replaces(orb))
+            if (Check(item, orb, mods, target) != null)
                 return false;
 
             foreach (int position in Targets(item, orb, mods, target))
             {
-                if (!IsCraftable(mods[item.Mods[position].ModIndex]))
+                if (WouldRemoveMod(item, orb, mods, position) && !IsCraftable(mods[item.Mods[position].ModIndex]))
                     return true;
             }
             return false;
@@ -117,6 +122,20 @@ namespace Game.Core.Crafting
                         RolledMod polished = ModRoller.RollValues(mods, old.ModIndex, old.TierIndex, random);
                         item.ReplaceModAt(position, polished);
                         return new CraftResult(orb, CraftOutcome.Changed, position, old, polished, false);
+                    }
+                case Orb.Reroll:
+                    {
+                        if (ModRoller.TryRollDifferentReplacement(item, position, mods, ModSources.Forge, random, out RolledMod rerolled))
+                        {
+                            item.ReplaceModAt(position, rerolled);
+                            return new CraftResult(orb, CraftOutcome.Changed, position, old, rerolled,
+                                                   !IsCraftable(mods[old.ModIndex]));
+                        }
+
+                        // Nothing else fits: same mod and tier, new values.
+                        RolledMod same = ModRoller.RollValues(mods, old.ModIndex, old.TierIndex, random);
+                        item.ReplaceModAt(position, same);
+                        return new CraftResult(orb, CraftOutcome.Changed, position, old, same, false);
                     }
                 default:
                     throw new ArgumentOutOfRangeException(nameof(orb), orb, "Unknown orb.");
@@ -168,6 +187,9 @@ namespace Game.Core.Crafting
                     return true;
                 case Orb.Polish:
                     return HasRollRange(mods, item.Mods[position]);
+                case Orb.Reroll:
+                    return ModRoller.HasDifferentReplacement(item, position, mods, ModSources.Forge)
+                        || HasRollRange(mods, item.Mods[position]);
                 default:
                     return false;
             }
@@ -184,8 +206,22 @@ namespace Game.Core.Crafting
             return false;
         }
 
-        /// <summary>Orbs that remove or replace the mod (so an uncraftable mod would be lost).</summary>
-        private static bool Replaces(Orb orb) => orb == Orb.Strip;
+        /// <summary>
+        /// True if using the orb at this position takes the mod off the item (strip, or a reroll
+        /// that lands on a different mod), so an uncraftable mod there would be lost.
+        /// </summary>
+        private static bool WouldRemoveMod(Item item, Orb orb, ModRegistry mods, int position)
+        {
+            switch (orb)
+            {
+                case Orb.Strip:
+                    return true;
+                case Orb.Reroll:
+                    return ModRoller.HasDifferentReplacement(item, position, mods, ModSources.Forge);
+                default:
+                    return false;
+            }
+        }
 
         private static bool IsCraftable(ModDefinition mod) => (mod.Sources & ModSources.Forge) != 0;
 

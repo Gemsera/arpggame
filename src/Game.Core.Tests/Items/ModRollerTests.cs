@@ -309,6 +309,50 @@ namespace Game.Core.Tests.Items
                 ModRoller.TryRollReplacement(NewRing(), 0, _data.Mods, ModSources.Forge, new GameRandom(15), out _));
         }
 
+        // --- different replacement ---
+
+        private Item LifeAndFire()
+        {
+            Item item = NewRing();
+            item.AddMod(new RolledMod(M("flat_life"), 0, new RolledValue(12f)));
+            item.AddMod(new RolledMod(M("added_fire"), 0, new RolledValue(1f, 3f)));
+            return item;
+        }
+
+        [Test]
+        public void DifferentReplacement_NeverRollsTheCurrentMod()
+        {
+            // Slot 0 (flat_life): fire's group is taken by slot 1, so only hybrid_life remains.
+            Item item = LifeAndFire();
+            var random = new GameRandom(17);
+            for (int i = 0; i < 100; i++)
+            {
+                Assert.That(ModRoller.TryRollDifferentReplacement(item, 0, _data.Mods, ModSources.Forge, random, out RolledMod rolled), Is.True);
+                Assert.That(rolled.ModIndex, Is.EqualTo(M("hybrid_life")));
+            }
+            Assert.That(ModRoller.HasDifferentReplacement(item, 0, _data.Mods, ModSources.Forge), Is.True);
+        }
+
+        [Test]
+        public void DifferentReplacement_FalseWhenNothingElseFits()
+        {
+            // Slot 1 (added_fire): flat_life's group and the life category are taken by slot 0.
+            Item item = LifeAndFire();
+
+            Assert.That(ModRoller.HasDifferentReplacement(item, 1, _data.Mods, ModSources.Forge), Is.False);
+            Assert.That(ModRoller.TryRollDifferentReplacement(item, 1, _data.Mods, ModSources.Forge, new GameRandom(18), out RolledMod rolled), Is.False);
+            Assert.That(rolled, Is.Null);
+        }
+
+        [Test]
+        public void DifferentReplacement_BadIndex_Throws()
+        {
+            Item item = LifeAndFire();
+            Assert.Throws<ArgumentOutOfRangeException>(() => ModRoller.HasDifferentReplacement(item, 2, _data.Mods, ModSources.Forge));
+            Assert.Throws<ArgumentOutOfRangeException>(() =>
+                ModRoller.TryRollDifferentReplacement(item, -1, _data.Mods, ModSources.Forge, new GameRandom(19), out _));
+        }
+
         [Test]
         public void Nulls_Throw()
         {

@@ -24,7 +24,7 @@ namespace Game.Core.Items
                                       out RolledMod rolled)
         {
             CheckArgs(item, mods, random);
-            return TryRoll(item, mods, sources, random, replaceIndex: -1, out rolled);
+            return TryRoll(item, mods, sources, random, replaceIndex: -1, excludeModIndex: -1, out rolled);
         }
 
         /// <summary>
@@ -35,9 +35,38 @@ namespace Game.Core.Items
                                               GameRandom random, out RolledMod rolled)
         {
             CheckArgs(item, mods, random);
-            if ((uint)index >= (uint)item.Mods.Count)
-                throw new ArgumentOutOfRangeException(nameof(index), index, $"The item has {item.Mods.Count} mod(s).");
-            return TryRoll(item, mods, sources, random, replaceIndex: index, out rolled);
+            CheckPosition(item, index);
+            return TryRoll(item, mods, sources, random, replaceIndex: index, excludeModIndex: -1, out rolled);
+        }
+
+        /// <summary>
+        /// Like <see cref="TryRollReplacement"/>, but never rolls the mod currently at
+        /// <paramref name="index"/>. Returns false if no other mod fits there.
+        /// </summary>
+        public static bool TryRollDifferentReplacement(Item item, int index, ModRegistry mods, ModSources sources,
+                                                       GameRandom random, out RolledMod rolled)
+        {
+            CheckArgs(item, mods, random);
+            CheckPosition(item, index);
+            return TryRoll(item, mods, sources, random, index, item.Mods[index].ModIndex, out rolled);
+        }
+
+        /// <summary>
+        /// True if some mod other than the one at <paramref name="index"/> could replace it.
+        /// Uses no randomness and doesn't change the item.
+        /// </summary>
+        public static bool HasDifferentReplacement(Item item, int index, ModRegistry mods, ModSources sources)
+        {
+            if (item == null)
+                throw new ArgumentNullException(nameof(item));
+            if (mods == null)
+                throw new ArgumentNullException(nameof(mods));
+            CheckPosition(item, index);
+
+            var candidates = new List<int>();
+            var weights = new List<long>();
+            CollectCandidates(item, mods, sources, index, item.Mods[index].ModIndex, candidates, weights);
+            return candidates.Count > 0;
         }
 
         /// <summary>Adds up to <paramref name="count"/> random mods; returns how many were added.</summary>
@@ -48,7 +77,7 @@ namespace Game.Core.Items
                 throw new ArgumentOutOfRangeException(nameof(count), count, "Can't be negative.");
 
             int added = 0;
-            while (added < count && TryRoll(item, mods, sources, random, -1, out RolledMod rolled))
+            while (added < count && TryRoll(item, mods, sources, random, -1, -1, out RolledMod rolled))
             {
                 item.AddMod(rolled);
                 added++;
@@ -98,7 +127,7 @@ namespace Game.Core.Items
         }
 
         private static bool TryRoll(Item item, ModRegistry mods, ModSources sources, GameRandom random,
-                                    int replaceIndex, out RolledMod rolled)
+                                    int replaceIndex, int excludeModIndex, out RolledMod rolled)
         {
             rolled = null;
             if (replaceIndex < 0 && item.Mods.Count >= item.ModCap)
@@ -106,17 +135,7 @@ namespace Game.Core.Items
 
             var candidates = new List<int>();
             var weights = new List<long>();
-            for (int m = 0; m < mods.Count; m++)
-            {
-                ModDefinition def = mods[m];
-                if ((def.Sources & sources) == 0)
-                    continue;
-                int spawn = def.SpawnWeightFor(item.Base.Tags);
-                if (spawn <= 0 || !HasAllowedTier(item, def, m, replaceIndex))
-                    continue;
-                candidates.Add(m);
-                weights.Add(spawn);
-            }
+            CollectCandidates(item, mods, sources, replaceIndex, excludeModIndex, candidates, weights);
 
             int pick = random.PickWeighted(weights);
             if (pick < 0)
@@ -131,6 +150,25 @@ namespace Game.Core.Items
             int tierIndex = random.PickWeighted(tierWeights);
             rolled = RollValues(mods, modIndex, tierIndex, random);
             return true;
+        }
+
+        /// <summary>Mods that could be added (or put at replaceIndex), with their spawn weights, in registry order.</summary>
+        private static void CollectCandidates(Item item, ModRegistry mods, ModSources sources, int replaceIndex,
+                                              int excludeModIndex, List<int> candidates, List<long> weights)
+        {
+            for (int m = 0; m < mods.Count; m++)
+            {
+                if (m == excludeModIndex)
+                    continue;
+                ModDefinition def = mods[m];
+                if ((def.Sources & sources) == 0)
+                    continue;
+                int spawn = def.SpawnWeightFor(item.Base.Tags);
+                if (spawn <= 0 || !HasAllowedTier(item, def, m, replaceIndex))
+                    continue;
+                candidates.Add(m);
+                weights.Add(spawn);
+            }
         }
 
         private static bool HasAllowedTier(Item item, ModDefinition def, int modIndex, int replaceIndex)
@@ -153,6 +191,12 @@ namespace Game.Core.Items
         }
 
         private static bool IsWhole(float f) => f == MathF.Floor(f) && f >= int.MinValue && f <= int.MaxValue;
+
+        private static void CheckPosition(Item item, int index)
+        {
+            if ((uint)index >= (uint)item.Mods.Count)
+                throw new ArgumentOutOfRangeException(nameof(index), index, $"The item has {item.Mods.Count} mod(s).");
+        }
 
         private static void CheckArgs(Item item, ModRegistry mods, GameRandom random)
         {
