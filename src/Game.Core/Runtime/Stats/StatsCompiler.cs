@@ -46,10 +46,14 @@ namespace Game.Core.Stats
             foreach (StatDefinition def in registry.All)
             {
                 byStage[(int)def.Stage].Add(def.Index);
-                if (def.Kind == StatKind.Increased)
-                    (increased[def.TargetIndex] ??= new List<int>()).Add(def.Index);
-                else if (def.Kind == StatKind.More)
-                    (more[def.TargetIndex] ??= new List<int>()).Add(def.Index);
+                // A scaling stat with several targets is listed under each of them.
+                foreach (int target in def.TargetIndices)
+                {
+                    if (def.Kind == StatKind.Increased)
+                        (increased[target] ??= new List<int>()).Add(def.Index);
+                    else if (def.Kind == StatKind.More)
+                        (more[target] ??= new List<int>()).Add(def.Index);
+                }
             }
 
             _statsByStage = new int[StageCount][];

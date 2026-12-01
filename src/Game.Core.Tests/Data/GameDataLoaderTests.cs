@@ -1,0 +1,230 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Game.Core.Data;
+using Game.Core.Stats;
+using NUnit.Framework;
+
+namespace Game.Core.Tests.Data
+{
+    public class GameDataLoaderTests
+    {
+        private const float Tol = 1e-4f;
+
+        private static string J(string s) => s.Replace('\'', '"');
+
+        private const string Tags = "{'tags': ['projectile', 'spell']}";
+
+        private const string Stats =
+            "{'stats': [" +
+            "{'id': 'strength', 'kind': 'flat', 'stage': 'attributes'}," +
+            "{'id': 'life', 'kind': 'flat', 'stage': 'defences'}," +
+            "{'id': 'damage', 'kind': 'flat', 'stage': 'offence'}," +
+            "{'id': 'projectile_damage_inc', 'kind': 'increased', 'stage': 'offence', 'target': 'damage', 'requires': ['projectile']}" +
+            "]}";
+
+        private const string Base =
+            "{'grants': [" +
+            "{'stat': 'strength', 'value': 20}," +
+            "{'stat': 'life', 'value': 50}," +
+            "{'stat': 'life', 'value': 1, 'per': {'stat': 'strength', 'amount': 2}}" +
+            "]}";
+
+        /// <summary>A fake data folder: folder name → files. Records which folders were read.</summary>
+        private sealed class FakeFolders
+        {
+            private readonly Dictionary<string, List<DataFile>> _folders = new Dictionary<string, List<DataFile>>();
+            public readonly List<string> Reads = new List<string>();
+
+            public FakeFolders With(string folder, string file, string json)
+            {
+                if (!_folders.TryGetValue(folder, out List<DataFile> files))
+                    _folders[folder] = files = new List<DataFile>();
+                files.Add(new DataFile($"{folder}/{file}", J(json)));
+                return this;
+            }
+
+            public IReadOnlyList<DataFile> Read(string folder)
+            {
+                Reads.Add(folder);
+                return _folders.TryGetValue(folder, out List<DataFile> files) ? files : new List<DataFile>();
+            }
+        }
+
+        private static FakeFolders Valid()
+            => new FakeFolders().With("tags", "core.json", Tags).With("stats", "core.json", Stats).With("characters", "base.json", Base);
+
+        [Test]
+        public void LoadsDomainsInOrder_AndResolvesRequires()
+        {
+            FakeFolders fake = Valid();
+
+            GameData data = GameDataLoader.Load(fake.Read);
+
+            Assert.That(fake.Reads, Is.EqualTo(new[] { "tags", "stats", "characters" }));
+            Assert.That(data.Tags.Count, Is.EqualTo(2));
+            StatDefinition def = data.Stats[data.Stats.GetIndex("projectile_damage_inc")];
+            Assert.That(def.Requires, Is.EqualTo(data.Tags.ToSet("projectile")));
+            Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
+        }
+
+        [Test]
+        public void CharacterBase_AppliesAndCompiles()
+        {
+            // life: 50 + floor(20 / 2) × 1 = 60
+            GameData data = GameDataLoader.Load(Valid().Read);
+            var stats = new StatCollection(data.Stats);
+
+            data.ApplyCharacterBase(stats);
+            CompiledStats c = new StatCompiler(data.Stats).Compile(stats);
+
+            Assert.That(c.Get("life"), Is.EqualTo(60f).Within(Tol));
+            Assert.That(stats.EntriesFor(data.Stats.GetIndex("life"))[0].Source, Is.EqualTo(GameData.CharacterBaseSource));
+        }
+
+        [Test]
+        public void CharacterBase_RemovableBySource()
+        {
+            GameData data = GameDataLoader.Load(Valid().Read);
+            var stats = new StatCollection(data.Stats);
+            data.ApplyCharacterBase(stats);
+
+            Assert.That(stats.RemoveSource(GameData.CharacterBaseSource), Is.EqualTo(3));
+        }
+
+        [Test]
+        public void CharacterFiles_AreMergedInPathOrder()
+        {
+            FakeFolders fake = new FakeFolders()
+                .With("tags", "core.json", Tags)
+                .With("stats", "core.json", Stats)
+                .With("characters", "b.json", "{'grants': [{'stat': 'life', 'value': 2}]}")
+                .With("characters", "a.json", "{'grants': [{'stat': 'life', 'value': 1}]}");
+
+            GameData data = GameDataLoader.Load(fake.Read);
+
+            Assert.That(data.CharacterBase[0].Value, Is.EqualTo(1f));
+            Assert.That(data.CharacterBase[1].Value, Is.EqualTo(2f));
+        }
+
+        [Test]
+        public void TagErrors_StopBeforeStats()
+        {
+            FakeFolders fake = Valid().With("tags", "bad.json", "{'tags': ['Bad']}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Tag data"));
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(fake.Reads, Is.EqualTo(new[] { "tags" }));
+        }
+
+        [Test]
+        public void StatErrors_StopBeforeCharacters()
+        {
+            FakeFolders fake = Valid()
+                .With("stats", "bad.json", "{'stats': [{'id': 'fork', 'kind': 'flag', 'stage': 'offence', 'requires': ['proj']}]}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Stat data"));
+            Assert.That(ex.Errors[0], Does.StartWith("stats/bad.json").And.Contain("unknown tag 'proj'"));
+            Assert.That(fake.Reads, Is.EqualTo(new[] { "tags", "stats" }));
+        }
+
+        [Test]
+        public void CharacterErrors_AreReportedFromEveryFile()
+        {
+            FakeFolders fake = Valid()
+                .With("characters", "x.json", "{'grants': [{'stat': 'mana', 'value': 1}]}")
+                .With("characters", "y.json", "{'grants': [{'stat': 'life'}]}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Character data"));
+            Assert.That(ex.Errors, Has.Count.EqualTo(2));
+            Assert.That(ex.Errors[0], Does.StartWith("characters/x.json").And.Contain("unknown stat 'mana'"));
+            Assert.That(ex.Errors[1], Does.StartWith("characters/y.json").And.Contain("missing 'value'"));
+        }
+
+        [Test]
+        public void EmptyFolders_GiveEmptyData()
+        {
+            GameData data = GameDataLoader.Load(new FakeFolders().Read);
+
+            Assert.That(data.Tags.Count, Is.EqualTo(0));
+            Assert.That(data.Stats.Count, Is.EqualTo(0));
+            Assert.That(data.CharacterBase, Is.Empty);
+        }
+
+        [Test]
+        public void ApplyCharacterBase_ChecksCollection()
+        {
+            GameData data = GameDataLoader.Load(Valid().Read);
+            GameData other = GameDataLoader.Load(Valid().Read);
+
+            Assert.Throws<ArgumentNullException>(() => data.ApplyCharacterBase(null));
+            Assert.Throws<ArgumentException>(() => data.ApplyCharacterBase(new StatCollection(other.Stats)));
+        }
+
+        [Test]
+        public void NullReadFolder_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => GameDataLoader.Load(null));
+            Assert.Throws<ArgumentNullException>(() => GameDataLoader.LoadFromDisk(null));
+        }
+
+        [Test]
+        public void ReadFolderReturningNull_Throws()
+        {
+            var ex = Assert.Throws<InvalidOperationException>(() => GameDataLoader.Load(_ => null));
+            Assert.That(ex.Message, Does.Contain("'tags'"));
+        }
+
+        [Test]
+        public void LoadFromDisk_ReadsDomainFolders()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "game-core-tests-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Write(root, "tags/core.json", Tags);
+                Write(root, "stats/core.json", Stats);
+                Write(root, "characters/base.json", Base);
+
+                GameData data = GameDataLoader.LoadFromDisk(root);
+
+                Assert.That(data.Stats.Count, Is.EqualTo(4));
+                Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                    Directory.Delete(root, true);
+            }
+        }
+
+        private static void Write(string root, string relative, string json)
+        {
+            string path = Path.Combine(root, relative);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            File.WriteAllText(path, J(json));
+        }
+
+        [Test]
+        public void RepoData_Loads()
+        {
+            // Validates the real data folder, so broken data fails the test run.
+            // Checks shape only, not tuning numbers, so changing values doesn't break it.
+            GameData data = GameDataLoader.LoadFromDisk(TestData.FindDataRoot());
+
+            Assert.That(data.Tags.Count, Is.GreaterThan(0));
+            Assert.That(data.Stats.Count, Is.GreaterThan(0));
+            Assert.That(data.CharacterBase, Is.Not.Empty);
+
+            var stats = new StatCollection(data.Stats);
+            data.ApplyCharacterBase(stats);
+            CompiledStats c = new StatCompiler(data.Stats).Compile(stats);
+            Assert.That(c.Get("maximum_life"), Is.GreaterThan(0f));
+        }
+    }
+}

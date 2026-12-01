@@ -6,34 +6,50 @@ namespace Game.Core.Stats
 {
     /// <summary>
     /// A stat exactly as read from a data file, before linking.
-    /// Kind, stage, target and tags stay strings so the builder can report bad values.
+    /// Kind, stage, targets and tags stay strings so the builder can report bad values.
     /// </summary>
     public sealed class StatRecord
     {
         public string Id { get; }
         public string Kind { get; }
         public string Stage { get; }
-        /// <summary>Target stat ID, or null.</summary>
-        public string Target { get; }
+        /// <summary>Target stat IDs; never null, empty if none.</summary>
+        public IReadOnlyList<string> Targets { get; }
+        /// <summary>First target ID, or null. Use <see cref="Targets"/> for all of them.</summary>
+        public string Target => Targets.Count > 0 ? Targets[0] : null;
         /// <summary>Required tag IDs; never null, empty if none.</summary>
         public IReadOnlyList<string> Requires { get; }
         /// <summary>Where the record came from (file path), for error messages.</summary>
         public string Source { get; }
 
         public StatRecord(string id, string kind, string stage, string target, string source)
-            : this(id, kind, stage, target, null, source)
+            : this(id, kind, stage, ToList(target), null, source)
         {
         }
 
         public StatRecord(string id, string kind, string stage, string target, IReadOnlyList<string> requires, string source)
+            : this(id, kind, stage, ToList(target), requires, source)
+        {
+        }
+
+        private StatRecord(string id, string kind, string stage, IReadOnlyList<string> targets,
+                           IReadOnlyList<string> requires, string source)
         {
             Id = id;
             Kind = kind;
             Stage = stage;
-            Target = target;
+            Targets = targets ?? Array.Empty<string>();
             Requires = requires ?? Array.Empty<string>();
             Source = source;
         }
+
+        /// <summary>A record with any number of targets (e.g. increased elemental damage).</summary>
+        public static StatRecord WithTargets(string id, string kind, string stage, IReadOnlyList<string> targets,
+                                             IReadOnlyList<string> requires, string source)
+            => new StatRecord(id, kind, stage, targets, requires, source);
+
+        private static IReadOnlyList<string> ToList(string target)
+            => string.IsNullOrEmpty(target) ? null : new[] { target };
     }
 
     /// <summary>
@@ -100,11 +116,11 @@ namespace Game.Core.Stats
                     errors.Add($"{r.Source}: stat '{r.Id}': unknown stage '{r.Stage}' (attributes, defences, offence).");
             }
 
-            var targets = new int[ordered.Count];
+            var targets = new int[ordered.Count][];
             var requires = new TagSet[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
             {
-                targets[i] = LinkTarget(ordered[i], kinds[i], stages[i], indexById, kinds, stages, errors);
+                targets[i] = LinkTargets(ordered[i], kinds[i], stages[i], indexById, kinds, stages, errors);
                 requires[i] = LinkRequires(ordered[i], errors);
             }
 
@@ -132,37 +148,48 @@ namespace Game.Core.Stats
             return set;
         }
 
-        private static int LinkTarget(
+        private static int[] LinkTargets(
             StatRecord r, StatKind? kind, StatStage? stage,
             Dictionary<string, int> indexById, StatKind?[] kinds, StatStage?[] stages,
             List<string> errors)
         {
             bool needsTarget = kind == StatKind.Increased || kind == StatKind.More;
-            bool hasTarget = !string.IsNullOrEmpty(r.Target);
+            bool hasTarget = r.Targets.Count > 0;
 
             if (kind == null)
-                return StatDefinition.NoTarget; // already reported
+                return Array.Empty<int>(); // already reported
             if (!needsTarget)
             {
                 if (hasTarget)
                     errors.Add($"{r.Source}: stat '{r.Id}': {r.Kind} stats can't have a target.");
-                return StatDefinition.NoTarget;
+                return Array.Empty<int>();
             }
             if (!hasTarget)
             {
                 errors.Add($"{r.Source}: stat '{r.Id}': {r.Kind} stats need a target.");
-                return StatDefinition.NoTarget;
+                return Array.Empty<int>();
             }
-            if (!indexById.TryGetValue(r.Target, out int t))
+
+            var linked = new List<int>(r.Targets.Count);
+            foreach (string target in r.Targets)
             {
-                errors.Add($"{r.Source}: stat '{r.Id}': unknown target '{r.Target}'.");
-                return StatDefinition.NoTarget;
+                if (target == null || !indexById.TryGetValue(target, out int t))
+                {
+                    errors.Add($"{r.Source}: stat '{r.Id}': unknown target '{target}'.");
+                    continue;
+                }
+                if (linked.Contains(t))
+                {
+                    errors.Add($"{r.Source}: stat '{r.Id}': target '{target}' is listed twice.");
+                    continue;
+                }
+                if (kinds[t] != null && kinds[t] != StatKind.Flat && kinds[t] != StatKind.Range)
+                    errors.Add($"{r.Source}: stat '{r.Id}': target '{target}' must be a flat stat or a range stat.");
+                if (stage != null && stages[t] != null && stage != stages[t])
+                    errors.Add($"{r.Source}: stat '{r.Id}': target '{target}' is in stage {stages[t]}, not {stage}.");
+                linked.Add(t);
             }
-            if (kinds[t] != null && kinds[t] != StatKind.Flat && kinds[t] != StatKind.Range)
-                errors.Add($"{r.Source}: stat '{r.Id}': target '{r.Target}' must be a flat stat or a range stat.");
-            if (stage != null && stages[t] != null && stage != stages[t])
-                errors.Add($"{r.Source}: stat '{r.Id}': target '{r.Target}' is in stage {stages[t]}, not {stage}.");
-            return t;
+            return linked.ToArray();
         }
 
         private static StatKind? ParseKind(string s)

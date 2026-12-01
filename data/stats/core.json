@@ -84,6 +84,38 @@
       "stage": "offence",
       "target": "physical_damage"
     },
-    { "id": "projectiles_fork", "kind": "flag", "stage": "offence" }
+    { "id": "fire_damage", "kind": "range", "stage": "offence" },
+    {
+      "id": "fire_damage_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "fire_damage"
+    },
+    { "id": "cold_damage", "kind": "range", "stage": "offence" },
+    {
+      "id": "cold_damage_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "cold_damage"
+    },
+    { "id": "lightning_damage", "kind": "range", "stage": "offence" },
+    {
+      "id": "lightning_damage_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "lightning_damage"
+    },
+    {
+      "id": "elemental_damage_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": ["fire_damage", "cold_damage", "lightning_damage"]
+    },
+    {
+      "id": "projectiles_fork",
+      "kind": "flag",
+      "stage": "offence",
+      "requires": ["projectile"]
+    }
   ]
 }

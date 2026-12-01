@@ -1,0 +1,43 @@
+{
+  "grants": [
+    { "stat": "strength", "value": 20 },
+    { "stat": "dexterity", "value": 20 },
+    { "stat": "intelligence", "value": 20 },
+
+    { "stat": "maximum_life", "value": 50 },
+    { "stat": "maximum_mana", "value": 40 },
+
+    {
+      "stat": "maximum_life",
+      "value": 1,
+      "per": { "stat": "strength", "amount": 2 }
+    },
+    {
+      "stat": "armour",
+      "value": 1,
+      "per": { "stat": "strength", "amount": 1 }
+    },
+
+    {
+      "stat": "accuracy_rating",
+      "value": 2,
+      "per": { "stat": "dexterity", "amount": 1 }
+    },
+    {
+      "stat": "evasion_rating",
+      "value": 1,
+      "per": { "stat": "dexterity", "amount": 1 }
+    },
+
+    {
+      "stat": "maximum_mana",
+      "value": 1,
+      "per": { "stat": "intelligence", "amount": 2 }
+    },
+    {
+      "stat": "plate_strength",
+      "value": 1,
+      "per": { "stat": "intelligence", "amount": 5 }
+    }
+  ]
+}

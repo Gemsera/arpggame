@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Game.Core.Stats
 {
     /// <summary>How a stat combines with other stats.</summary>
@@ -40,10 +42,13 @@ namespace Game.Core.Stats
         public StatStage Stage { get; }
 
         /// <summary>
-        /// Index of the flat or range stat this stat scales (Increased and More only);
-        /// <see cref="NoTarget"/> otherwise.
+        /// Indices of the flat or range stats this stat scales (Increased and More only,
+        /// at least one); empty for other kinds.
         /// </summary>
-        public int TargetIndex { get; }
+        public IReadOnlyList<int> TargetIndices { get; }
+
+        /// <summary>First target index, or <see cref="NoTarget"/>. Use TargetIndices for all of them.</summary>
+        public int TargetIndex => TargetIndices.Count > 0 ? TargetIndices[0] : NoTarget;
 
         /// <summary>
         /// Tags the compile context must have for this stat to count
@@ -51,15 +56,15 @@ namespace Game.Core.Stats
         /// </summary>
         public TagSet Requires { get; }
 
-        public bool HasTarget => TargetIndex != NoTarget;
+        public bool HasTarget => TargetIndices.Count > 0;
 
-        internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int targetIndex, TagSet requires)
+        internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int[] targetIndices, TagSet requires)
         {
             Index = index;
             Id = id;
             Kind = kind;
             Stage = stage;
-            TargetIndex = targetIndex;
+            TargetIndices = targetIndices;
             Requires = requires;
         }
 

@@ -16,7 +16,8 @@ namespace Game.Core.Stats
     /// { "stats": [ { "id": "projectile_damage_increased_percent", "kind": "increased",
     ///                "stage": "offence", "target": "damage", "requires": ["projectile"] } ] }
     /// </code>
-    /// "target" and "requires" are optional. Each record's Source is "file:line",
+    /// "target" and "requires" are optional; "target" is one stat ID or an array of them
+    /// (e.g. ["fire_damage", "cold_damage"]). Each record's Source is "file:line",
     /// so builder errors point at the entry.
     /// </remarks>
     public static class StatJsonReader
@@ -106,11 +107,11 @@ namespace Game.Core.Stats
             string id = GetString(obj, "id", true, at, errors);
             string kind = GetString(obj, "kind", true, at, errors);
             string stage = GetString(obj, "stage", true, at, errors);
-            string target = GetString(obj, "target", false, at, errors);
+            List<string> targets = GetStringOrArray(obj, "target", at, errors);
             List<string> requires = GetStringArray(obj, "requires", at, errors);
 
             return errors.Count == errorsBefore
-                ? new StatRecord(id, kind, stage, target, requires, at)
+                ? StatRecord.WithTargets(id, kind, stage, targets, requires, at)
                 : null;
         }
 
@@ -129,6 +130,35 @@ namespace Game.Core.Stats
                 return null;
             }
             return (string)t;
+        }
+
+        /// <summary>Optional string or array of strings; null if absent.</summary>
+        private static List<string> GetStringOrArray(JObject obj, string name, string at, List<string> errors)
+        {
+            JToken t = obj[name];
+            if (t == null || t.Type == JTokenType.Null)
+                return null;
+            if (t.Type == JTokenType.String)
+                return new List<string> { (string)t };
+
+            if (t is JArray array)
+            {
+                var values = new List<string>(array.Count);
+                foreach (JToken item in array)
+                {
+                    if (item.Type != JTokenType.String)
+                    {
+                        values = null;
+                        break;
+                    }
+                    values.Add((string)item);
+                }
+                if (values != null)
+                    return values;
+            }
+
+            errors.Add($"{at}: '{name}' must be a string or an array of strings.");
+            return null;
         }
 
         /// <summary>Optional array of strings; null if absent.</summary>

@@ -33,7 +33,9 @@ namespace Game.Core.Tests.Stats
         }
 
         private DataLoadException BuildFails(params StatRecord[] records)
-            => Assert.Throws<DataLoadException>(() => Build(records));
+        {
+            return Assert.Throws<DataLoadException>(() => Build(records));
+        }
 
         // --- builder ---
 

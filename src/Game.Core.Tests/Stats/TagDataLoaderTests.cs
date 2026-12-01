@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
 using Game.Core.Data;
 using Game.Core.Stats;
@@ -166,29 +165,6 @@ namespace Game.Core.Tests.Stats
         public void Null_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => TagDataLoader.Load(null));
-        }
-
-        [Test]
-        public void RepoTagData_Loads()
-        {
-            string dataRoot = FindDataRoot();
-            TagRegistry reg = TagDataLoader.Load(DataFiles.ReadFolder(dataRoot, "tags"));
-
-            Assert.That(reg.Count, Is.GreaterThan(0));
-        }
-
-        private static string FindDataRoot()
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null)
-            {
-                string candidate = Path.Combine(dir.FullName, "data");
-                if (Directory.Exists(Path.Combine(candidate, "tags")))
-                    return candidate;
-                dir = dir.Parent;
-            }
-            Assert.Fail("Couldn't find data/tags above " + TestContext.CurrentContext.TestDirectory);
-            return null;
         }
     }
 }

@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Game.Core.Data;
 using Game.Core.Stats;
 using NUnit.Framework;
@@ -79,30 +78,6 @@ namespace Game.Core.Tests.Stats
         public void Null_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => StatDataLoader.Load(null));
-        }
-
-        [Test]
-        public void RepoStatData_Loads()
-        {
-            // Validates the real data/stats files, so broken data fails the test run.
-            string dataRoot = FindDataRoot();
-            StatRegistry reg = StatDataLoader.Load(DataFiles.ReadFolder(dataRoot, "stats"));
-
-            Assert.That(reg.Count, Is.GreaterThan(0));
-        }
-
-        private static string? FindDataRoot()
-        {
-            var dir = new DirectoryInfo(TestContext.CurrentContext.TestDirectory);
-            while (dir != null)
-            {
-                string candidate = Path.Combine(dir.FullName, "data");
-                if (Directory.Exists(Path.Combine(candidate, "stats")))
-                    return candidate;
-                dir = dir.Parent;
-            }
-            Assert.Fail("Couldn't find data/stats above " + TestContext.CurrentContext.TestDirectory);
-            return null;
         }
     }
 }
