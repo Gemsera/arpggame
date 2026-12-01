@@ -1,0 +1,27 @@
+{
+  "tags": [
+    "attack",
+    "spell",
+    "projectile",
+    "area",
+    "melee",
+    "minion",
+    "totem",
+    "channelling",
+
+    "physical",
+    "fire",
+    "cold",
+    "lightning",
+    "chaos",
+
+    "axe",
+    "sword",
+    "mace",
+    "bow",
+    "wand",
+    "staff",
+    "one_hand",
+    "two_hand"
+  ]
+}

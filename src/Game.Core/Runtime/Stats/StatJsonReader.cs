@@ -24,10 +24,28 @@ namespace Game.Core.Stats
     {
         private const string Domain = "Stat";
 
+        /// <summary>Reads a whole file; throws one exception listing every error.</summary>
         public static IReadOnlyList<StatRecord> Read(string json, string source)
+        {
+            var errors = new List<string>();
+            List<StatRecord> records = Read(json, source, errors);
+            if (errors.Count > 0)
+                throw new DataLoadException(Domain, errors);
+            return records;
+        }
+
+        /// <summary>
+        /// Reads what it can: bad entries are skipped and their errors added to
+        /// <paramref name="errors"/>; good entries are returned. Invalid JSON returns none.
+        /// </summary>
+        public static List<StatRecord> Read(string json, string source, List<string> errors)
         {
             if (json == null)
                 throw new ArgumentNullException(nameof(json));
+            if (errors == null)
+                throw new ArgumentNullException(nameof(errors));
+
+            var records = new List<StatRecord>();
 
             JToken root;
             try
@@ -36,16 +54,14 @@ namespace Game.Core.Stats
             }
             catch (JsonReaderException e)
             {
-                throw new DataLoadException(Domain, new[] { $"{source}: invalid JSON: {e.Message}" });
+                errors.Add($"{source}: invalid JSON: {e.Message}");
+                return records;
             }
-
-            var errors = new List<string>();
-            var records = new List<StatRecord>();
 
             if (!(root is JObject rootObj))
             {
                 errors.Add($"{At(source, root)}: root must be an object with a 'stats' array.");
-                throw new DataLoadException(Domain, errors);
+                return records;
             }
 
             foreach (JProperty p in rootObj.Properties())
@@ -57,7 +73,7 @@ namespace Game.Core.Stats
             if (!(rootObj["stats"] is JArray stats))
             {
                 errors.Add($"{At(source, rootObj)}: 'stats' must be an array.");
-                throw new DataLoadException(Domain, errors);
+                return records;
             }
 
             foreach (JToken entry in stats)
@@ -67,8 +83,6 @@ namespace Game.Core.Stats
                     records.Add(record);
             }
 
-            if (errors.Count > 0)
-                throw new DataLoadException(Domain, errors);
             return records;
         }
 
