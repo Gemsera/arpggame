@@ -1,0 +1,56 @@
+namespace Game.Core.Stats
+{
+    /// <summary>How a stat combines with other stats.</summary>
+    public enum StatKind : byte
+    {
+        /// <summary>Summed into the base value.</summary>
+        Flat,
+        /// <summary>Summed, then applied once to its target as (1 + sum / 100).</summary>
+        Increased,
+        /// <summary>Each source multiplies its target separately by (1 + value / 100).</summary>
+        More,
+        /// <summary>Present or not; enables behaviour.</summary>
+        Flag,
+    }
+
+    /// <summary>
+    /// Compile stages, in compile order. A "per" modifier may only read
+    /// final values from a stage earlier than its own.
+    /// </summary>
+    public enum StatStage : byte
+    {
+        Attributes = 0,
+        Defences = 1,
+        Offence = 2,
+    }
+
+    /// <summary>One stat as defined in data, linked to registry indices.</summary>
+    public sealed class StatDefinition
+    {
+        public const int NoTarget = -1;
+
+        public int Index { get; }
+        public string Id { get; }
+        public StatKind Kind { get; }
+        public StatStage Stage { get; }
+
+        /// <summary>
+        /// Index of the flat stat this stat scales (Increased and More only);
+        /// <see cref="NoTarget"/> otherwise.
+        /// </summary>
+        public int TargetIndex { get; }
+
+        public bool HasTarget => TargetIndex != NoTarget;
+
+        internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int targetIndex)
+        {
+            Index = index;
+            Id = id;
+            Kind = kind;
+            Stage = stage;
+            TargetIndex = targetIndex;
+        }
+
+        public override string ToString() => Id;
+    }
+}

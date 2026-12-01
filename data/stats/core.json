@@ -1,0 +1,76 @@
+{
+  "stats": [
+    { "id": "strength", "kind": "flat", "stage": "attributes" },
+    {
+      "id": "strength_increased_percent",
+      "kind": "increased",
+      "stage": "attributes",
+      "target": "strength"
+    },
+    { "id": "dexterity", "kind": "flat", "stage": "attributes" },
+    {
+      "id": "dexterity_increased_percent",
+      "kind": "increased",
+      "stage": "attributes",
+      "target": "dexterity"
+    },
+    { "id": "intelligence", "kind": "flat", "stage": "attributes" },
+    {
+      "id": "intelligence_increased_percent",
+      "kind": "increased",
+      "stage": "attributes",
+      "target": "intelligence"
+    },
+
+    { "id": "maximum_life", "kind": "flat", "stage": "defences" },
+    {
+      "id": "maximum_life_increased_percent",
+      "kind": "increased",
+      "stage": "defences",
+      "target": "maximum_life"
+    },
+    {
+      "id": "maximum_life_more_percent",
+      "kind": "more",
+      "stage": "defences",
+      "target": "maximum_life"
+    },
+    { "id": "maximum_mana", "kind": "flat", "stage": "defences" },
+    {
+      "id": "maximum_mana_increased_percent",
+      "kind": "increased",
+      "stage": "defences",
+      "target": "maximum_mana"
+    },
+    { "id": "armour", "kind": "flat", "stage": "defences" },
+    {
+      "id": "armour_increased_percent",
+      "kind": "increased",
+      "stage": "defences",
+      "target": "armour"
+    },
+    { "id": "evasion_rating", "kind": "flat", "stage": "defences" },
+    {
+      "id": "evasion_rating_increased_percent",
+      "kind": "increased",
+      "stage": "defences",
+      "target": "evasion_rating"
+    },
+    { "id": "plate_strength", "kind": "flat", "stage": "defences" },
+    {
+      "id": "plate_strength_increased_percent",
+      "kind": "increased",
+      "stage": "defences",
+      "target": "plate_strength"
+    },
+
+    { "id": "accuracy_rating", "kind": "flat", "stage": "offence" },
+    {
+      "id": "accuracy_rating_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "accuracy_rating"
+    },
+    { "id": "projectiles_fork", "kind": "flag", "stage": "offence" }
+  ]
+}

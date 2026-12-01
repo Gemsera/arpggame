@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using Game.Core.Data;
+
+namespace Game.Core.Stats
+{
+    /// <summary>
+    /// A stat exactly as read from a data file, before linking.
+    /// Kind, stage and target stay strings so the builder can report bad values.
+    /// </summary>
+    public sealed class StatRecord
+    {
+        public string Id { get; }
+        public string Kind { get; }
+        public string Stage { get; }
+        /// <summary>Target stat ID, or null.</summary>
+        public string Target { get; }
+        /// <summary>Where the record came from (file path), for error messages.</summary>
+        public string Source { get; }
+
+        public StatRecord(string id, string kind, string stage, string target, string source)
+        {
+            Id = id;
+            Kind = kind;
+            Stage = stage;
+            Target = target;
+            Source = source;
+        }
+    }
+
+    /// <summary>
+    /// Two-pass stat loading. Pass 1: <see cref="Add"/> collects records from any
+    /// number of files. Pass 2: <see cref="Build"/> assigns indices, links targets
+    /// and validates, throwing one <see cref="DataLoadException"/> with all errors.
+    /// </summary>
+    public sealed class StatRegistryBuilder
+    {
+        private readonly List<StatRecord> _records = new List<StatRecord>();
+
+        public void Add(StatRecord record)
+        {
+            _records.Add(record ?? throw new ArgumentNullException(nameof(record)));
+        }
+
+        public StatRegistry Build()
+        {
+            var errors = new List<string>();
+
+            // Valid, unique IDs only. Sorted by ordinal ID so indices don't
+            // depend on file or record order (server and client agree).
+            var byId = new Dictionary<string, StatRecord>(StringComparer.Ordinal);
+            foreach (StatRecord r in _records)
+            {
+                if (!IsValidId(r.Id))
+                    errors.Add($"{r.Source}: invalid stat id '{r.Id}' (use lowercase letters, digits and '_').");
+                else if (byId.TryGetValue(r.Id, out StatRecord first))
+                    errors.Add($"{r.Source}: duplicate stat '{r.Id}' (first defined in {first.Source}).");
+                else
+                    byId.Add(r.Id, r);
+            }
+
+            var ordered = new List<StatRecord>(byId.Values);
+            ordered.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+
+            var indexById = new Dictionary<string, int>(ordered.Count, StringComparer.Ordinal);
+            for (int i = 0; i < ordered.Count; i++)
+                indexById.Add(ordered[i].Id, i);
+
+            // Kinds and stages first, so target checks can read them.
+            var kinds = new StatKind?[ordered.Count];
+            var stages = new StatStage?[ordered.Count];
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                StatRecord r = ordered[i];
+                kinds[i] = ParseKind(r.Kind);
+                stages[i] = ParseStage(r.Stage);
+                if (kinds[i] == null)
+                    errors.Add($"{r.Source}: stat '{r.Id}': unknown kind '{r.Kind}' (flat, increased, more, flag).");
+                if (stages[i] == null)
+                    errors.Add($"{r.Source}: stat '{r.Id}': unknown stage '{r.Stage}' (attributes, defences, offence).");
+            }
+
+            var targets = new int[ordered.Count];
+            for (int i = 0; i < ordered.Count; i++)
+                targets[i] = LinkTarget(ordered[i], kinds[i], stages[i], indexById, kinds, stages, errors);
+
+            if (errors.Count > 0)
+                throw new DataLoadException("Stat", errors);
+
+            var stats = new StatDefinition[ordered.Count];
+            for (int i = 0; i < ordered.Count; i++)
+                stats[i] = new StatDefinition(i, ordered[i].Id, kinds[i].Value, stages[i].Value, targets[i]);
+            return new StatRegistry(stats);
+        }
+
+        private static int LinkTarget(
+            StatRecord r, StatKind? kind, StatStage? stage,
+            Dictionary<string, int> indexById, StatKind?[] kinds, StatStage?[] stages,
+            List<string> errors)
+        {
+            bool needsTarget = kind == StatKind.Increased || kind == StatKind.More;
+            bool hasTarget = !string.IsNullOrEmpty(r.Target);
+
+            if (kind == null)
+                return StatDefinition.NoTarget; // already reported
+            if (!needsTarget)
+            {
+                if (hasTarget)
+                    errors.Add($"{r.Source}: stat '{r.Id}': {r.Kind} stats can't have a target.");
+                return StatDefinition.NoTarget;
+            }
+            if (!hasTarget)
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': {r.Kind} stats need a target.");
+                return StatDefinition.NoTarget;
+            }
+            if (!indexById.TryGetValue(r.Target, out int t))
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': unknown target '{r.Target}'.");
+                return StatDefinition.NoTarget;
+            }
+            if (kinds[t] != null && kinds[t] != StatKind.Flat)
+                errors.Add($"{r.Source}: stat '{r.Id}': target '{r.Target}' must be a flat stat.");
+            if (stage != null && stages[t] != null && stage != stages[t])
+                errors.Add($"{r.Source}: stat '{r.Id}': target '{r.Target}' is in stage {stages[t]}, not {stage}.");
+            return t;
+        }
+
+        private static StatKind? ParseKind(string s)
+        {
+            switch (s)
+            {
+                case "flat": return StatKind.Flat;
+                case "increased": return StatKind.Increased;
+                case "more": return StatKind.More;
+                case "flag": return StatKind.Flag;
+                default: return null;
+            }
+        }
+
+        private static StatStage? ParseStage(string s)
+        {
+            switch (s)
+            {
+                case "attributes": return StatStage.Attributes;
+                case "defences": return StatStage.Defences;
+                case "offence": return StatStage.Offence;
+                default: return null;
+            }
+        }
+
+        private static bool IsValidId(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+                return false;
+            foreach (char c in id)
+            {
+                bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
+                if (!ok)
+                    return false;
+            }
+            return true;
+        }
+    }
+}
