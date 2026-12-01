@@ -28,6 +28,13 @@ namespace Game.Core.Items
         public ItemRarity Rarity
             => _mods.Count == 0 ? ItemRarity.Normal : _mods.Count <= 2 ? ItemRarity.Magic : ItemRarity.Rare;
 
+        /// <summary>
+        /// False while the player can't see the item's mods (as PoE's unidentified items).
+        /// The server always knows the mods; this only controls what the player is shown.
+        /// New items start identified; loot marks dropped items with mods as unidentified.
+        /// </summary>
+        public bool IsIdentified { get; private set; } = true;
+
         public Item(ItemBaseDefinition itemBase, int itemLevel, int modCap, ModRegistry mods, ModCategoryRegistry categories)
         {
             Base = itemBase ?? throw new ArgumentNullException(nameof(itemBase));
@@ -41,6 +48,12 @@ namespace Game.Core.Items
             ItemLevel = itemLevel;
             ModCap = modCap;
         }
+
+        /// <summary>Hides the item's mods from the player until <see cref="Identify"/>.</summary>
+        public void MarkUnidentified() => IsIdentified = false;
+
+        /// <summary>Reveals the item's mods to the player.</summary>
+        public void Identify() => IsIdentified = true;
 
         /// <summary>Changes the mod cap. It can't drop below the current mod count.</summary>
         public void SetModCap(int modCap)

@@ -93,6 +93,35 @@ namespace Game.Core.Tests.Items
             Assert.Throws<ArgumentNullException>(() => new Item(ring, 1, 6, _data.Mods, null));
         }
 
+        // --- identification ---
+
+        [Test]
+        public void NewItem_IsIdentified_AndCanBeHiddenAndRevealed()
+        {
+            Item item = NewRing();
+            Assert.That(item.IsIdentified, Is.True);
+
+            item.MarkUnidentified();
+            Assert.That(item.IsIdentified, Is.False);
+
+            item.Identify();
+            Assert.That(item.IsIdentified, Is.True);
+        }
+
+        [Test]
+        public void Unidentified_DoesNotChangeModsOrStats()
+        {
+            Item item = NewRing();
+            item.AddMod(Life(15f));
+            item.MarkUnidentified();
+
+            var stats = new StatCollection(_data.Stats);
+            item.ApplyTo(stats, Ring1);
+
+            Assert.That(item.Rarity, Is.EqualTo(ItemRarity.Magic));
+            Assert.That(stats.Sum(_data.Stats.GetIndex("life")), Is.EqualTo(20f));
+        }
+
         // --- rarity ---
 
         [Test]
