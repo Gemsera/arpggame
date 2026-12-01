@@ -17,13 +17,18 @@ namespace Game.Core.Crafting
         /// stays at its tier with new values.
         /// </summary>
         Reroll,
+        /// <summary>
+        /// Tries to raise the mod to the next tier the item level allows. Can fail (no change)
+        /// or drop a tier; odds come from <see cref="OrbSettings"/>. Values reroll in the new tier.
+        /// </summary>
+        Temper,
     }
 
     public enum CraftOutcome : byte
     {
         /// <summary>The orb did what it does.</summary>
         Changed,
-        /// <summary>The orb was used up with no change (e.g. a failed temper).</summary>
+        /// <summary>The orb was used up with no change (a failed temper). NewMod is the unchanged mod.</summary>
         Failed,
         /// <summary>The mod lost a tier (temper).</summary>
         Dropped,
@@ -40,7 +45,7 @@ namespace Game.Core.Crafting
 
         public RolledMod OldMod { get; }
 
-        /// <summary>The mod now at <see cref="ModPosition"/>; null if it was removed.</summary>
+        /// <summary>The mod now at <see cref="ModPosition"/>; null if it was removed, the old mod if nothing changed.</summary>
         public RolledMod NewMod { get; }
 
         /// <summary>
@@ -64,16 +69,22 @@ namespace Game.Core.Crafting
     /// <summary>
     /// Uses action orbs on items, on the server, with a seeded random generator.
     /// Rules for every orb: the item must be identified and have a mod the orb can hit.
-    /// <see cref="CanApply"/> is a preview that changes nothing; a refused use doesn't consume
-    /// the orb, an allowed one always does (removing it from the inventory is the caller's job).
-    /// Pass a target position to hit a specific mod (resonators), or null for a random one.
+    /// <see cref="CanApply(Item, Orb, ModRegistry, OrbSettings, int?, out string)"/> is a preview
+    /// that changes nothing; a refused use doesn't consume the orb, an allowed one always does
+    /// (removing it from the inventory is the caller's job). Pass a target position to hit a
+    /// specific mod (resonators), or null for a random one.
+    /// The overloads without <see cref="OrbSettings"/> work for every orb except Temper,
+    /// which needs its odds.
     /// </summary>
     public static class OrbCrafting
     {
         public static bool CanApply(Item item, Orb orb, ModRegistry mods, int? target, out string reason)
+            => CanApply(item, orb, mods, null, target, out reason);
+
+        public static bool CanApply(Item item, Orb orb, ModRegistry mods, OrbSettings settings, int? target, out string reason)
         {
             CheckArgs(item, mods);
-            reason = Check(item, orb, mods, target);
+            reason = Check(item, orb, mods, settings, target);
             return reason == null;
         }
 
@@ -82,9 +93,12 @@ namespace Game.Core.Crafting
         /// With a random target, true if any mod the orb could hit is one.
         /// </summary>
         public static bool CouldLoseUncraftableMod(Item item, Orb orb, ModRegistry mods, int? target)
+            => CouldLoseUncraftableMod(item, orb, mods, null, target);
+
+        public static bool CouldLoseUncraftableMod(Item item, Orb orb, ModRegistry mods, OrbSettings settings, int? target)
         {
             CheckArgs(item, mods);
-            if (Check(item, orb, mods, target) != null)
+            if (Check(item, orb, mods, settings, target) != null)
                 return false;
 
             foreach (int position in Targets(item, orb, mods, target))
@@ -96,12 +110,16 @@ namespace Game.Core.Crafting
         }
 
         public static CraftResult Apply(Item item, Orb orb, ModRegistry mods, GameRandom random, int? target = null)
+            => Apply(item, orb, mods, null, random, target);
+
+        public static CraftResult Apply(Item item, Orb orb, ModRegistry mods, OrbSettings settings, GameRandom random,
+                                        int? target = null)
         {
             CheckArgs(item, mods);
             if (random == null)
                 throw new ArgumentNullException(nameof(random));
 
-            string reason = Check(item, orb, mods, target);
+            string reason = Check(item, orb, mods, settings, target);
             if (reason != null)
                 throw new InvalidOperationException(reason);
 
@@ -137,14 +155,62 @@ namespace Game.Core.Crafting
                         item.ReplaceModAt(position, same);
                         return new CraftResult(orb, CraftOutcome.Changed, position, old, same, false);
                     }
+                case Orb.Temper:
+                    return Temper(item, mods, settings.Temper, random, position, old);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(orb), orb, "Unknown orb.");
             }
         }
 
-        /// <summary>Null if the orb can be used; otherwise why not.</summary>
-        private static string Check(Item item, Orb orb, ModRegistry mods, int? target)
+        private static CraftResult Temper(Item item, ModRegistry mods, TemperOdds odds, GameRandom random,
+                                          int position, RolledMod old)
         {
+            int outcome = random.PickWeighted(new long[] { odds.Success, odds.Fail, odds.Drop });
+            int newTier = outcome == 0 ? NextTier(item, mods, position)
+                        : outcome == 2 ? PreviousTier(item, mods, position)
+                        : -1;
+
+            // A fail, or a drop with no lower tier to drop to, changes nothing.
+            if (newTier < 0)
+                return new CraftResult(Orb.Temper, CraftOutcome.Failed, position, old, old, false);
+
+            RolledMod tempered = ModRoller.RollValues(mods, old.ModIndex, newTier, random);
+            item.ReplaceModAt(position, tempered);
+            CraftOutcome result = outcome == 0 ? CraftOutcome.Changed : CraftOutcome.Dropped;
+            return new CraftResult(Orb.Temper, result, position, old, tempered, false);
+        }
+
+        /// <summary>The next higher tier (weight above 0) the item allows at this position, or -1.</summary>
+        private static int NextTier(Item item, ModRegistry mods, int position)
+        {
+            RolledMod mod = item.Mods[position];
+            IReadOnlyList<ModTier> tiers = mods[mod.ModIndex].Tiers;
+            for (int t = mod.TierIndex + 1; t < tiers.Count; t++)
+            {
+                if (tiers[t].Weight > 0 && item.CanReplace(position, mod.ModIndex, t, out _))
+                    return t;
+            }
+            return -1;
+        }
+
+        /// <summary>The next lower tier (weight above 0) the item allows at this position, or -1.</summary>
+        private static int PreviousTier(Item item, ModRegistry mods, int position)
+        {
+            RolledMod mod = item.Mods[position];
+            IReadOnlyList<ModTier> tiers = mods[mod.ModIndex].Tiers;
+            for (int t = mod.TierIndex - 1; t >= 0; t--)
+            {
+                if (tiers[t].Weight > 0 && item.CanReplace(position, mod.ModIndex, t, out _))
+                    return t;
+            }
+            return -1;
+        }
+
+        /// <summary>Null if the orb can be used; otherwise why not.</summary>
+        private static string Check(Item item, Orb orb, ModRegistry mods, OrbSettings settings, int? target)
+        {
+            if (orb == Orb.Temper && (settings == null || settings.IsEmpty))
+                return "Temper odds weren't loaded.";
             if (!item.IsIdentified)
                 return "Identify the item first.";
             if (item.Mods.Count == 0)
@@ -155,7 +221,12 @@ namespace Game.Core.Crafting
                 if (target.Value < 0 || target.Value >= item.Mods.Count)
                     return $"There's no mod at position {target.Value}.";
                 if (!CanHit(item, orb, mods, target.Value))
-                    return $"{orb} can't change '{mods[item.Mods[target.Value].ModIndex].Id}'.";
+                {
+                    string id = mods[item.Mods[target.Value].ModIndex].Id;
+                    return orb == Orb.Temper
+                        ? $"'{id}' is already at the highest tier this item allows."
+                        : $"{orb} can't change '{id}'.";
+                }
                 return null;
             }
 
@@ -190,6 +261,8 @@ namespace Game.Core.Crafting
                 case Orb.Reroll:
                     return ModRoller.HasDifferentReplacement(item, position, mods, ModSources.Forge)
                         || HasRollRange(mods, item.Mods[position]);
+                case Orb.Temper:
+                    return NextTier(item, mods, position) >= 0;
                 default:
                     return false;
             }
