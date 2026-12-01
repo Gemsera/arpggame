@@ -16,11 +16,20 @@ namespace Game.Core.Data
         /// <summary>Grants every character starts with: attributes, base pools, attribute bonuses.</summary>
         public IReadOnlyList<StatGrant> CharacterBase { get; }
 
-        internal GameData(TagRegistry tags, StatRegistry stats, IReadOnlyList<StatGrant> characterBase)
+        /// <summary>Tags on item bases; decide which mods can spawn on a base.</summary>
+        public TagRegistry ItemTags { get; }
+
+        /// <summary>Item classes (ring, body_armour, gem_cluster...). One per base.</summary>
+        public IdRegistry ItemClasses { get; }
+
+        internal GameData(TagRegistry tags, StatRegistry stats, IReadOnlyList<StatGrant> characterBase,
+                          TagRegistry itemTags, IdRegistry itemClasses)
         {
             Tags = tags;
             Stats = stats;
             CharacterBase = characterBase;
+            ItemTags = itemTags;
+            ItemClasses = itemClasses;
         }
 
         /// <summary>Adds the character base grants to a collection under <see cref="CharacterBaseSource"/>.</summary>
@@ -38,7 +47,8 @@ namespace Game.Core.Data
 
     /// <summary>
     /// Loads every data domain in dependency order: tags, stats (which resolve "requires"
-    /// against the tags), then the character base (grants checked against the stats).
+    /// against the tags), the character base (grants checked against the stats), then
+    /// item tags and item classes.
     /// The single entry point for the game, server, tools and tests.
     /// </summary>
     /// <remarks>
@@ -51,10 +61,12 @@ namespace Game.Core.Data
         public const string TagsFolder = "tags";
         public const string StatsFolder = "stats";
         public const string CharactersFolder = "characters";
+        public const string ItemTagsFolder = "item_tags";
+        public const string ItemClassesFolder = "item_classes";
 
         /// <summary>
         /// Loads using a function that returns the files in one domain folder
-        /// ("tags", "stats", "characters"), with paths relative to the data root.
+        /// (see the *Folder constants), with paths relative to the data root.
         /// </summary>
         public static GameData Load(Func<string, IReadOnlyList<DataFile>> readFolder)
         {
@@ -64,7 +76,10 @@ namespace Game.Core.Data
             TagRegistry tags = TagDataLoader.Load(Read(readFolder, TagsFolder));
             StatRegistry stats = StatDataLoader.Load(Read(readFolder, StatsFolder), tags);
             List<StatGrant> characterBase = LoadGrants(Read(readFolder, CharactersFolder), stats, "Character");
-            return new GameData(tags, stats, characterBase);
+            TagRegistry itemTags = TagDataLoader.Load(Read(readFolder, ItemTagsFolder), "Item tag");
+            var itemClasses = new IdRegistry("item class",
+                IdListLoader.Load(Read(readFolder, ItemClassesFolder), "classes", "item class", "Item class"));
+            return new GameData(tags, stats, characterBase, itemTags, itemClasses);
         }
 
         /// <summary>Loads from a data folder on disk (tests, tools, server, desktop builds).</summary>

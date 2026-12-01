@@ -23,6 +23,9 @@ namespace Game.Core.Tests.Data
             "{'id': 'projectile_damage_inc', 'kind': 'increased', 'stage': 'offence', 'target': 'damage', 'requires': ['projectile']}" +
             "]}";
 
+        private const string ItemTags = "{'tags': ['ring', 'jewellery']}";
+        private const string ItemClasses = "{'classes': ['ring', 'amulet']}";
+
         private const string Base =
             "{'grants': [" +
             "{'stat': 'strength', 'value': 20}," +
@@ -52,7 +55,12 @@ namespace Game.Core.Tests.Data
         }
 
         private static FakeFolders Valid()
-            => new FakeFolders().With("tags", "core.json", Tags).With("stats", "core.json", Stats).With("characters", "base.json", Base);
+            => new FakeFolders()
+                .With("tags", "core.json", Tags)
+                .With("stats", "core.json", Stats)
+                .With("characters", "base.json", Base)
+                .With("item_tags", "core.json", ItemTags)
+                .With("item_classes", "core.json", ItemClasses);
 
         [Test]
         public void LoadsDomainsInOrder_AndResolvesRequires()
@@ -61,8 +69,10 @@ namespace Game.Core.Tests.Data
 
             GameData data = GameDataLoader.Load(fake.Read);
 
-            Assert.That(fake.Reads, Is.EqualTo(new[] { "tags", "stats", "characters" }));
+            Assert.That(fake.Reads, Is.EqualTo(new[] { "tags", "stats", "characters", "item_tags", "item_classes" }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
+            Assert.That(data.ItemTags.All, Is.EqualTo(new[] { "jewellery", "ring" }));
+            Assert.That(data.ItemClasses.All, Is.EqualTo(new[] { "amulet", "ring" }));
             StatDefinition def = data.Stats[data.Stats.GetIndex("projectile_damage_inc")];
             Assert.That(def.Requires, Is.EqualTo(data.Tags.ToSet("projectile")));
             Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
@@ -148,6 +158,38 @@ namespace Game.Core.Tests.Data
         }
 
         [Test]
+        public void ItemTagErrors_AreNamedAsItemTags()
+        {
+            FakeFolders fake = Valid().With("item_tags", "bad.json", "{'tags': ['Ring']}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Item tag data"));
+            Assert.That(ex.Errors[0], Does.StartWith("item_tags/bad.json").And.Contain("invalid tag id 'Ring'"));
+        }
+
+        [Test]
+        public void ItemTags_AreSeparateFromSkillTags()
+        {
+            // 'ring' is only an item tag; skill tags don't know it.
+            GameData data = GameDataLoader.Load(Valid().Read);
+
+            Assert.That(data.ItemTags.TryGetIndex("ring", out _), Is.True);
+            Assert.That(data.Tags.TryGetIndex("ring", out _), Is.False);
+        }
+
+        [Test]
+        public void ItemClassErrors_AreReported()
+        {
+            FakeFolders fake = Valid().With("item_classes", "bad.json", "{'classes': ['ring']}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Item class data"));
+            Assert.That(ex.Errors[0], Does.Contain("duplicate item class 'ring'"));
+        }
+
+        [Test]
         public void EmptyFolders_GiveEmptyData()
         {
             GameData data = GameDataLoader.Load(new FakeFolders().Read);
@@ -155,6 +197,8 @@ namespace Game.Core.Tests.Data
             Assert.That(data.Tags.Count, Is.EqualTo(0));
             Assert.That(data.Stats.Count, Is.EqualTo(0));
             Assert.That(data.CharacterBase, Is.Empty);
+            Assert.That(data.ItemTags.Count, Is.EqualTo(0));
+            Assert.That(data.ItemClasses.Count, Is.EqualTo(0));
         }
 
         [Test]
@@ -190,6 +234,8 @@ namespace Game.Core.Tests.Data
                 Write(root, "tags/core.json", Tags);
                 Write(root, "stats/core.json", Stats);
                 Write(root, "characters/base.json", Base);
+                Write(root, "item_tags/core.json", ItemTags);
+                Write(root, "item_classes/core.json", ItemClasses);
 
                 GameData data = GameDataLoader.LoadFromDisk(root);
 
@@ -220,6 +266,8 @@ namespace Game.Core.Tests.Data
             Assert.That(data.Tags.Count, Is.GreaterThan(0));
             Assert.That(data.Stats.Count, Is.GreaterThan(0));
             Assert.That(data.CharacterBase, Is.Not.Empty);
+            Assert.That(data.ItemTags.Count, Is.GreaterThan(0));
+            Assert.That(data.ItemClasses.Count, Is.GreaterThan(0));
 
             var stats = new StatCollection(data.Stats);
             data.ApplyCharacterBase(stats);

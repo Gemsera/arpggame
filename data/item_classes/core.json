@@ -1,0 +1,22 @@
+{
+  "classes": [
+    "ring",
+    "amulet",
+    "belt",
+    "body_armour",
+    "helmet",
+    "gloves",
+    "boots",
+    "one_hand_axe",
+    "two_hand_axe",
+    "one_hand_sword",
+    "two_hand_sword",
+    "one_hand_mace",
+    "two_hand_mace",
+    "bow",
+    "wand",
+    "staff",
+    "gem_cluster",
+    "charm"
+  ]
+}

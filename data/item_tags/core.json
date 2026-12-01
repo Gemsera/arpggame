@@ -1,0 +1,33 @@
+{
+  "tags": [
+    "ring",
+    "amulet",
+    "belt",
+    "body_armour",
+    "helmet",
+    "gloves",
+    "boots",
+    "weapon",
+    "gem_cluster",
+    "charm",
+
+    "jewellery",
+    "armour",
+
+    "str_armour",
+    "dex_armour",
+    "int_armour",
+    "str_dex_armour",
+    "str_int_armour",
+    "dex_int_armour",
+
+    "axe",
+    "sword",
+    "mace",
+    "bow",
+    "wand",
+    "staff",
+    "one_hand",
+    "two_hand"
+  ]
+}
