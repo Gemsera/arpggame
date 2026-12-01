@@ -1,0 +1,105 @@
+{
+  "mods": [
+    {
+      "id": "flat_life",
+      "tags": ["life", "defence"],
+      "categories": ["life"],
+      "sources": ["forge", "drop"],
+      "spawn": [
+        { "tag": "ring", "weight": 1000 },
+        { "tag": "belt", "weight": 1000 },
+        { "tag": "body_armour", "weight": 1000 }
+      ],
+      "tiers": [
+        {
+          "level": 1,
+          "weight": 1000,
+          "grants": [{ "stat": "maximum_life", "roll": [10, 19] }]
+        },
+        {
+          "level": 20,
+          "weight": 800,
+          "grants": [{ "stat": "maximum_life", "roll": [20, 34] }]
+        },
+        {
+          "level": 45,
+          "weight": 500,
+          "grants": [{ "stat": "maximum_life", "roll": [35, 49] }]
+        }
+      ]
+    },
+
+    {
+      "id": "life_and_armour",
+      "tags": ["life", "defence", "armour"],
+      "categories": ["life"],
+      "sources": ["forge", "drop"],
+      "spawn": [{ "tag": "str_armour", "weight": 600 }],
+      "tiers": [
+        {
+          "level": 10,
+          "grants": [
+            { "stat": "maximum_life", "roll": [8, 14] },
+            { "stat": "armour", "roll": [20, 35] }
+          ]
+        },
+        {
+          "level": 40,
+          "grants": [
+            { "stat": "maximum_life", "roll": [15, 24] },
+            { "stat": "armour", "roll": [36, 60] }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "increased_armour",
+      "group": "local_defence_percent",
+      "tags": ["defence", "armour"],
+      "sources": ["forge", "drop"],
+      "spawn": [{ "tag": "str_armour", "weight": 1000 }],
+      "tiers": [
+        {
+          "level": 1,
+          "grants": [{ "stat": "armour_increased_percent", "roll": [15, 25] }]
+        },
+        {
+          "level": 30,
+          "grants": [{ "stat": "armour_increased_percent", "roll": [26, 42] }]
+        }
+      ]
+    },
+
+    {
+      "id": "increased_plate_strength",
+      "group": "local_defence_percent",
+      "tags": ["defence", "plating"],
+      "sources": ["sear"],
+      "spawn": [{ "tag": "int_armour", "weight": 100 }],
+      "tiers": [
+        {
+          "level": 60,
+          "grants": [
+            { "stat": "plate_strength_increased_percent", "roll": [20, 30] }
+          ]
+        }
+      ]
+    },
+
+    {
+      "id": "flat_strength",
+      "tags": ["attribute", "strength"],
+      "categories": ["attribute"],
+      "sources": ["forge", "drop"],
+      "spawn": [
+        { "tag": "ring", "weight": 1000 },
+        { "tag": "belt", "weight": 1000 }
+      ],
+      "tiers": [
+        { "level": 1, "grants": [{ "stat": "strength", "roll": [8, 12] }] },
+        { "level": 25, "grants": [{ "stat": "strength", "roll": [13, 22] }] }
+      ]
+    }
+  ]
+}

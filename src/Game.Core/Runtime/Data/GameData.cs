@@ -26,8 +26,18 @@ namespace Game.Core.Data
         /// <summary>Item base types: class, item tags, drop level and fixed implicits.</summary>
         public ItemBaseRegistry ItemBases { get; }
 
+        /// <summary>Tags on mods; resonators target mods by these.</summary>
+        public TagRegistry ModTags { get; }
+
+        /// <summary>Mod categories and their per-item caps.</summary>
+        public ModCategoryRegistry ModCategories { get; }
+
+        /// <summary>All mods with their tiers, groups, sources and spawn weights.</summary>
+        public ModRegistry Mods { get; }
+
         internal GameData(TagRegistry tags, StatRegistry stats, IReadOnlyList<StatGrant> characterBase,
-                          TagRegistry itemTags, IdRegistry itemClasses, ItemBaseRegistry itemBases)
+                          TagRegistry itemTags, IdRegistry itemClasses, ItemBaseRegistry itemBases,
+                          TagRegistry modTags, ModCategoryRegistry modCategories, ModRegistry mods)
         {
             Tags = tags;
             Stats = stats;
@@ -35,6 +45,9 @@ namespace Game.Core.Data
             ItemTags = itemTags;
             ItemClasses = itemClasses;
             ItemBases = itemBases;
+            ModTags = modTags;
+            ModCategories = modCategories;
+            Mods = mods;
         }
 
         /// <summary>Adds the character base grants to a collection under <see cref="CharacterBaseSource"/>.</summary>
@@ -53,7 +66,8 @@ namespace Game.Core.Data
     /// <summary>
     /// Loads every data domain in dependency order: tags, stats (which resolve "requires"
     /// against the tags), the character base (grants checked against the stats),
-    /// item tags, item classes, then item bases (checked against classes, item tags and stats).
+    /// item tags, item classes, item bases (checked against classes, item tags and stats),
+    /// mod tags, mod categories, then mods (checked against all of the above).
     /// The single entry point for the game, server, tools and tests.
     /// </summary>
     /// <remarks>
@@ -69,6 +83,9 @@ namespace Game.Core.Data
         public const string ItemTagsFolder = "item_tags";
         public const string ItemClassesFolder = "item_classes";
         public const string ItemBasesFolder = "item_bases";
+        public const string ModTagsFolder = "mod_tags";
+        public const string ModCategoriesFolder = "mod_categories";
+        public const string ModsFolder = "mods";
 
         /// <summary>
         /// Loads using a function that returns the files in one domain folder
@@ -86,7 +103,11 @@ namespace Game.Core.Data
             var itemClasses = new IdRegistry("item class",
                 IdListLoader.Load(Read(readFolder, ItemClassesFolder), "classes", "item class", "Item class"));
             ItemBaseRegistry itemBases = ItemBaseLoader.Load(Read(readFolder, ItemBasesFolder), itemClasses, itemTags, stats);
-            return new GameData(tags, stats, characterBase, itemTags, itemClasses, itemBases);
+            TagRegistry modTags = TagDataLoader.Load(Read(readFolder, ModTagsFolder), "Mod tag");
+            ModCategoryRegistry modCategories = ModCategoryLoader.Load(Read(readFolder, ModCategoriesFolder));
+            ModRegistry mods = ModLoader.Load(Read(readFolder, ModsFolder), modTags, modCategories, itemTags, stats);
+            return new GameData(tags, stats, characterBase, itemTags, itemClasses, itemBases,
+                                modTags, modCategories, mods);
         }
 
         /// <summary>Loads from a data folder on disk (tests, tools, server, desktop builds).</summary>

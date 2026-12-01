@@ -26,6 +26,13 @@ namespace Game.Core.Tests.Data
 
         private const string ItemTags = "{'tags': ['ring', 'jewellery']}";
         private const string ItemClasses = "{'classes': ['ring', 'amulet']}";
+        private const string ModTags = "{'tags': ['life', 'defence']}";
+        private const string ModCategories = "{'categories': {'life': 2}}";
+        private const string Mods =
+            "{'mods': [{'id': 'flat_life', 'tags': ['life'], 'categories': ['life'], 'sources': ['forge', 'drop']," +
+            " 'spawn': [{'tag': 'ring', 'weight': 1000}]," +
+            " 'tiers': [{'level': 1, 'grants': [{'stat': 'life', 'roll': [10, 19]}]}]}]}";
+
         private const string ItemBases =
             "{'bases': [{'id': 'coral_ring', 'class': 'ring', 'tags': ['ring', 'jewellery'], 'drop_level': 1, " +
             "'implicits': [{'stat': 'life', 'value': 20}]}]}";
@@ -65,7 +72,10 @@ namespace Game.Core.Tests.Data
                 .With("characters", "base.json", Base)
                 .With("item_tags", "core.json", ItemTags)
                 .With("item_classes", "core.json", ItemClasses)
-                .With("item_bases", "rings.json", ItemBases);
+                .With("item_bases", "rings.json", ItemBases)
+                .With("mod_tags", "core.json", ModTags)
+                .With("mod_categories", "core.json", ModCategories)
+                .With("mods", "core.json", Mods);
 
         [Test]
         public void LoadsDomainsInOrder_AndResolvesRequires()
@@ -74,7 +84,10 @@ namespace Game.Core.Tests.Data
 
             GameData data = GameDataLoader.Load(fake.Read);
 
-            Assert.That(fake.Reads, Is.EqualTo(new[] { "tags", "stats", "characters", "item_tags", "item_classes", "item_bases" }));
+            Assert.That(fake.Reads, Is.EqualTo(new[]
+            {
+                "tags", "stats", "characters", "item_tags", "item_classes", "item_bases", "mod_tags", "mod_categories", "mods",
+            }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
             Assert.That(data.ItemTags.All, Is.EqualTo(new[] { "jewellery", "ring" }));
             Assert.That(data.ItemClasses.All, Is.EqualTo(new[] { "amulet", "ring" }));
@@ -82,6 +95,11 @@ namespace Game.Core.Tests.Data
             Assert.That(ring.ClassIndex, Is.EqualTo(data.ItemClasses.GetIndex("ring")));
             Assert.That(ring.Tags, Is.EqualTo(data.ItemTags.ToSet("ring", "jewellery")));
             Assert.That(ring.Implicits[0].StatIndex, Is.EqualTo(data.Stats.GetIndex("life")));
+            Assert.That(data.ModTags.All, Is.EqualTo(new[] { "defence", "life" }));
+            Assert.That(data.ModCategories.Cap(data.ModCategories.GetIndex("life")), Is.EqualTo(2));
+            ModDefinition mod = data.Mods[data.Mods.GetIndex("flat_life")];
+            Assert.That(mod.SpawnWeightFor(ring.Tags), Is.EqualTo(1000));
+            Assert.That(mod.Tiers[0].Rolls[0].StatIndex, Is.EqualTo(data.Stats.GetIndex("life")));
             StatDefinition def = data.Stats[data.Stats.GetIndex("projectile_damage_inc")];
             Assert.That(def.Requires, Is.EqualTo(data.Tags.ToSet("projectile")));
             Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
@@ -210,6 +228,39 @@ namespace Game.Core.Tests.Data
         }
 
         [Test]
+        public void ModTagErrors_AreNamedAsModTags()
+        {
+            FakeFolders fake = Valid().With("mod_tags", "bad.json", "{'tags': ['Life']}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Mod tag data"));
+        }
+
+        [Test]
+        public void ModCategoryErrors_AreReported()
+        {
+            FakeFolders fake = Valid().With("mod_categories", "bad.json", "{'categories': {'speed': 0}}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Mod category data"));
+            Assert.That(ex.Errors[0], Does.StartWith("mod_categories/bad.json"));
+        }
+
+        [Test]
+        public void ModErrors_AreReported()
+        {
+            FakeFolders fake = Valid().With("mods", "bad.json",
+                "{'mods': [{'id': 'm', 'sources': ['forge'], 'tiers': [{'level': 1, 'grants': [{'stat': 'mana', 'roll': [1, 2]}]}]}]}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Mod data"));
+            Assert.That(ex.Errors[0], Does.StartWith("mods/bad.json").And.Contain("unknown stat 'mana'"));
+        }
+
+        [Test]
         public void EmptyFolders_GiveEmptyData()
         {
             GameData data = GameDataLoader.Load(new FakeFolders().Read);
@@ -220,6 +271,9 @@ namespace Game.Core.Tests.Data
             Assert.That(data.ItemTags.Count, Is.EqualTo(0));
             Assert.That(data.ItemClasses.Count, Is.EqualTo(0));
             Assert.That(data.ItemBases.Count, Is.EqualTo(0));
+            Assert.That(data.ModTags.Count, Is.EqualTo(0));
+            Assert.That(data.ModCategories.Count, Is.EqualTo(0));
+            Assert.That(data.Mods.Count, Is.EqualTo(0));
         }
 
         [Test]
@@ -258,6 +312,9 @@ namespace Game.Core.Tests.Data
                 Write(root, "item_tags/core.json", ItemTags);
                 Write(root, "item_classes/core.json", ItemClasses);
                 Write(root, "item_bases/rings.json", ItemBases);
+                Write(root, "mod_tags/core.json", ModTags);
+                Write(root, "mod_categories/core.json", ModCategories);
+                Write(root, "mods/core.json", Mods);
 
                 GameData data = GameDataLoader.LoadFromDisk(root);
 
@@ -291,6 +348,9 @@ namespace Game.Core.Tests.Data
             Assert.That(data.ItemTags.Count, Is.GreaterThan(0));
             Assert.That(data.ItemClasses.Count, Is.GreaterThan(0));
             Assert.That(data.ItemBases.Count, Is.GreaterThan(0));
+            Assert.That(data.ModTags.Count, Is.GreaterThan(0));
+            Assert.That(data.ModCategories.Count, Is.GreaterThan(0));
+            Assert.That(data.Mods.Count, Is.GreaterThan(0));
 
             var stats = new StatCollection(data.Stats);
             data.ApplyCharacterBase(stats);

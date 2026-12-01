@@ -10,7 +10,8 @@ namespace Game.Core.Data
     {
         /// <summary>
         /// Parses one file. On invalid JSON adds an error and returns false.
-        /// Comments are allowed; date-like strings stay strings; line info is kept.
+        /// Comments are allowed; date-like strings stay strings; line info is kept;
+        /// a key repeated within one object is an error (otherwise the last one silently wins).
         /// </summary>
         public static bool TryParse(string json, string source, List<string> errors, out JToken root)
         {
@@ -22,6 +23,7 @@ namespace Game.Core.Data
                     {
                         CommentHandling = CommentHandling.Ignore,
                         LineInfoHandling = LineInfoHandling.Load,
+                        DuplicatePropertyNameHandling = DuplicatePropertyNameHandling.Error,
                     };
                     root = JToken.ReadFrom(reader, settings);
                     while (reader.Read())

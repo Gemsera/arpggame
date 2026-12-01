@@ -1,0 +1,40 @@
+{
+  "mods": [
+    {
+      "id": "added_fire_damage",
+      "tags": ["damage", "elemental", "fire", "attack"],
+      "categories": ["damage"],
+      "sources": ["forge", "drop"],
+      "spawn": [
+        { "tag": "weapon", "weight": 1000 },
+        { "tag": "ring", "weight": 500 }
+      ],
+      "tiers": [
+        {
+          "level": 1,
+          "grants": [{ "stat": "fire_damage", "min": [1, 2], "max": [3, 4] }]
+        },
+        {
+          "level": 20,
+          "grants": [{ "stat": "fire_damage", "min": [4, 6], "max": [9, 11] }]
+        }
+      ]
+    },
+
+    {
+      "id": "increased_elemental_damage",
+      "tags": ["damage", "elemental"],
+      "categories": ["damage"],
+      "sources": ["drop"],
+      "spawn": [{ "tag": "ring", "weight": 300 }],
+      "tiers": [
+        {
+          "level": 15,
+          "grants": [
+            { "stat": "elemental_damage_increased_percent", "roll": [10, 15] }
+          ]
+        }
+      ]
+    }
+  ]
+}

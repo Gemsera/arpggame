@@ -1,0 +1,29 @@
+{
+  "tags": [
+    "life",
+    "mana",
+    "defence",
+    "armour",
+    "evasion",
+    "plating",
+    "resistance",
+
+    "attribute",
+    "strength",
+    "dexterity",
+    "intelligence",
+
+    "damage",
+    "physical",
+    "elemental",
+    "fire",
+    "cold",
+    "lightning",
+    "chaos",
+    "attack",
+    "caster",
+    "speed",
+    "critical",
+    "accuracy"
+  ]
+}
