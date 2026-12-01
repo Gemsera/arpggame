@@ -6,7 +6,7 @@ namespace Game.Core.Stats
 {
     /// <summary>
     /// A stat exactly as read from a data file, before linking.
-    /// Kind, stage and target stay strings so the builder can report bad values.
+    /// Kind, stage, target and tags stay strings so the builder can report bad values.
     /// </summary>
     public sealed class StatRecord
     {
@@ -15,15 +15,23 @@ namespace Game.Core.Stats
         public string Stage { get; }
         /// <summary>Target stat ID, or null.</summary>
         public string Target { get; }
+        /// <summary>Required tag IDs; never null, empty if none.</summary>
+        public IReadOnlyList<string> Requires { get; }
         /// <summary>Where the record came from (file path), for error messages.</summary>
         public string Source { get; }
 
         public StatRecord(string id, string kind, string stage, string target, string source)
+            : this(id, kind, stage, target, null, source)
+        {
+        }
+
+        public StatRecord(string id, string kind, string stage, string target, IReadOnlyList<string> requires, string source)
         {
             Id = id;
             Kind = kind;
             Stage = stage;
             Target = target;
+            Requires = requires ?? Array.Empty<string>();
             Source = source;
         }
     }
@@ -31,11 +39,23 @@ namespace Game.Core.Stats
     /// <summary>
     /// Two-pass stat loading. Pass 1: <see cref="Add"/> collects records from any
     /// number of files. Pass 2: <see cref="Build"/> assigns indices, links targets
-    /// and validates, throwing one <see cref="DataLoadException"/> with all errors.
+    /// and tags, and validates, throwing one <see cref="DataLoadException"/> with all errors.
     /// </summary>
     public sealed class StatRegistryBuilder
     {
         private readonly List<StatRecord> _records = new List<StatRecord>();
+        private readonly TagRegistry _tags;
+
+        /// <summary>A builder with no tags: any stat with "requires" fails to build.</summary>
+        public StatRegistryBuilder()
+            : this(new TagRegistry(Array.Empty<string>()))
+        {
+        }
+
+        public StatRegistryBuilder(TagRegistry tags)
+        {
+            _tags = tags ?? throw new ArgumentNullException(nameof(tags));
+        }
 
         public void Add(StatRecord record)
         {
@@ -51,7 +71,7 @@ namespace Game.Core.Stats
             var byId = new Dictionary<string, StatRecord>(StringComparer.Ordinal);
             foreach (StatRecord r in _records)
             {
-                if (!IsValidId(r.Id))
+                if (!DataIds.IsValid(r.Id))
                     errors.Add($"{r.Source}: invalid stat id '{r.Id}' (use lowercase letters, digits and '_').");
                 else if (byId.TryGetValue(r.Id, out StatRecord first))
                     errors.Add($"{r.Source}: duplicate stat '{r.Id}' (first defined in {first.Source}).");
@@ -81,16 +101,35 @@ namespace Game.Core.Stats
             }
 
             var targets = new int[ordered.Count];
+            var requires = new TagSet[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
+            {
                 targets[i] = LinkTarget(ordered[i], kinds[i], stages[i], indexById, kinds, stages, errors);
+                requires[i] = LinkRequires(ordered[i], errors);
+            }
 
             if (errors.Count > 0)
                 throw new DataLoadException("Stat", errors);
 
             var stats = new StatDefinition[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
-                stats[i] = new StatDefinition(i, ordered[i].Id, kinds[i].Value, stages[i].Value, targets[i]);
+                stats[i] = new StatDefinition(i, ordered[i].Id, kinds[i].Value, stages[i].Value, targets[i], requires[i]);
             return new StatRegistry(stats);
+        }
+
+        private TagSet LinkRequires(StatRecord r, List<string> errors)
+        {
+            TagSet set = TagSet.Empty;
+            foreach (string tag in r.Requires)
+            {
+                if (!_tags.TryGetIndex(tag, out int index))
+                    errors.Add($"{r.Source}: stat '{r.Id}': unknown tag '{tag}' in requires.");
+                else if (set.Contains(index))
+                    errors.Add($"{r.Source}: stat '{r.Id}': tag '{tag}' is listed twice in requires.");
+                else
+                    set = set.With(index);
+            }
+            return set;
         }
 
         private static int LinkTarget(
@@ -147,19 +186,6 @@ namespace Game.Core.Stats
                 case "offence": return StatStage.Offence;
                 default: return null;
             }
-        }
-
-        private static bool IsValidId(string id)
-        {
-            if (string.IsNullOrEmpty(id))
-                return false;
-            foreach (char c in id)
-            {
-                bool ok = (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_';
-                if (!ok)
-                    return false;
-            }
-            return true;
         }
     }
 }

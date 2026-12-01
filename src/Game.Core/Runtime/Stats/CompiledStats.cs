@@ -7,12 +7,16 @@ namespace Game.Core.Stats
     /// What a value means depends on the stat's kind:
     /// Flat: the final value. Increased: total percent (50 = 50% increased).
     /// More: combined percent of all sources (20 and 10 → 32). Flag: 1 or 0.
+    /// A stat whose requires weren't met by the context reads 0.
     /// </summary>
     public sealed class CompiledStats
     {
         private readonly float[] _values;
 
         public StatRegistry Registry { get; }
+
+        /// <summary>The tags these values were compiled for (empty for the character sheet).</summary>
+        public TagSet Context { get; internal set; }
 
         public CompiledStats(StatRegistry registry)
         {

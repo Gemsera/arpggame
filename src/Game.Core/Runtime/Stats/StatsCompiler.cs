@@ -13,8 +13,12 @@ namespace Game.Core.Stats
     /// or 100% less gives 0, never a negative value. Final values are not rounded.
     /// </summary>
     /// <remarks>
-    /// Build once per registry and reuse. Not thread-safe to share a result object;
-    /// the compiler itself holds no per-compile state.
+    /// A context <see cref="TagSet"/> decides which stats count: a stat counts only if
+    /// the context has every tag in its <see cref="StatDefinition.Requires"/>. Stats that
+    /// don't count read 0 and contribute nothing. Use an empty context for the character
+    /// sheet and the skill's tags plus weapon tags for a skill.
+    /// Build once per registry and reuse. The compiler holds no per-compile state;
+    /// don't share one result object between threads.
     /// </remarks>
     public sealed class StatCompiler
     {
@@ -59,15 +63,21 @@ namespace Game.Core.Stats
             }
         }
 
-        public CompiledStats Compile(StatCollection stats)
+        /// <summary>Compiles with an empty context: stats with requires don't count.</summary>
+        public CompiledStats Compile(StatCollection stats) => Compile(stats, TagSet.Empty);
+
+        public CompiledStats Compile(StatCollection stats, TagSet context)
         {
             var result = new CompiledStats(_registry);
-            CompileInto(stats, result);
+            CompileInto(stats, result, context);
             return result;
         }
 
+        /// <summary>Compiles into an existing result with an empty context.</summary>
+        public void CompileInto(StatCollection stats, CompiledStats result) => CompileInto(stats, result, TagSet.Empty);
+
         /// <summary>Compiles into an existing result, overwriting all of its values.</summary>
-        public void CompileInto(StatCollection stats, CompiledStats result)
+        public void CompileInto(StatCollection stats, CompiledStats result, TagSet context)
         {
             if (stats == null)
                 throw new ArgumentNullException(nameof(stats));
@@ -78,6 +88,7 @@ namespace Game.Core.Stats
 
             float[] v = result.Values;
             Array.Clear(v, 0, v.Length);
+            result.Context = context;
 
             for (int s = 0; s < StageCount; s++)
             {
@@ -86,7 +97,11 @@ namespace Game.Core.Stats
                 // Modifier totals and flags first: flat stats in this stage read them.
                 foreach (int i in stageStats)
                 {
-                    switch (_registry[i].Kind)
+                    StatDefinition def = _registry[i];
+                    if (!context.ContainsAll(def.Requires))
+                        continue; // stays 0
+
+                    switch (def.Kind)
                     {
                         case StatKind.Increased:
                             v[i] = (float)SumWithPer(stats, i, v);
@@ -102,18 +117,23 @@ namespace Game.Core.Stats
 
                 foreach (int i in stageStats)
                 {
-                    if (_registry[i].Kind != StatKind.Flat)
+                    StatDefinition def = _registry[i];
+                    if (def.Kind != StatKind.Flat || !context.ContainsAll(def.Requires))
                         continue;
 
                     double flat = SumWithPer(stats, i, v);
 
+                    // Inactive increased stats already read 0.
                     double increased = 0.0;
                     foreach (int t in _increasedByTarget[i])
                         increased += v[t];
 
                     double more = 1.0;
                     foreach (int t in _moreByTarget[i])
-                        more *= MoreMultiplier(stats, t, v);
+                    {
+                        if (context.ContainsAll(_registry[t].Requires))
+                            more *= MoreMultiplier(stats, t, v);
+                    }
 
                     v[i] = (float)(flat * Math.Max(0.0, 1.0 + increased / 100.0) * more);
                 }

@@ -10,7 +10,21 @@ namespace Game.Core.Stats
     /// </summary>
     public static class StatDataLoader
     {
+        /// <summary>Loads stats with no tags; any stat with "requires" fails.</summary>
         public static StatRegistry Load(IEnumerable<DataFile> files)
+        {
+            return LoadWith(files, new StatRegistryBuilder());
+        }
+
+        /// <summary>Loads stats, resolving "requires" against the tag registry.</summary>
+        public static StatRegistry Load(IEnumerable<DataFile> files, TagRegistry tags)
+        {
+            if (tags == null)
+                throw new ArgumentNullException(nameof(tags));
+            return LoadWith(files, new StatRegistryBuilder(tags));
+        }
+
+        private static StatRegistry LoadWith(IEnumerable<DataFile> files, StatRegistryBuilder builder)
         {
             if (files == null)
                 throw new ArgumentNullException(nameof(files));
@@ -20,7 +34,6 @@ namespace Game.Core.Stats
             sorted.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
 
             var errors = new List<string>();
-            var builder = new StatRegistryBuilder();
 
             foreach (DataFile file in sorted)
             {

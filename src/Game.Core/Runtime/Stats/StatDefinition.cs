@@ -40,15 +40,22 @@ namespace Game.Core.Stats
         /// </summary>
         public int TargetIndex { get; }
 
+        /// <summary>
+        /// Tags the compile context must have for this stat to count
+        /// (e.g. projectile). Empty means it always counts.
+        /// </summary>
+        public TagSet Requires { get; }
+
         public bool HasTarget => TargetIndex != NoTarget;
 
-        internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int targetIndex)
+        internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int targetIndex, TagSet requires)
         {
             Index = index;
             Id = id;
             Kind = kind;
             Stage = stage;
             TargetIndex = targetIndex;
+            Requires = requires;
         }
 
         public override string ToString() => Id;

@@ -1,24 +1,23 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using Game.Core.Data;
-using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace Game.Core.Stats
 {
     /// <summary>
     /// Pass 1 for stats: reads one stat file into raw records. Checks only the
-    /// file's shape (objects, property names, string types); kind, stage and
-    /// target values are validated by <see cref="StatRegistryBuilder"/>.
+    /// file's shape (objects, property names, value types); kind, stage, target
+    /// and tag values are validated by <see cref="StatRegistryBuilder"/>.
     /// </summary>
     /// <remarks>
     /// File shape:
     /// <code>
-    /// { "stats": [ { "id": "life_increased_percent", "kind": "increased",
-    ///                "stage": "defences", "target": "life" } ] }
+    /// { "stats": [ { "id": "projectile_damage_increased_percent", "kind": "increased",
+    ///                "stage": "offence", "target": "damage", "requires": ["projectile"] } ] }
     /// </code>
-    /// Each record's Source is "file:line", so builder errors point at the entry.
+    /// "target" and "requires" are optional. Each record's Source is "file:line",
+    /// so builder errors point at the entry.
     /// </remarks>
     public static class StatJsonReader
     {
@@ -47,32 +46,24 @@ namespace Game.Core.Stats
 
             var records = new List<StatRecord>();
 
-            JToken root;
-            try
-            {
-                root = Parse(json);
-            }
-            catch (JsonReaderException e)
-            {
-                errors.Add($"{source}: invalid JSON: {e.Message}");
+            if (!DataJson.TryParse(json, source, errors, out JToken root))
                 return records;
-            }
 
             if (!(root is JObject rootObj))
             {
-                errors.Add($"{At(source, root)}: root must be an object with a 'stats' array.");
+                errors.Add($"{DataJson.At(source, root)}: root must be an object with a 'stats' array.");
                 return records;
             }
 
             foreach (JProperty p in rootObj.Properties())
             {
                 if (p.Name != "stats")
-                    errors.Add($"{At(source, p)}: unknown property '{p.Name}'.");
+                    errors.Add($"{DataJson.At(source, p)}: unknown property '{p.Name}'.");
             }
 
             if (!(rootObj["stats"] is JArray stats))
             {
-                errors.Add($"{At(source, rootObj)}: 'stats' must be an array.");
+                errors.Add($"{DataJson.At(source, rootObj)}: 'stats' must be an array.");
                 return records;
             }
 
@@ -88,7 +79,7 @@ namespace Game.Core.Stats
 
         private static StatRecord ReadEntry(JToken entry, string source, List<string> errors)
         {
-            string at = At(source, entry);
+            string at = DataJson.At(source, entry);
             if (!(entry is JObject obj))
             {
                 errors.Add($"{at}: each stat must be an object.");
@@ -104,9 +95,10 @@ namespace Game.Core.Stats
                     case "kind":
                     case "stage":
                     case "target":
+                    case "requires":
                         break;
                     default:
-                        errors.Add($"{At(source, p)}: unknown property '{p.Name}'.");
+                        errors.Add($"{DataJson.At(source, p)}: unknown property '{p.Name}'.");
                         break;
                 }
             }
@@ -115,8 +107,11 @@ namespace Game.Core.Stats
             string kind = GetString(obj, "kind", true, at, errors);
             string stage = GetString(obj, "stage", true, at, errors);
             string target = GetString(obj, "target", false, at, errors);
+            List<string> requires = GetStringArray(obj, "requires", at, errors);
 
-            return errors.Count == errorsBefore ? new StatRecord(id, kind, stage, target, at) : null;
+            return errors.Count == errorsBefore
+                ? new StatRecord(id, kind, stage, target, requires, at)
+                : null;
         }
 
         private static string GetString(JObject obj, string name, bool required, string at, List<string> errors)
@@ -136,32 +131,30 @@ namespace Game.Core.Stats
             return (string)t;
         }
 
-        private static JToken Parse(string json)
+        /// <summary>Optional array of strings; null if absent.</summary>
+        private static List<string> GetStringArray(JObject obj, string name, string at, List<string> errors)
         {
-            // DateParseHandling.None keeps date-like strings as plain strings.
-            using (var reader = new JsonTextReader(new StringReader(json)) { DateParseHandling = DateParseHandling.None })
-            {
-                // Explicit settings: with none, a leading comment is returned as the root.
-                var settings = new JsonLoadSettings
-                {
-                    CommentHandling = CommentHandling.Ignore,
-                    LineInfoHandling = LineInfoHandling.Load,
-                };
-                JToken root = JToken.ReadFrom(reader, settings);
-                while (reader.Read())
-                {
-                    if (reader.TokenType != JsonToken.Comment)
-                        throw new JsonReaderException($"Unexpected content after the root value at line {reader.LineNumber}.");
-                }
-                return root;
-            }
-        }
+            JToken t = obj[name];
+            if (t == null || t.Type == JTokenType.Null)
+                return null;
 
-        private static string At(string source, JToken token)
-        {
-            return token is IJsonLineInfo info && info.HasLineInfo()
-                ? $"{source}:{info.LineNumber}"
-                : source;
+            if (!(t is JArray array))
+            {
+                errors.Add($"{at}: '{name}' must be an array of strings.");
+                return null;
+            }
+
+            var values = new List<string>(array.Count);
+            foreach (JToken item in array)
+            {
+                if (item.Type != JTokenType.String)
+                {
+                    errors.Add($"{at}: '{name}' must be an array of strings.");
+                    return null;
+                }
+                values.Add((string)item);
+            }
+            return values;
         }
     }
 }
