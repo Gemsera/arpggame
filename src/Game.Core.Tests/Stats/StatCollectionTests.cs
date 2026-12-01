@@ -1,98 +1,187 @@
 using System;
-using System.Collections.Generic;
+using Game.Core.Stats;
+using NUnit.Framework;
 
-namespace Game.Core.Stats
+namespace Game.Core.Tests.Stats
 {
-
-    /// <summary>
-    /// Raw stat entries for one character (or skill), grouped by stat index.
-    /// Input to the compiler; changes only when gear, passives or buffs change.
-    /// Holds entries as given: it doesn't combine values by kind. Missing stats read as 0.
-    /// </summary>
-    public sealed class StatCollection
+    public class StatCollectionPerTests
     {
-        private readonly List<StatEntry>[] _byStat;
+        private static readonly StatSource Base = new StatSource(StatSourceKind.Base, 0);
+        private static readonly StatSource Ring = new StatSource(StatSourceKind.Item, 5);
 
-        public StatRegistry Registry { get; }
+        private StatRegistry _reg;
+        private int _str, _strInc, _life, _lifeInc, _accuracy, _fork;
 
-        /// <summary>Total number of entries across all stats.</summary>
-        public int EntryCount { get; private set; }
-
-        public StatCollection(StatRegistry registry)
+        [SetUp]
+        public void SetUp()
         {
-            Registry = registry ?? throw new ArgumentNullException(nameof(registry));
-            _byStat = new List<StatEntry>[registry.Count];
+            var b = new StatRegistryBuilder();
+            b.Add(new StatRecord("strength", "flat", "attributes", null, "test"));
+            b.Add(new StatRecord("strength_inc", "increased", "attributes", "strength", "test"));
+            b.Add(new StatRecord("life", "flat", "defences", null, "test"));
+            b.Add(new StatRecord("life_inc", "increased", "defences", "life", "test"));
+            b.Add(new StatRecord("accuracy", "flat", "offence", null, "test"));
+            b.Add(new StatRecord("fork", "flag", "offence", null, "test"));
+            _reg = b.Build();
+            _str = _reg.GetIndex("strength");
+            _strInc = _reg.GetIndex("strength_inc");
+            _life = _reg.GetIndex("life");
+            _lifeInc = _reg.GetIndex("life_inc");
+            _accuracy = _reg.GetIndex("accuracy");
+            _fork = _reg.GetIndex("fork");
         }
 
-        public void Add(int statIndex, float value, StatSource source)
+        [Test]
+        public void AddPer_StoresEntry()
         {
-            CheckIndex(statIndex);
-            if (float.IsNaN(value) || float.IsInfinity(value))
-                throw new ArgumentException($"Stat '{Registry[statIndex].Id}' value must be finite, got {value}.", nameof(value));
+            var stats = new StatCollection(_reg);
+            stats.AddPer(_life, 1f, _str, 2f, Base);
 
-            List<StatEntry> list = _byStat[statIndex] ??= new List<StatEntry>();
-            list.Add(new StatEntry(statIndex, value, source));
-            EntryCount++;
+            var per = stats.PerEntriesFor(_life);
+            Assert.That(per, Has.Count.EqualTo(1));
+            Assert.That(per[0].StatIndex, Is.EqualTo(_life));
+            Assert.That(per[0].Value, Is.EqualTo(1f));
+            Assert.That(per[0].PerStatIndex, Is.EqualTo(_str));
+            Assert.That(per[0].PerAmount, Is.EqualTo(2f));
+            Assert.That(per[0].Source, Is.EqualTo(Base));
+            Assert.That(stats.PerEntryCount, Is.EqualTo(1));
+            Assert.That(stats.EntryCount, Is.EqualTo(0));
         }
 
-        public void Add(string statId, float value, StatSource source)
+        [Test]
+        public void AddPer_ById()
         {
-            Add(Registry.GetIndex(statId), value, source);
+            var stats = new StatCollection(_reg);
+            stats.AddPer("life", 1f, "strength", 2f, Base);
+
+            Assert.That(stats.PerEntriesFor(_life), Has.Count.EqualTo(1));
         }
 
-        /// <summary>Entries for one stat, in the order they were added.</summary>
-        public IReadOnlyList<StatEntry> EntriesFor(int statIndex)
+        [Test]
+        public void SumAndHas_IgnorePerEntries()
         {
-            CheckIndex(statIndex);
-            return (IReadOnlyList<StatEntry>)_byStat[statIndex] ?? Array.Empty<StatEntry>();
+            var stats = new StatCollection(_reg);
+            stats.AddPer(_life, 1f, _str, 2f, Base);
+
+            Assert.That(stats.Sum(_life), Is.EqualTo(0f));
+            Assert.That(stats.Has(_life), Is.False);
         }
 
-        /// <summary>Sum of all values for one stat; 0 if it has none.</summary>
-        public float Sum(int statIndex)
+        [TestCase(25f, 10f, 5f, 10f)]  // two whole steps
+        [TestCase(30f, 10f, 5f, 15f)]  // exactly three steps
+        [TestCase(9f, 10f, 5f, 0f)]    // below one step
+        [TestCase(7f, 2f, 1f, 3f)]     // +1 per 2
+        [TestCase(0f, 2f, 1f, 0f)]
+        public void Evaluate_CountsWholeSteps(float perValue, float perAmount, float value, float expected)
         {
-            CheckIndex(statIndex);
-            List<StatEntry> list = _byStat[statIndex];
-            if (list == null)
-                return 0f;
-
-            float sum = 0f;
-            foreach (StatEntry e in list)
-                sum += e.Value;
-            return sum;
+            var entry = new PerEntry(_life, value, _str, perAmount, Base);
+            Assert.That(entry.Evaluate(perValue), Is.EqualTo(expected));
         }
 
-        /// <summary>True if the stat has any entry. Used for flags.</summary>
-        public bool Has(int statIndex)
+        [Test]
+        public void Target_CanBeIncreased()
         {
-            CheckIndex(statIndex);
-            List<StatEntry> list = _byStat[statIndex];
-            return list != null && list.Count > 0;
+            var stats = new StatCollection(_reg);
+            stats.AddPer(_lifeInc, 1f, _str, 10f, Base);
+
+            Assert.That(stats.PerEntriesFor(_lifeInc), Has.Count.EqualTo(1));
         }
 
-        /// <summary>Removes every entry from one source. Returns how many were removed.</summary>
-        public int RemoveSource(StatSource source)
+        [Test]
+        public void Offence_CanReadAttributesAndDefences()
         {
-            int removed = 0;
-            foreach (List<StatEntry> list in _byStat)
-            {
-                if (list != null)
-                    removed += list.RemoveAll(e => e.Source == source);
-            }
-            EntryCount -= removed;
-            return removed;
+            var stats = new StatCollection(_reg);
+            stats.AddPer(_accuracy, 2f, _str, 1f, Base);
+            stats.AddPer(_accuracy, 1f, _life, 100f, Base);
+
+            Assert.That(stats.PerEntriesFor(_accuracy), Has.Count.EqualTo(2));
         }
 
-        public void Clear()
+        [Test]
+        public void Target_Flag_Throws()
         {
-            foreach (List<StatEntry> list in _byStat)
-                list?.Clear();
-            EntryCount = 0;
+            var stats = new StatCollection(_reg);
+            var ex = Assert.Throws<ArgumentException>(() => stats.AddPer(_fork, 1f, _str, 10f, Base));
+            Assert.That(ex.Message, Does.Contain("flag"));
         }
 
-        private void CheckIndex(int statIndex)
+        [Test]
+        public void PerStat_NotFlat_Throws()
         {
-            if ((uint)statIndex >= (uint)_byStat.Length)
-                throw new ArgumentOutOfRangeException(nameof(statIndex), statIndex, "Not a stat index in this registry.");
+            var stats = new StatCollection(_reg);
+            var ex = Assert.Throws<ArgumentException>(() => stats.AddPer(_life, 1f, _strInc, 10f, Base));
+            Assert.That(ex.Message, Does.Contain("must be a flat stat"));
+        }
+
+        [Test]
+        public void PerStat_SameStage_Throws()
+        {
+            var stats = new StatCollection(_reg);
+            var ex = Assert.Throws<ArgumentException>(() => stats.AddPer(_lifeInc, 1f, _life, 10f, Base));
+            Assert.That(ex.Message, Does.Contain("stage before"));
+        }
+
+        [Test]
+        public void PerStat_LaterStage_Throws()
+        {
+            var stats = new StatCollection(_reg);
+            var ex = Assert.Throws<ArgumentException>(() => stats.AddPer(_str, 1f, _life, 10f, Base));
+            Assert.That(ex.Message, Does.Contain("stage before"));
+        }
+
+        [TestCase(0f)]
+        [TestCase(-2f)]
+        [TestCase(float.NaN)]
+        [TestCase(float.PositiveInfinity)]
+        public void BadPerAmount_Throws(float perAmount)
+        {
+            var stats = new StatCollection(_reg);
+            Assert.Throws<ArgumentOutOfRangeException>(() => stats.AddPer(_life, 1f, _str, perAmount, Base));
+        }
+
+        [Test]
+        public void NonFiniteValue_Throws()
+        {
+            var stats = new StatCollection(_reg);
+            Assert.Throws<ArgumentException>(() => stats.AddPer(_life, float.NaN, _str, 2f, Base));
+        }
+
+        [TestCase(-1)]
+        [TestCase(6)]
+        public void BadIndex_Throws(int index)
+        {
+            var stats = new StatCollection(_reg);
+            Assert.Throws<ArgumentOutOfRangeException>(() => stats.AddPer(index, 1f, _str, 2f, Base));
+            Assert.Throws<ArgumentOutOfRangeException>(() => stats.AddPer(_life, 1f, index, 2f, Base));
+            Assert.Throws<ArgumentOutOfRangeException>(() => stats.PerEntriesFor(index));
+        }
+
+        [Test]
+        public void RemoveSource_RemovesPlainAndPerEntries()
+        {
+            var stats = new StatCollection(_reg);
+            stats.Add(_life, 40f, Ring);
+            stats.AddPer(_life, 1f, _str, 10f, Ring);
+            stats.AddPer(_life, 1f, _str, 2f, Base);
+
+            int removed = stats.RemoveSource(Ring);
+
+            Assert.That(removed, Is.EqualTo(2));
+            Assert.That(stats.EntryCount, Is.EqualTo(0));
+            Assert.That(stats.PerEntryCount, Is.EqualTo(1));
+            Assert.That(stats.PerEntriesFor(_life)[0].Source, Is.EqualTo(Base));
+        }
+
+        [Test]
+        public void Clear_RemovesPerEntries()
+        {
+            var stats = new StatCollection(_reg);
+            stats.AddPer(_life, 1f, _str, 2f, Base);
+
+            stats.Clear();
+
+            Assert.That(stats.PerEntryCount, Is.EqualTo(0));
+            Assert.That(stats.PerEntriesFor(_life), Is.Empty);
         }
     }
 }
