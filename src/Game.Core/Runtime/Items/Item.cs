@@ -128,7 +128,7 @@ namespace Game.Core.Items
                 throw new InvalidOperationException(reason);
             CheckValues(mod);
             _mods.Add(mod);
-            ModsChanged();
+            Changed();
         }
 
         /// <summary>Replaces the mod at <paramref name="index"/>; returns the old one.</summary>
@@ -142,7 +142,7 @@ namespace Game.Core.Items
 
             RolledMod old = _mods[index];
             _mods[index] = mod;
-            ModsChanged();
+            Changed();
             return old;
         }
 
@@ -152,7 +152,7 @@ namespace Game.Core.Items
             CheckModPosition(index);
             RolledMod old = _mods[index];
             _mods.RemoveAt(index);
-            ModsChanged();
+            Changed();
             return old;
         }
 
@@ -200,7 +200,13 @@ namespace Game.Core.Items
             }
         }
 
-        private void ModsChanged()
+        /// <summary>
+        /// Call after any change to what the item gives: clears the cached properties and bumps
+        /// <see cref="Revision"/>, which is how holders such as a character notice the change.
+        /// Every future change that affects the item's stats or properties (sear implicits, quality,
+        /// corruption...) must call this, or equipped items go stale.
+        /// </summary>
+        private void Changed()
         {
             _properties = null;
             Revision++;

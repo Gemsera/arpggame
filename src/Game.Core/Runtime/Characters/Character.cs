@@ -73,7 +73,10 @@ namespace Game.Core.Characters
             }
         }
 
-        /// <summary>How many times the stats have been rebuilt. For tests and profiling.</summary>
+        /// <summary>
+        /// How many times the stats have been rebuilt. For tests and profiling only: game logic must
+        /// not depend on it.
+        /// </summary>
         public int RebuildCount { get; private set; }
 
         /// <param name="data">Loaded game data; the character keeps using it.</param>
