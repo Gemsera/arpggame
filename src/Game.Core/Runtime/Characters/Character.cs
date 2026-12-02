@@ -1,0 +1,428 @@
+using System;
+using System.Collections.Generic;
+using Game.Core.Data;
+using Game.Core.Items;
+using Game.Core.Stats;
+
+namespace Game.Core.Characters
+{
+    /// <summary>
+    /// A character: class, level, an item container for every container in data (equipment, charms),
+    /// and its compiled stats. The character sheet reads from it and sends requests ("equip this item")
+    /// back to it; game rules live here, never in UI code.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Stats are compiled from the character base, the class's grants, any extra stat sources
+    /// (<see cref="SetStatSource"/>: later passives and buffs, for now debug stats) and the active items
+    /// in containers whose stats count for the character. <see cref="RequirementResolver"/> decides
+    /// which equipped items are active, the PoE way: an item whose requirements stop being met stays
+    /// equipped but gives nothing.
+    /// </para>
+    /// <para>
+    /// Equipping follows PoE: an item whose requirements aren't met can't be put on. The check uses the
+    /// resolver's rule on the equipment as it would be after the equip, so the item being replaced and
+    /// anything pushed out don't count (swapping ring A for ring B checks B without A's stats).
+    /// Equipping may still make other items inactive.
+    /// </para>
+    /// <para>
+    /// Changes only mark the character dirty; the next read of <see cref="Stats"/>, <see cref="GetSlot"/>
+    /// or <see cref="Slots"/> rebuilds once. So several changes in one frame cost one rebuild.
+    /// </para>
+    /// <para>
+    /// Single-threaded: reading can trigger a rebuild, so don't use one character from several threads,
+    /// not even for reads.
+    /// </para>
+    /// </remarks>
+    public sealed class Character
+    {
+        private readonly GameData _data;
+        private readonly ContainerRegistry _containers;
+        private readonly StatCompiler _compiler;
+
+        private readonly Item[][] _items;
+        private readonly List<KeyValuePair<StatSource, StatGrant[]>> _extraSources = new List<KeyValuePair<StatSource, StatGrant[]>>();
+
+        // Rebuilt state.
+        private readonly StatCollection _stats;
+        private readonly StatCollection _scratch;
+        private readonly CompiledStats _compiled;
+        private readonly SlotStatus[][] _status;
+        private readonly List<SlotStatus> _allSlots = new List<SlotStatus>();
+        private bool _dirty = true;
+
+        public GameData Data => _data;
+        public int ClassIndex { get; }
+        public string ClassId => _data.CharacterClasses[ClassIndex].Id;
+        public int Level { get; private set; }
+
+        /// <summary>Goes up by one on every change. A view can compare it to know when to refresh.</summary>
+        public int Version { get; private set; }
+
+        /// <param name="data">Loaded game data; the character keeps using it.</param>
+        /// <param name="classId">A class id from data/character_classes (ranger, warrior, witch).</param>
+        /// <param name="level">1 or higher.</param>
+        public Character(GameData data, string classId, int level)
+        {
+            _data = data ?? throw new ArgumentNullException(nameof(data));
+            if (!data.CharacterClasses.TryGetIndex(classId, out int classIndex))
+                throw new ArgumentException($"Unknown character class '{classId}'.", nameof(classId));
+            if (level < 1)
+                throw new ArgumentOutOfRangeException(nameof(level), level, "Level must be 1 or higher.");
+
+            ClassIndex = classIndex;
+            Level = level;
+            _containers = data.Containers;
+            _compiler = new StatCompiler(data.Stats);
+            _stats = new StatCollection(data.Stats);
+            _scratch = new StatCollection(data.Stats);
+            _compiled = new CompiledStats(data.Stats);
+
+            _items = new Item[_containers.Count][];
+            _status = new SlotStatus[_containers.Count][];
+            for (int c = 0; c < _containers.Count; c++)
+            {
+                _items[c] = new Item[_containers[c].Slots.Count];
+                _status[c] = new SlotStatus[_containers[c].Slots.Count];
+            }
+        }
+
+        // --- reading ---
+
+        /// <summary>Compiled stats, rounded down per stat (see <see cref="CompiledStats"/>). Rebuilds first if needed.</summary>
+        public CompiledStats Stats
+        {
+            get
+            {
+                EnsureBuilt();
+                return _compiled;
+            }
+        }
+
+        /// <summary>One slot's item and status. Rebuilds first if needed.</summary>
+        public SlotStatus GetSlot(SlotRef slot)
+        {
+            CheckSlot(slot);
+            EnsureBuilt();
+            return _status[slot.ContainerIndex][slot.SlotIndex];
+        }
+
+        /// <summary>Every slot of every container, in container then slot order. Rebuilds first if needed.</summary>
+        public IReadOnlyList<SlotStatus> Slots
+        {
+            get
+            {
+                EnsureBuilt();
+                return _allSlots;
+            }
+        }
+
+        /// <summary>The item in a slot, or null. Doesn't rebuild.</summary>
+        public Item GetItem(SlotRef slot)
+        {
+            CheckSlot(slot);
+            return _items[slot.ContainerIndex][slot.SlotIndex];
+        }
+
+        /// <summary>The slot with these ids, e.g. ("equipment", "ring_1").</summary>
+        public bool TryFindSlot(string containerId, string slotId, out SlotRef slot)
+            => _containers.TryFindSlot(containerId, slotId, out slot);
+
+        // --- changing ---
+
+        /// <summary>
+        /// Puts an item into a slot. Refuses (with a reason, changing nothing) when the slot doesn't take
+        /// the item's class, the item is already equipped, or its requirements aren't met. On success,
+        /// the slot's old item and any item a block pushes out come back in <see cref="EquipResult.Displaced"/>.
+        /// </summary>
+        public EquipResult Equip(SlotRef slot, Item item)
+        {
+            CheckSlot(slot);
+            if (item == null)
+                throw new ArgumentNullException(nameof(item));
+            ItemBaseDefinition itemBase = item.Base;
+            if (itemBase.Index >= _data.ItemBases.Count || !ReferenceEquals(_data.ItemBases[itemBase.Index], itemBase))
+                throw new ArgumentException("The item's base isn't from this character's game data.", nameof(item));
+
+            if (FindSlotOf(item, out _))
+                return EquipResult.Fail(EquipFailure.AlreadyEquipped);
+            if (!_containers[slot].Accepts(itemBase.ClassIndex))
+                return EquipResult.Fail(EquipFailure.SlotDoesNotAccept);
+
+            List<DisplacedItem> displaced = CollectDisplaced(slot, item);
+
+            UnmetRequirement[] unmet = CheckRequirementsAfterEquip(slot, item, displaced);
+            if (unmet.Length > 0)
+                return EquipResult.Fail(unmet);
+
+            foreach (DisplacedItem d in displaced)
+                _items[d.Slot.ContainerIndex][d.Slot.SlotIndex] = null;
+            _items[slot.ContainerIndex][slot.SlotIndex] = item;
+            Changed();
+            return EquipResult.Success(displaced);
+        }
+
+        /// <summary>Takes the item out of a slot and returns it; null (and no change) if the slot is empty.</summary>
+        public Item Unequip(SlotRef slot)
+        {
+            CheckSlot(slot);
+            Item item = _items[slot.ContainerIndex][slot.SlotIndex];
+            if (item == null)
+                return null;
+            _items[slot.ContainerIndex][slot.SlotIndex] = null;
+            Changed();
+            return item;
+        }
+
+        /// <summary>Sets the level (1 or higher). Lowering it can make items inactive; they stay equipped.</summary>
+        public void SetLevel(int level)
+        {
+            if (level < 1)
+                throw new ArgumentOutOfRangeException(nameof(level), level, "Level must be 1 or higher.");
+            if (level == Level)
+                return;
+            Level = level;
+            Changed();
+        }
+
+        /// <summary>
+        /// Sets the grants of one extra stat source, replacing any it had: later passives and buffs,
+        /// for now debug stats (+100 to every attribute). Base and Item sources are reserved for the
+        /// character base, the class and equipped items. Grants are checked at once.
+        /// </summary>
+        public void SetStatSource(StatSource source, IReadOnlyList<StatGrant> grants)
+        {
+            if (source.Kind == StatSourceKind.Base || source.Kind == StatSourceKind.Item)
+                throw new ArgumentException($"{source.Kind} sources are reserved for the character base, class and items.", nameof(source));
+            if (grants == null)
+                throw new ArgumentNullException(nameof(grants));
+
+            var copy = new StatGrant[grants.Count];
+            var check = new StatCollection(_data.Stats);
+            for (int i = 0; i < copy.Length; i++)
+            {
+                copy[i] = grants[i];
+                copy[i].ApplyTo(check, source); // throws now rather than in a later rebuild
+            }
+
+            int index = IndexOfSource(source);
+            var entry = new KeyValuePair<StatSource, StatGrant[]>(source, copy);
+            if (index >= 0)
+                _extraSources[index] = entry;
+            else
+                _extraSources.Add(entry);
+            Changed();
+        }
+
+        /// <summary>Removes an extra stat source. False (and no change) if it isn't set.</summary>
+        public bool RemoveStatSource(StatSource source)
+        {
+            int index = IndexOfSource(source);
+            if (index < 0)
+                return false;
+            _extraSources.RemoveAt(index);
+            Changed();
+            return true;
+        }
+
+        /// <summary>
+        /// Call after an equipped item itself changed (crafted while equipped): the character can't see
+        /// that on its own. Marks it for a rebuild.
+        /// </summary>
+        public void Invalidate() => Changed();
+
+        // --- internals ---
+
+        private void Changed()
+        {
+            _dirty = true;
+            Version++;
+        }
+
+        private void EnsureBuilt()
+        {
+            if (!_dirty)
+                return;
+
+            List<EquippedItem> equipped = EquippedItems(skip: null, skipSlot: null);
+            FillBase(_stats);
+            RequirementResult result = RequirementResolver.Resolve(_stats, Level, equipped, _compiler);
+            for (int i = 0; i < equipped.Count; i++)
+            {
+                if (result.IsActive(i))
+                    equipped[i].ApplyTo(_stats);
+            }
+            _compiler.CompileInto(_stats, _compiled);
+
+            BuildStatuses(equipped, result);
+            _dirty = false;
+        }
+
+        private void BuildStatuses(List<EquippedItem> equipped, RequirementResult result)
+        {
+            var blockedBy = new SlotRef?[_containers.Count][];
+            for (int c = 0; c < _containers.Count; c++)
+            {
+                blockedBy[c] = new SlotRef?[_items[c].Length];
+                for (int s = 0; s < _items[c].Length; s++)
+                {
+                    Item item = _items[c][s];
+                    if (item == null)
+                        continue;
+                    foreach (SlotBlock block in _containers[c].Slots[s].Blocks)
+                    {
+                        if (item.Base.Tags.Contains(block.ItemTagIndex))
+                            blockedBy[c][block.SlotIndex] = new SlotRef(c, s);
+                    }
+                }
+            }
+
+            var byItem = new Dictionary<StatSource, EquippedItemStatus>(equipped.Count);
+            foreach (EquippedItemStatus st in result.Items)
+                byItem.Add(st.Source, st);
+
+            _allSlots.Clear();
+            for (int c = 0; c < _containers.Count; c++)
+            {
+                ContainerDefinition container = _containers[c];
+                for (int s = 0; s < _items[c].Length; s++)
+                {
+                    var slot = new SlotRef(c, s);
+                    Item item = _items[c][s];
+                    InactiveReason reason = InactiveReason.None;
+                    IReadOnlyList<UnmetRequirement> unmet = Array.Empty<UnmetRequirement>();
+                    if (item != null && byItem.TryGetValue(slot.ToStatSource(), out EquippedItemStatus st))
+                    {
+                        reason = st.Reason;
+                        unmet = st.Unmet;
+                    }
+                    var status = new SlotStatus(slot, container, container.Slots[s], item, reason, unmet, blockedBy[c][s]);
+                    _status[c][s] = status;
+                    _allSlots.Add(status);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Every equipped item in container then slot order, except the item in <paramref name="skipSlot"/>
+        /// and the slots in <paramref name="skip"/>.
+        /// </summary>
+        private List<EquippedItem> EquippedItems(List<DisplacedItem> skip, SlotRef? skipSlot)
+        {
+            var list = new List<EquippedItem>();
+            for (int c = 0; c < _containers.Count; c++)
+            {
+                bool appliesStats = _containers[c].Stats == ContainerStats.Character;
+                for (int s = 0; s < _items[c].Length; s++)
+                {
+                    Item item = _items[c][s];
+                    if (item == null)
+                        continue;
+                    var slot = new SlotRef(c, s);
+                    if (skipSlot == slot || (skip != null && skip.Exists(d => d.Slot == slot)))
+                        continue;
+                    list.Add(new EquippedItem(item, slot.ToStatSource(), appliesStats));
+                }
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// The slot's current item first, then items a block pushes out: what the new item would block
+        /// in this container, and any item in this container that blocks the target slot.
+        /// </summary>
+        private List<DisplacedItem> CollectDisplaced(SlotRef target, Item item)
+        {
+            var result = new List<DisplacedItem>();
+            int c = target.ContainerIndex;
+            Item[] items = _items[c];
+            ContainerDefinition container = _containers[c];
+
+            if (items[target.SlotIndex] != null)
+                result.Add(new DisplacedItem(target, items[target.SlotIndex]));
+
+            foreach (SlotBlock block in container.Slots[target.SlotIndex].Blocks)
+            {
+                if (item.Base.Tags.Contains(block.ItemTagIndex))
+                    AddOnce(result, new SlotRef(c, block.SlotIndex), items[block.SlotIndex]);
+            }
+
+            for (int s = 0; s < items.Length; s++)
+            {
+                if (s == target.SlotIndex || items[s] == null)
+                    continue;
+                foreach (SlotBlock block in container.Slots[s].Blocks)
+                {
+                    if (block.SlotIndex == target.SlotIndex && items[s].Base.Tags.Contains(block.ItemTagIndex))
+                        AddOnce(result, new SlotRef(c, s), items[s]);
+                }
+            }
+            return result;
+        }
+
+        private static void AddOnce(List<DisplacedItem> list, SlotRef slot, Item item)
+        {
+            if (item != null && !list.Exists(d => d.Slot == slot))
+                list.Add(new DisplacedItem(slot, item));
+        }
+
+        /// <summary>
+        /// Resolves requirements on the equipment as it would be after the equip (without the replaced
+        /// and pushed-out items) and returns the new item's unmet requirements; empty if it would be active.
+        /// </summary>
+        private UnmetRequirement[] CheckRequirementsAfterEquip(SlotRef slot, Item item, List<DisplacedItem> displaced)
+        {
+            List<EquippedItem> after = EquippedItems(displaced, slot);
+            bool appliesStats = _containers[slot.ContainerIndex].Stats == ContainerStats.Character;
+            after.Add(new EquippedItem(item, slot.ToStatSource(), appliesStats));
+
+            FillBase(_scratch);
+            RequirementResult result = RequirementResolver.Resolve(_scratch, Level, after, _compiler);
+            EquippedItemStatus status = result.Items[after.Count - 1];
+            if (status.IsActive)
+                return Array.Empty<UnmetRequirement>();
+
+            var unmet = new UnmetRequirement[status.Unmet.Count];
+            for (int i = 0; i < unmet.Length; i++)
+                unmet[i] = status.Unmet[i];
+            return unmet;
+        }
+
+        /// <summary>Clears a collection and adds everything except items: base, class, extra sources.</summary>
+        private void FillBase(StatCollection stats)
+        {
+            stats.Clear();
+            _data.ApplyCharacterBase(stats);
+            _data.ApplyCharacterClass(stats, ClassIndex);
+            foreach (KeyValuePair<StatSource, StatGrant[]> entry in _extraSources)
+            {
+                foreach (StatGrant grant in entry.Value)
+                    grant.ApplyTo(stats, entry.Key);
+            }
+        }
+
+        private bool FindSlotOf(Item item, out SlotRef slot)
+        {
+            for (int c = 0; c < _items.Length; c++)
+            {
+                int s = Array.IndexOf(_items[c], item);
+                if (s >= 0)
+                {
+                    slot = new SlotRef(c, s);
+                    return true;
+                }
+            }
+            slot = default;
+            return false;
+        }
+
+        private int IndexOfSource(StatSource source)
+            => _extraSources.FindIndex(e => e.Key == source);
+
+        private void CheckSlot(SlotRef slot)
+        {
+            if (!_containers.Contains(slot))
+                throw new ArgumentOutOfRangeException(nameof(slot), slot, "Not a slot in this character's containers.");
+        }
+    }
+}

@@ -174,6 +174,48 @@ namespace Game.Core.Tests.Items
             }
         }
 
+        // --- items that don't apply stats (charms) ---
+
+        [Test]
+        public void ItemNotApplyingStats_IsCheckedButNeverHelpsOthers()
+        {
+            // inc_str_ring would give 20 × 1.5 = 30 strength; without its stats str_vest (30) fails.
+            var equipped = new List<EquippedItem>
+            {
+                new EquippedItem(NewItem("inc_str_ring"), new StatSource(StatSourceKind.Item, 0), appliesStats: false),
+                new EquippedItem(NewItem("str_vest"), new StatSource(StatSourceKind.Item, 1)),
+            };
+            StatCollection stats = Character();
+            int before = stats.EntryCount;
+
+            RequirementResult r = RequirementResolver.Resolve(stats, 1, equipped, _compiler);
+
+            Assert.That(r.IsActive(0), Is.True);
+            Assert.That(r.IsActive(1), Is.False);
+            Assert.That(r.Items[1].Unmet[0].Actual, Is.EqualTo(20f));
+            Assert.That(stats.EntryCount, Is.EqualTo(before));
+        }
+
+        [Test]
+        public void ItemNotApplyingStats_CanBeInactive()
+        {
+            var equipped = new List<EquippedItem>
+            {
+                new EquippedItem(NewItem("level_vest"), new StatSource(StatSourceKind.Item, 0), appliesStats: false),
+            };
+
+            RequirementResult r = RequirementResolver.Resolve(Character(), 9, equipped, _compiler);
+
+            Assert.That(r.IsActive(0), Is.False);
+            Assert.That(r.Items[0].Equipped.AppliesStats, Is.False);
+        }
+
+        [Test]
+        public void EquippedItem_AppliesStatsByDefault()
+        {
+            Assert.That(new EquippedItem(NewItem("plain_ring"), CharacterBase).AppliesStats, Is.True);
+        }
+
         [Test]
         public void Item_NeverCountsTowardItsOwnRequirement()
         {

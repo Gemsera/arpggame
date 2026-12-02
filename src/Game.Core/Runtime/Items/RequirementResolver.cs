@@ -10,10 +10,25 @@ namespace Game.Core.Items
         public Item Item { get; }
         public StatSource Source { get; }
 
-        public EquippedItem(Item item, StatSource source)
+        /// <summary>
+        /// False for items whose requirements are checked but whose stats never reach the character
+        /// (charms: their mods adjust the charm itself). Such an item can be active or inactive, but
+        /// it never counts toward any requirement.
+        /// </summary>
+        public bool AppliesStats { get; }
+
+        public EquippedItem(Item item, StatSource source, bool appliesStats = true)
         {
             Item = item ?? throw new ArgumentNullException(nameof(item));
             Source = source;
+            AppliesStats = appliesStats;
+        }
+
+        /// <summary>Adds the item's stats under its source, if it applies stats.</summary>
+        internal void ApplyTo(StatCollection stats)
+        {
+            if (AppliesStats)
+                Item.ApplyTo(stats, Source);
         }
     }
 
@@ -123,6 +138,10 @@ namespace Game.Core.Items
     /// switched off earlier would not be switched back on. The shipped-data tests enforce this.
     /// </para>
     /// <para>
+    /// Items with <see cref="EquippedItem.AppliesStats"/> false (charms) are checked the same way
+    /// but never add stats, so they never help another item meet its requirements.
+    /// </para>
+    /// <para>
     /// The resolver only decides. It adds items to the caller's collection while checking and always
     /// removes them again (also when something throws), so the collection comes back unchanged;
     /// the caller then applies the active items itself.
@@ -183,7 +202,7 @@ namespace Game.Core.Items
                 for (int i = 0; i < n; i++)
                 {
                     active[i] = true;
-                    equipped[i].Item.ApplyTo(characterStats, equipped[i].Source);
+                    equipped[i].ApplyTo(characterStats);
                 }
 
                 var failed = new List<int>();
@@ -205,7 +224,7 @@ namespace Game.Core.Items
                         characterStats.RemoveSource(equipped[i].Source);
                         CompiledStats compiled = compiler.Compile(characterStats);
                         UnmetRequirement[] u = Check(req, characterLevel, compiled, attributes);
-                        equipped[i].Item.ApplyTo(characterStats, equipped[i].Source);
+                        equipped[i].ApplyTo(characterStats);
 
                         if (u.Length > 0)
                         {
