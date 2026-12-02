@@ -19,6 +19,10 @@ namespace Game.Core.Stats
         public string Target => Targets.Count > 0 ? Targets[0] : null;
         /// <summary>Required tag IDs; never null, empty if none.</summary>
         public IReadOnlyList<string> Requires { get; }
+        /// <summary>True for a stat that stays on its item and never enters a character's stats.</summary>
+        public bool IsLocal { get; }
+        /// <summary>Character stat a local flat or range stat becomes, or null.</summary>
+        public string GlobalTarget { get; }
         /// <summary>Where the record came from (file path), for error messages.</summary>
         public string Source { get; }
 
@@ -33,7 +37,8 @@ namespace Game.Core.Stats
         }
 
         private StatRecord(string id, string kind, string stage, IReadOnlyList<string> targets,
-                           IReadOnlyList<string> requires, string source)
+                           IReadOnlyList<string> requires, string source,
+                           bool isLocal = false, string globalTarget = null)
         {
             Id = id;
             Kind = kind;
@@ -41,12 +46,18 @@ namespace Game.Core.Stats
             Targets = targets ?? Array.Empty<string>();
             Requires = requires ?? Array.Empty<string>();
             Source = source;
+            IsLocal = isLocal;
+            GlobalTarget = globalTarget;
         }
 
-        /// <summary>A record with any number of targets (e.g. increased elemental damage).</summary>
+        /// <summary>
+        /// A record with any number of targets (e.g. increased elemental damage), optionally
+        /// local and with a global target.
+        /// </summary>
         public static StatRecord WithTargets(string id, string kind, string stage, IReadOnlyList<string> targets,
-                                             IReadOnlyList<string> requires, string source)
-            => new StatRecord(id, kind, stage, targets, requires, source);
+                                             IReadOnlyList<string> requires, string source,
+                                             bool isLocal = false, string globalTarget = null)
+            => new StatRecord(id, kind, stage, targets, requires, source, isLocal, globalTarget);
 
         private static IReadOnlyList<string> ToList(string target)
             => string.IsNullOrEmpty(target) ? null : new[] { target };
@@ -57,6 +68,12 @@ namespace Game.Core.Stats
     /// number of files. Pass 2: <see cref="Build"/> assigns indices, links targets
     /// and tags, and validates, throwing one <see cref="DataLoadException"/> with all errors.
     /// </summary>
+    /// <remarks>
+    /// Local stats (item values such as local_armour) follow extra rules so an item's values
+    /// can be compiled from the item alone: kind flat, range or increased; no requires;
+    /// increased stats target only stats on their own side (local or global); and only
+    /// flat or range local stats may name a global target, a global stat of the same kind.
+    /// </remarks>
     public sealed class StatRegistryBuilder
     {
         private readonly List<StatRecord> _records = new List<StatRecord>();
@@ -116,12 +133,19 @@ namespace Game.Core.Stats
                     errors.Add($"{r.Source}: stat '{r.Id}': unknown stage '{r.Stage}' (attributes, defences, offence).");
             }
 
+            var locals = new bool[ordered.Count];
+            for (int i = 0; i < ordered.Count; i++)
+                locals[i] = ordered[i].IsLocal;
+
             var targets = new int[ordered.Count][];
             var requires = new TagSet[ordered.Count];
+            var globalTargets = new int[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
             {
-                targets[i] = LinkTargets(ordered[i], kinds[i], stages[i], indexById, kinds, stages, errors);
+                CheckLocalKind(ordered[i], kinds[i], errors);
+                targets[i] = LinkTargets(ordered[i], kinds[i], stages[i], indexById, kinds, stages, locals, errors);
                 requires[i] = LinkRequires(ordered[i], errors);
+                globalTargets[i] = LinkGlobalTarget(ordered[i], kinds[i], indexById, kinds, locals, errors);
             }
 
             if (errors.Count > 0)
@@ -129,12 +153,61 @@ namespace Game.Core.Stats
 
             var stats = new StatDefinition[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
-                stats[i] = new StatDefinition(i, ordered[i].Id, kinds[i].Value, stages[i].Value, targets[i], requires[i]);
+                stats[i] = new StatDefinition(i, ordered[i].Id, kinds[i].Value, stages[i].Value, targets[i], requires[i],
+                                              locals[i], globalTargets[i]);
             return new StatRegistry(stats);
+        }
+
+        private static void CheckLocalKind(StatRecord r, StatKind? kind, List<string> errors)
+        {
+            if (r.IsLocal && (kind == StatKind.More || kind == StatKind.Flag))
+                errors.Add($"{r.Source}: stat '{r.Id}': local stats must be flat, range or increased, not {r.Kind}.");
+        }
+
+        private static int LinkGlobalTarget(
+            StatRecord r, StatKind? kind, Dictionary<string, int> indexById, StatKind?[] kinds, bool[] locals,
+            List<string> errors)
+        {
+            if (r.GlobalTarget == null)
+                return StatDefinition.NoTarget;
+            if (!r.IsLocal)
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': only local stats can have a global_target.");
+                return StatDefinition.NoTarget;
+            }
+            if (kind == null)
+                return StatDefinition.NoTarget; // already reported
+            if (kind != StatKind.Flat && kind != StatKind.Range)
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': only flat and range local stats can have a global_target.");
+                return StatDefinition.NoTarget;
+            }
+            if (!indexById.TryGetValue(r.GlobalTarget, out int t))
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': unknown global_target '{r.GlobalTarget}'.");
+                return StatDefinition.NoTarget;
+            }
+            if (locals[t])
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': global_target '{r.GlobalTarget}' is local; it must be a global stat.");
+                return StatDefinition.NoTarget;
+            }
+            if (kinds[t] != null && kinds[t] != kind)
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': global_target '{r.GlobalTarget}' must be a {r.Kind} stat like '{r.Id}'.");
+                return StatDefinition.NoTarget;
+            }
+            return t;
         }
 
         private TagSet LinkRequires(StatRecord r, List<string> errors)
         {
+            if (r.IsLocal && r.Requires.Count > 0)
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': local stats can't have requires (item values don't depend on the character).");
+                return TagSet.Empty;
+            }
+
             TagSet set = TagSet.Empty;
             foreach (string tag in r.Requires)
             {
@@ -150,7 +223,7 @@ namespace Game.Core.Stats
 
         private static int[] LinkTargets(
             StatRecord r, StatKind? kind, StatStage? stage,
-            Dictionary<string, int> indexById, StatKind?[] kinds, StatStage?[] stages,
+            Dictionary<string, int> indexById, StatKind?[] kinds, StatStage?[] stages, bool[] locals,
             List<string> errors)
         {
             bool needsTarget = kind == StatKind.Increased || kind == StatKind.More;
@@ -187,6 +260,10 @@ namespace Game.Core.Stats
                     errors.Add($"{r.Source}: stat '{r.Id}': target '{target}' must be a flat stat or a range stat.");
                 if (stage != null && stages[t] != null && stage != stages[t])
                     errors.Add($"{r.Source}: stat '{r.Id}': target '{target}' is in stage {stages[t]}, not {stage}.");
+                if (locals[t] != r.IsLocal)
+                    errors.Add(r.IsLocal
+                        ? $"{r.Source}: stat '{r.Id}': target '{target}' is global; local stats can only target local stats."
+                        : $"{r.Source}: stat '{r.Id}': target '{target}' is local; only local stats can target it.");
                 linked.Add(t);
             }
             return linked.ToArray();

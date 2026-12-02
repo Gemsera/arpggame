@@ -40,14 +40,14 @@
           "level": 10,
           "grants": [
             { "stat": "maximum_life", "roll": [8, 14] },
-            { "stat": "armour", "roll": [20, 35] }
+            { "stat": "local_armour", "roll": [20, 35] }
           ]
         },
         {
           "level": 40,
           "grants": [
             { "stat": "maximum_life", "roll": [15, 24] },
-            { "stat": "armour", "roll": [36, 60] }
+            { "stat": "local_armour", "roll": [36, 60] }
           ]
         }
       ]
@@ -62,11 +62,15 @@
       "tiers": [
         {
           "level": 1,
-          "grants": [{ "stat": "armour_increased_percent", "roll": [15, 25] }]
+          "grants": [
+            { "stat": "local_armour_increased_percent", "roll": [15, 25] }
+          ]
         },
         {
           "level": 30,
-          "grants": [{ "stat": "armour_increased_percent", "roll": [26, 42] }]
+          "grants": [
+            { "stat": "local_armour_increased_percent", "roll": [26, 42] }
+          ]
         }
       ]
     },
@@ -81,7 +85,10 @@
         {
           "level": 60,
           "grants": [
-            { "stat": "plate_strength_increased_percent", "roll": [20, 30] }
+            {
+              "stat": "local_plate_strength_increased_percent",
+              "roll": [20, 30]
+            }
           ]
         }
       ]

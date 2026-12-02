@@ -58,7 +58,22 @@ namespace Game.Core.Stats
 
         public bool HasTarget => TargetIndices.Count > 0;
 
-        internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int[] targetIndices, TagSet requires)
+        /// <summary>
+        /// True for a stat that belongs to one item (e.g. local_armour): it is compiled with
+        /// that item's values and never added to a character's <see cref="StatCollection"/>.
+        /// </summary>
+        public bool IsLocal { get; }
+
+        /// <summary>
+        /// For a local flat or range stat, the global stat of the same kind its final value
+        /// becomes on the character (local_armour → armour); otherwise <see cref="NoTarget"/>.
+        /// </summary>
+        public int GlobalTargetIndex { get; }
+
+        public bool HasGlobalTarget => GlobalTargetIndex != NoTarget;
+
+        internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int[] targetIndices, TagSet requires,
+                                bool isLocal = false, int globalTargetIndex = NoTarget)
         {
             Index = index;
             Id = id;
@@ -66,6 +81,8 @@ namespace Game.Core.Stats
             Stage = stage;
             TargetIndices = targetIndices;
             Requires = requires;
+            IsLocal = isLocal;
+            GlobalTargetIndex = globalTargetIndex;
         }
 
         public override string ToString() => Id;

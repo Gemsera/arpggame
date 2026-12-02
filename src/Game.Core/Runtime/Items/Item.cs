@@ -119,20 +119,30 @@ namespace Game.Core.Items
             return old;
         }
 
-        /// <summary>Adds the base's implicits and every mod's rolled grants under one source.</summary>
+        /// <summary>
+        /// Adds the base's implicits and every mod's rolled grants under one source.
+        /// Local grants (e.g. local_armour) are left out: they belong to the item's own values.
+        /// </summary>
         public void ApplyTo(StatCollection stats, StatSource source)
         {
             if (stats == null)
                 throw new ArgumentNullException(nameof(stats));
+            StatRegistry registry = stats.Registry;
 
             foreach (StatGrant grant in Base.Implicits)
-                grant.ApplyTo(stats, source);
+            {
+                if (!registry[grant.StatIndex].IsLocal)
+                    grant.ApplyTo(stats, source);
+            }
 
             foreach (RolledMod mod in _mods)
             {
                 ModTier tier = _modRegistry[mod.ModIndex].Tiers[mod.TierIndex];
                 for (int k = 0; k < tier.Rolls.Count; k++)
-                    tier.Rolls[k].ToGrant(mod.Values[k].Low, mod.Values[k].High).ApplyTo(stats, source);
+                {
+                    if (!registry[tier.Rolls[k].StatIndex].IsLocal)
+                        tier.Rolls[k].ToGrant(mod.Values[k].Low, mod.Values[k].High).ApplyTo(stats, source);
+                }
             }
         }
 

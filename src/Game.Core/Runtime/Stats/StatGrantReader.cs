@@ -17,13 +17,15 @@ namespace Game.Core.Stats
     /// { "stat": "maximum_life", "value": 1, "per": { "stat": "strength", "amount": 2 } }
     /// </code>
     /// Range stats take min and max; every other kind takes value. A per grant reads a flat
-    /// stat from an earlier stage and can't add to a flag or a range.
+    /// stat from an earlier stage and can't add to a flag or a range. Local stats (item
+    /// values) never take part in a per grant, and only arrays read for items accept them.
     /// </remarks>
     public static class StatGrantReader
     {
         /// <summary>
         /// Reads a file shaped <c>{ "grants": [ ... ] }</c>. Bad grants are skipped and their
-        /// errors added to <paramref name="errors"/>; good grants are returned.
+        /// errors added to <paramref name="errors"/>; good grants are returned. Grants files go
+        /// into a character's stats, so local stats are refused.
         /// </summary>
         public static List<StatGrant> ReadFile(string json, string source, StatRegistry stats, List<string> errors)
         {
@@ -55,23 +57,28 @@ namespace Game.Core.Stats
                 return new List<StatGrant>();
             }
 
-            return ReadArray(grants, source, stats, errors);
+            return ReadArray(grants, source, stats, errors, allowLocal: false);
         }
 
-        /// <summary>Reads an array of grants (for data rows that embed one, like passives and mods).</summary>
-        internal static List<StatGrant> ReadArray(JArray array, string source, StatRegistry stats, List<string> errors)
+        /// <summary>
+        /// Reads an array of grants (for data rows that embed one, like passives and item implicits).
+        /// <paramref name="allowLocal"/> is true only for grants that belong to an item.
+        /// </summary>
+        internal static List<StatGrant> ReadArray(JArray array, string source, StatRegistry stats, List<string> errors,
+                                                  bool allowLocal)
         {
             var result = new List<StatGrant>(array.Count);
             foreach (JToken token in array)
             {
-                StatGrant? grant = ReadGrant(token, source, stats, errors);
+                StatGrant? grant = ReadGrant(token, source, stats, allowLocal, errors);
                 if (grant.HasValue)
                     result.Add(grant.Value);
             }
             return result;
         }
 
-        private static StatGrant? ReadGrant(JToken token, string source, StatRegistry stats, List<string> errors)
+        private static StatGrant? ReadGrant(JToken token, string source, StatRegistry stats, bool allowLocal,
+                                            List<string> errors)
         {
             string at = DataJson.At(source, token);
             if (!(token is JObject obj))
@@ -94,6 +101,12 @@ namespace Game.Core.Stats
                 return null;
 
             string id = def.Id;
+
+            if (def.IsLocal && !allowLocal)
+            {
+                errors.Add($"{at}: '{id}' is a local stat; only items can grant it.");
+                return null;
+            }
 
             if (def.Kind == StatKind.Range)
             {
@@ -156,6 +169,8 @@ namespace Game.Core.Stats
                 errors.Add($"{at}: per grants can't add to '{target.Id}' ({target.Kind}).");
             if (perStat.Kind != StatKind.Flat)
                 errors.Add($"{at}: per stat '{perStat.Id}' must be a flat stat.");
+            if (target.IsLocal || perStat.IsLocal)
+                errors.Add($"{at}: per grants can't use local stats (item values don't depend on the character).");
             if (perStat.Stage >= target.Stage)
                 errors.Add($"{at}: per stat '{perStat.Id}' ({perStat.Stage}) must be in a stage before '{target.Id}' ({target.Stage}).");
 

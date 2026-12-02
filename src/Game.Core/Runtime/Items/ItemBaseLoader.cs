@@ -262,7 +262,7 @@ namespace Game.Core.Items
                 return new List<StatGrant>();
             }
 
-            return StatGrantReader.ReadArray(array, source, stats, errors);
+            return StatGrantReader.ReadArray(array, source, stats, errors, allowLocal: true);
         }
     }
 }

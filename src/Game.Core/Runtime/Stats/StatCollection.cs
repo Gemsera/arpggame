@@ -35,6 +35,7 @@ namespace Game.Core.Stats
     /// Raw stat entries for one character (or skill), grouped by stat index.
     /// Input to the compiler; changes only when gear, passives or buffs change.
     /// Holds entries as given: it doesn't combine values by kind. Missing stats read as 0.
+    /// Local stats (<see cref="StatDefinition.IsLocal"/>) belong to items and are refused.
     /// </summary>
     public sealed class StatCollection
     {
@@ -60,6 +61,7 @@ namespace Game.Core.Stats
         public void Add(int statIndex, float value, StatSource source)
         {
             CheckIndex(statIndex);
+            CheckNotLocal(statIndex, nameof(statIndex));
             CheckFinite(statIndex, value);
             if (Registry[statIndex].Kind == StatKind.Range)
                 throw new ArgumentException($"Stat '{Registry[statIndex].Id}' is a range; use AddRange with a min and max.", nameof(statIndex));
@@ -76,6 +78,7 @@ namespace Game.Core.Stats
         public void AddRange(int statIndex, float min, float max, StatSource source)
         {
             CheckIndex(statIndex);
+            CheckNotLocal(statIndex, nameof(statIndex));
             CheckFinite(statIndex, min);
             CheckFinite(statIndex, max);
 
@@ -101,6 +104,8 @@ namespace Game.Core.Stats
         {
             CheckIndex(statIndex);
             CheckIndex(perStatIndex);
+            CheckNotLocal(statIndex, nameof(statIndex));
+            CheckNotLocal(perStatIndex, nameof(perStatIndex));
             CheckFinite(statIndex, value);
             if (!(perAmount > 0f) || float.IsInfinity(perAmount))
                 throw new ArgumentOutOfRangeException(nameof(perAmount), perAmount, "Per amount must be a positive finite number.");
@@ -226,6 +231,14 @@ namespace Game.Core.Stats
         {
             if ((uint)statIndex >= (uint)_byStat.Length)
                 throw new ArgumentOutOfRangeException(nameof(statIndex), statIndex, "Not a stat index in this registry.");
+        }
+
+        private void CheckNotLocal(int statIndex, string paramName)
+        {
+            if (Registry[statIndex].IsLocal)
+                throw new ArgumentException(
+                    $"Stat '{Registry[statIndex].Id}' is local; it stays on its item and can't be added to a stat collection.",
+                    paramName);
         }
 
         private void CheckFinite(int statIndex, float value)

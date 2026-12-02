@@ -1,0 +1,92 @@
+{
+  "stats": [
+    {
+      "id": "local_armour",
+      "kind": "flat",
+      "stage": "defences",
+      "local": true,
+      "global_target": "armour"
+    },
+    {
+      "id": "local_armour_increased_percent",
+      "kind": "increased",
+      "stage": "defences",
+      "target": "local_armour",
+      "local": true
+    },
+    {
+      "id": "local_evasion_rating",
+      "kind": "flat",
+      "stage": "defences",
+      "local": true,
+      "global_target": "evasion_rating"
+    },
+    {
+      "id": "local_evasion_rating_increased_percent",
+      "kind": "increased",
+      "stage": "defences",
+      "target": "local_evasion_rating",
+      "local": true
+    },
+    {
+      "id": "local_plate_strength",
+      "kind": "flat",
+      "stage": "defences",
+      "local": true,
+      "global_target": "plate_strength"
+    },
+    {
+      "id": "local_plate_strength_increased_percent",
+      "kind": "increased",
+      "stage": "defences",
+      "target": "local_plate_strength",
+      "local": true
+    },
+
+    {
+      "id": "local_physical_damage",
+      "kind": "range",
+      "stage": "offence",
+      "local": true
+    },
+    {
+      "id": "local_physical_damage_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "local_physical_damage",
+      "local": true
+    },
+    {
+      "id": "local_fire_damage",
+      "kind": "range",
+      "stage": "offence",
+      "local": true
+    },
+    {
+      "id": "local_attack_speed",
+      "kind": "flat",
+      "stage": "offence",
+      "local": true
+    },
+    {
+      "id": "local_attack_speed_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "local_attack_speed",
+      "local": true
+    },
+    {
+      "id": "local_critical_chance",
+      "kind": "flat",
+      "stage": "offence",
+      "local": true
+    },
+    {
+      "id": "local_critical_chance_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "local_critical_chance",
+      "local": true
+    }
+  ]
+}

@@ -5,10 +5,7 @@
       "tags": ["damage", "elemental", "fire", "attack"],
       "categories": ["damage"],
       "sources": ["forge", "drop"],
-      "spawn": [
-        { "tag": "weapon", "weight": 1000 },
-        { "tag": "ring", "weight": 500 }
-      ],
+      "spawn": [{ "tag": "ring", "weight": 500 }],
       "tiers": [
         {
           "level": 1,
@@ -17,6 +14,29 @@
         {
           "level": 20,
           "grants": [{ "stat": "fire_damage", "min": [4, 6], "max": [9, 11] }]
+        }
+      ]
+    },
+
+    {
+      "id": "local_added_fire_damage",
+      "group": "added_fire_damage",
+      "tags": ["damage", "elemental", "fire", "attack"],
+      "categories": ["damage"],
+      "sources": ["forge", "drop"],
+      "spawn": [{ "tag": "weapon", "weight": 1000 }],
+      "tiers": [
+        {
+          "level": 1,
+          "grants": [
+            { "stat": "local_fire_damage", "min": [1, 2], "max": [3, 4] }
+          ]
+        },
+        {
+          "level": 20,
+          "grants": [
+            { "stat": "local_fire_damage", "min": [4, 6], "max": [9, 11] }
+          ]
         }
       ]
     },

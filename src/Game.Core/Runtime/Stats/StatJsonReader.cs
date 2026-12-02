@@ -17,8 +17,11 @@ namespace Game.Core.Stats
     ///                "stage": "offence", "target": "damage", "requires": ["projectile"] } ] }
     /// </code>
     /// "target" and "requires" are optional; "target" is one stat ID or an array of them
-    /// (e.g. ["fire_damage", "cold_damage"]). Each record's Source is "file:line",
-    /// so builder errors point at the entry.
+    /// (e.g. ["fire_damage", "cold_damage"]). "local" (true or false, default false) marks
+    /// a stat that stays on its item; "global_target" names the character stat a local
+    /// flat or range stat becomes, e.g.
+    /// <c>{ "id": "local_armour", "kind": "flat", "stage": "defences", "local": true, "global_target": "armour" }</c>.
+    /// Each record's Source is "file:line", so builder errors point at the entry.
     /// </remarks>
     public static class StatJsonReader
     {
@@ -97,6 +100,8 @@ namespace Game.Core.Stats
                     case "stage":
                     case "target":
                     case "requires":
+                    case "local":
+                    case "global_target":
                         break;
                     default:
                         errors.Add($"{DataJson.At(source, p)}: unknown property '{p.Name}'.");
@@ -109,9 +114,11 @@ namespace Game.Core.Stats
             string stage = GetString(obj, "stage", true, at, errors);
             List<string> targets = GetStringOrArray(obj, "target", at, errors);
             List<string> requires = GetStringArray(obj, "requires", at, errors);
+            bool isLocal = GetBool(obj, "local", at, errors);
+            string globalTarget = GetString(obj, "global_target", false, at, errors);
 
             return errors.Count == errorsBefore
-                ? StatRecord.WithTargets(id, kind, stage, targets, requires, at)
+                ? StatRecord.WithTargets(id, kind, stage, targets, requires, at, isLocal, globalTarget)
                 : null;
         }
 
@@ -130,6 +137,20 @@ namespace Game.Core.Stats
                 return null;
             }
             return (string)t;
+        }
+
+        /// <summary>Optional true or false; false if absent.</summary>
+        private static bool GetBool(JObject obj, string name, string at, List<string> errors)
+        {
+            JToken t = obj[name];
+            if (t == null || t.Type == JTokenType.Null)
+                return false;
+            if (t.Type != JTokenType.Boolean)
+            {
+                errors.Add($"{at}: '{name}' must be true or false.");
+                return false;
+            }
+            return (bool)t;
         }
 
         /// <summary>Optional string or array of strings; null if absent.</summary>
