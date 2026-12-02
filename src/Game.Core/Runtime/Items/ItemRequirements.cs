@@ -2,7 +2,8 @@ namespace Game.Core.Items
 {
     /// <summary>
     /// What a character needs to use an item: level and attributes, each 0 or higher (0 = none).
-    /// Only stored for now; equipment will check them later.
+    /// Checked by <see cref="RequirementResolver"/>: an equipped item whose requirements
+    /// aren't met stays equipped but gives nothing.
     /// </summary>
     public readonly struct ItemRequirements
     {

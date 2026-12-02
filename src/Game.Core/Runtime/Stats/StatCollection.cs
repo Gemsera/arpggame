@@ -189,6 +189,22 @@ namespace Game.Core.Stats
         /// <summary>
         /// Removes every plain and per entry from one source. Returns how many were removed.
         /// </summary>
+        /// <summary>True if any plain or per entry was added under this source.</summary>
+        public bool ContainsSource(StatSource source)
+        {
+            foreach (List<StatEntry> list in _byStat)
+            {
+                if (list != null && list.Exists(e => e.Source == source))
+                    return true;
+            }
+            foreach (List<PerEntry> list in _perByStat)
+            {
+                if (list != null && list.Exists(e => e.Source == source))
+                    return true;
+            }
+            return false;
+        }
+
         public int RemoveSource(StatSource source)
         {
             int removed = 0;
