@@ -29,6 +29,9 @@ namespace Game.Core.Tests.Data
         private const string ItemTags = "{'tags': ['ring', 'jewellery']}";
         private const string InventoryJson = "{'grid': [12, 5]}";
         private const string ItemClasses = "{'classes': [{'id': 'ring', 'size': [1, 1]}, {'id': 'amulet', 'size': [1, 1]}]}";
+        private const string ContainersJson =
+            "{'containers': [{'id': 'equipment', 'stats': 'character', 'slots': [" +
+            "{'id': 'amulet', 'accepts': ['amulet']}, {'id': 'ring_1', 'accepts': ['ring']}]}]}";
         private const string ModTags = "{'tags': ['life', 'defence']}";
         private const string ModCategories = "{'categories': {'life': 2}}";
         private const string Mods =
@@ -85,6 +88,7 @@ namespace Game.Core.Tests.Data
                 .With("inventory", "core.json", InventoryJson)
                 .With("item_classes", "core.json", ItemClasses)
                 .With("item_bases", "rings.json", ItemBases)
+                .With("containers", "core.json", ContainersJson)
                 .With("mod_tags", "core.json", ModTags)
                 .With("mod_categories", "core.json", ModCategories)
                 .With("mods", "core.json", Mods)
@@ -100,8 +104,8 @@ namespace Game.Core.Tests.Data
 
             Assert.That(fake.Reads, Is.EqualTo(new[]
             {
-                "tags", "stats", "characters", "item_tags", "inventory", "item_classes", "item_bases", "mod_tags", "mod_categories", "mods",
-                "drop_rates", "crafting",
+                "tags", "stats", "characters", "item_tags", "inventory", "item_classes", "item_bases", "containers", "mod_tags",
+                "mod_categories", "mods", "drop_rates", "crafting",
             }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
             Assert.That(data.ItemTags.All, Is.EqualTo(new[] { "jewellery", "ring" }));
@@ -115,6 +119,9 @@ namespace Game.Core.Tests.Data
             Assert.That(ring.ClassIndex, Is.EqualTo(data.ItemClasses.GetIndex("ring")));
             Assert.That(ring.Tags, Is.EqualTo(data.ItemTags.ToSet("ring", "jewellery")));
             Assert.That(ring.Implicits[0].StatIndex, Is.EqualTo(data.Stats.GetIndex("life")));
+            SlotRef ring1 = data.Containers.FindSlot("equipment", "ring_1");
+            Assert.That(data.Containers[ring1].Accepts(ring.ClassIndex), Is.True);
+            Assert.That(data.Containers.Describe(ring1), Is.EqualTo("equipment/ring_1"));
             Assert.That(data.ModTags.All, Is.EqualTo(new[] { "defence", "life" }));
             Assert.That(data.ModCategories.Cap(data.ModCategories.GetIndex("life")), Is.EqualTo(2));
             ModDefinition mod = data.Mods[data.Mods.GetIndex("flat_life")];
@@ -236,6 +243,29 @@ namespace Game.Core.Tests.Data
 
             Assert.That(ex.Message, Does.StartWith("Item class data"));
             Assert.That(ex.Errors[0], Does.Contain("duplicate item class 'ring'"));
+        }
+
+        [Test]
+        public void ContainerErrors_StopBeforeModTags()
+        {
+            FakeFolders fake = Valid()
+                .With("containers", "bad.json", "{'containers': [{'id': 'charms', 'stats': 'none', 'slots': [{'id': 'charm_1', 'accepts': ['charm']}]}]}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Container data"));
+            Assert.That(ex.Errors[0], Does.StartWith("containers/bad.json").And.Contain("unknown item class 'charm'"));
+            Assert.That(fake.Reads[fake.Reads.Count - 1], Is.EqualTo("containers"));
+        }
+
+        [Test]
+        public void NoContainerFiles_GiveAnEmptyRegistry()
+        {
+            var fake = new FakeFolders()
+                .With("tags", "core.json", Tags)
+                .With("stats", "core.json", Stats);
+
+            Assert.That(GameDataLoader.Load(fake.Read).Containers.Count, Is.EqualTo(0));
         }
 
         [Test]
@@ -381,6 +411,7 @@ namespace Game.Core.Tests.Data
                 Write(root, "inventory/core.json", InventoryJson);
                 Write(root, "item_classes/core.json", ItemClasses);
                 Write(root, "item_bases/rings.json", ItemBases);
+                Write(root, "containers/core.json", ContainersJson);
                 Write(root, "mod_tags/core.json", ModTags);
                 Write(root, "mod_categories/core.json", ModCategories);
                 Write(root, "mods/core.json", Mods);
@@ -391,6 +422,7 @@ namespace Game.Core.Tests.Data
 
                 Assert.That(data.Stats.Count, Is.EqualTo(4));
                 Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
+                Assert.That(data.Containers.Count, Is.EqualTo(1));
             }
             finally
             {
@@ -420,6 +452,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.Inventory.IsEmpty, Is.False);
             Assert.That(data.ItemClasses.Count, Is.GreaterThan(0));
             Assert.That(data.ItemBases.Count, Is.GreaterThan(0));
+            Assert.That(data.Containers.Count, Is.GreaterThan(0));
             Assert.That(data.ModTags.Count, Is.GreaterThan(0));
             Assert.That(data.ModCategories.Count, Is.GreaterThan(0));
             Assert.That(data.Mods.Count, Is.GreaterThan(0));

@@ -1,0 +1,46 @@
+{
+  "containers": [
+    {
+      "id": "equipment",
+      "stats": "character",
+      "slots": [
+        {
+          "id": "main_hand",
+          "accepts": [
+            "one_hand_axe",
+            "one_hand_sword",
+            "one_hand_mace",
+            "wand",
+            "two_hand_axe",
+            "two_hand_sword",
+            "two_hand_mace",
+            "bow",
+            "staff"
+          ],
+          "blocks": [{ "slot": "off_hand", "when_tag": "two_hand" }]
+        },
+        {
+          "id": "off_hand",
+          "accepts": ["one_hand_axe", "one_hand_sword", "one_hand_mace", "wand"]
+        },
+        { "id": "helmet", "accepts": ["helmet"] },
+        { "id": "body_armour", "accepts": ["body_armour"] },
+        { "id": "gloves", "accepts": ["gloves"] },
+        { "id": "boots", "accepts": ["boots"] },
+        { "id": "belt", "accepts": ["belt"] },
+        { "id": "amulet", "accepts": ["amulet"] },
+        { "id": "ring_1", "accepts": ["ring"] },
+        { "id": "ring_2", "accepts": ["ring"] }
+      ]
+    },
+    {
+      "id": "charms",
+      "stats": "none",
+      "slots": [
+        { "id": "charm_1", "accepts": ["charm"] },
+        { "id": "charm_2", "accepts": ["charm"] },
+        { "id": "charm_3", "accepts": ["charm"] }
+      ]
+    }
+  ]
+}

@@ -16,8 +16,10 @@ namespace Game.Core.Stats
     /// <summary>
     /// Identifies who granted a stat, so a source's stats can be removed together
     /// (unequipping, a buff expiring) and shown in tooltip breakdowns.
-    /// What Id means depends on Kind: equipment slot for Item, passive node index
-    /// for Passive, buff instance for Buff.
+    /// What Id means depends on Kind: for Item, the container slot the item is in, packed by
+    /// <see cref="Game.Core.Items.SlotRef.ToStatSource"/> (container index in the high 16 bits,
+    /// slot index in the low 16); passive node index for Passive; buff instance for Buff.
+    /// Runtime-only, like the indices it's built from: never persist a StatSource.
     /// </summary>
     public readonly struct StatSource : IEquatable<StatSource>
     {
