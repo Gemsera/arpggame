@@ -26,6 +26,8 @@ namespace Game.Core.Tests.Data
             "{'id': 'projectile_damage_inc', 'kind': 'increased', 'stage': 'offence', 'target': 'damage', 'requires': ['projectile']}" +
             "]}";
 
+        private const string ClassesJson =
+            "{'classes': [{'id': 'warrior', 'grants': [{'stat': 'strength', 'value': 10}]}, {'id': 'witch'}]}";
         private const string ItemTags = "{'tags': ['ring', 'jewellery']}";
         private const string InventoryJson = "{'grid': [12, 5]}";
         private const string ItemClasses = "{'classes': [{'id': 'ring', 'size': [1, 1]}, {'id': 'amulet', 'size': [1, 1]}]}";
@@ -84,6 +86,7 @@ namespace Game.Core.Tests.Data
                 .With("tags", "core.json", Tags)
                 .With("stats", "core.json", Stats)
                 .With("characters", "base.json", Base)
+                .With("character_classes", "core.json", ClassesJson)
                 .With("item_tags", "core.json", ItemTags)
                 .With("inventory", "core.json", InventoryJson)
                 .With("item_classes", "core.json", ItemClasses)
@@ -104,7 +107,7 @@ namespace Game.Core.Tests.Data
 
             Assert.That(fake.Reads, Is.EqualTo(new[]
             {
-                "tags", "stats", "characters", "item_tags", "inventory", "item_classes", "item_bases", "containers", "mod_tags",
+                "tags", "stats", "characters", "character_classes", "item_tags", "inventory", "item_classes", "item_bases", "containers", "mod_tags",
                 "mod_categories", "mods", "drop_rates", "crafting",
             }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
@@ -132,6 +135,8 @@ namespace Game.Core.Tests.Data
             StatDefinition def = data.Stats[data.Stats.GetIndex("projectile_damage_inc")];
             Assert.That(def.Requires, Is.EqualTo(data.Tags.ToSet("projectile")));
             Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
+            Assert.That(data.CharacterClasses.Count, Is.EqualTo(2));
+            Assert.That(data.CharacterClasses[data.CharacterClasses.GetIndex("warrior")].Grants, Has.Count.EqualTo(1));
         }
 
         [Test]
@@ -211,6 +216,50 @@ namespace Game.Core.Tests.Data
             Assert.That(ex.Errors, Has.Count.EqualTo(2));
             Assert.That(ex.Errors[0], Does.StartWith("characters/x.json").And.Contain("unknown stat 'mana'"));
             Assert.That(ex.Errors[1], Does.StartWith("characters/y.json").And.Contain("missing 'value'"));
+        }
+
+        [Test]
+        public void CharacterClassErrors_StopBeforeItemTags()
+        {
+            FakeFolders fake = Valid()
+                .With("character_classes", "bad.json", "{'classes': [{'id': 'ranger', 'grants': [{'stat': 'mana', 'value': 1}]}]}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Character class data"));
+            Assert.That(ex.Errors[0], Does.StartWith("character_classes/bad.json").And.Contain("unknown stat 'mana'"));
+            Assert.That(fake.Reads, Is.EqualTo(new[] { "tags", "stats", "characters", "character_classes" }));
+        }
+
+        [Test]
+        public void CharacterClass_AppliesOnTopOfTheBase_AndIsRemovableBySource()
+        {
+            // strength: 20 base + 10 warrior; life: 50 + floor(30 / 2) = 65
+            GameData data = GameDataLoader.Load(Valid().Read);
+            var stats = new StatCollection(data.Stats);
+            data.ApplyCharacterBase(stats);
+            data.ApplyCharacterClass(stats, data.CharacterClasses.GetIndex("warrior"));
+
+            var compiler = new StatCompiler(data.Stats);
+            Assert.That(compiler.Compile(stats).Get("strength"), Is.EqualTo(30f));
+            Assert.That(compiler.Compile(stats).Get("life"), Is.EqualTo(65f));
+
+            Assert.That(stats.RemoveSource(GameData.CharacterClassSource), Is.EqualTo(1));
+            Assert.That(compiler.Compile(stats).Get("strength"), Is.EqualTo(20f));
+        }
+
+        [Test]
+        public void ApplyCharacterClass_BadArguments_Throw()
+        {
+            GameData data = GameDataLoader.Load(Valid().Read);
+            var stats = new StatCollection(data.Stats);
+            StatRegistry other = StatDataLoader.Load(new[]
+                { new DataFile("stats/x.json", J("{'stats': [{'id': 'strength', 'kind': 'flat', 'stage': 'attributes'}]}")) });
+
+            Assert.Throws<ArgumentNullException>(() => data.ApplyCharacterClass(null, 0));
+            Assert.Throws<ArgumentException>(() => data.ApplyCharacterClass(new StatCollection(other), 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => data.ApplyCharacterClass(stats, -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => data.ApplyCharacterClass(stats, 2));
         }
 
         [Test]
@@ -407,6 +456,7 @@ namespace Game.Core.Tests.Data
                 Write(root, "tags/core.json", Tags);
                 Write(root, "stats/core.json", Stats);
                 Write(root, "characters/base.json", Base);
+                Write(root, "character_classes/core.json", ClassesJson);
                 Write(root, "item_tags/core.json", ItemTags);
                 Write(root, "inventory/core.json", InventoryJson);
                 Write(root, "item_classes/core.json", ItemClasses);
@@ -423,6 +473,7 @@ namespace Game.Core.Tests.Data
                 Assert.That(data.Stats.Count, Is.EqualTo(4));
                 Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
                 Assert.That(data.Containers.Count, Is.EqualTo(1));
+                Assert.That(data.CharacterClasses.Count, Is.EqualTo(2));
             }
             finally
             {
@@ -448,6 +499,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.Tags.Count, Is.GreaterThan(0));
             Assert.That(data.Stats.Count, Is.GreaterThan(0));
             Assert.That(data.CharacterBase, Is.Not.Empty);
+            Assert.That(data.CharacterClasses.Count, Is.GreaterThan(0));
             Assert.That(data.ItemTags.Count, Is.GreaterThan(0));
             Assert.That(data.Inventory.IsEmpty, Is.False);
             Assert.That(data.ItemClasses.Count, Is.GreaterThan(0));

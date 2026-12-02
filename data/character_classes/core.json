@@ -1,0 +1,7 @@
+{
+  "classes": [
+    { "id": "ranger", "grants": [] },
+    { "id": "warrior", "grants": [] },
+    { "id": "witch", "grants": [] }
+  ]
+}

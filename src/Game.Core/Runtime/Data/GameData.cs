@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.Core.Characters;
 using Game.Core.Crafting;
 using Game.Core.Items;
 using Game.Core.Loot;
@@ -13,11 +14,17 @@ namespace Game.Core.Data
         /// <summary>Source used for character base grants.</summary>
         public static readonly StatSource CharacterBaseSource = new StatSource(StatSourceKind.Base, 0);
 
+        /// <summary>Source used for a character's class grants.</summary>
+        public static readonly StatSource CharacterClassSource = new StatSource(StatSourceKind.Base, 1);
+
         public TagRegistry Tags { get; }
         public StatRegistry Stats { get; }
 
         /// <summary>Grants every character starts with: attributes, base pools, attribute bonuses.</summary>
         public IReadOnlyList<StatGrant> CharacterBase { get; }
+
+        /// <summary>Character classes (ranger, warrior, witch) with the grants each adds on top of the base.</summary>
+        public CharacterClassRegistry CharacterClasses { get; }
 
         /// <summary>Tags on item bases; decide which mods can spawn on a base.</summary>
         public TagRegistry ItemTags { get; }
@@ -53,6 +60,7 @@ namespace Game.Core.Data
         public OrbSettings OrbSettings { get; }
 
         internal GameData(TagRegistry tags, StatRegistry stats, IReadOnlyList<StatGrant> characterBase,
+                          CharacterClassRegistry characterClasses,
                           TagRegistry itemTags, InventorySettings inventory, ItemClassRegistry itemClasses,
                           ItemBaseRegistry itemBases, ContainerRegistry containers,
                           TagRegistry modTags, ModCategoryRegistry modCategories, ModRegistry mods,
@@ -61,6 +69,7 @@ namespace Game.Core.Data
             Tags = tags;
             Stats = stats;
             CharacterBase = characterBase;
+            CharacterClasses = characterClasses;
             ItemTags = itemTags;
             Inventory = inventory;
             ItemClasses = itemClasses;
@@ -84,11 +93,26 @@ namespace Game.Core.Data
             foreach (StatGrant grant in CharacterBase)
                 grant.ApplyTo(stats, CharacterBaseSource);
         }
+
+        /// <summary>Adds one class's grants to a collection under <see cref="CharacterClassSource"/>.</summary>
+        public void ApplyCharacterClass(StatCollection stats, int classIndex)
+        {
+            if (stats == null)
+                throw new ArgumentNullException(nameof(stats));
+            if (!ReferenceEquals(stats.Registry, Stats))
+                throw new ArgumentException("The collection must use this GameData's stat registry.", nameof(stats));
+            if ((uint)classIndex >= (uint)CharacterClasses.Count)
+                throw new ArgumentOutOfRangeException(nameof(classIndex), classIndex, "Not a character class index.");
+
+            foreach (StatGrant grant in CharacterClasses[classIndex].Grants)
+                grant.ApplyTo(stats, CharacterClassSource);
+        }
     }
 
     /// <summary>
     /// Loads every data domain in dependency order: tags, stats (which resolve "requires"
-    /// against the tags), the character base (grants checked against the stats),
+    /// against the tags), the character base (grants checked against the stats), character
+    /// classes (grants checked against the stats),
     /// item tags, inventory settings, item classes (sizes checked against the inventory grid,
     /// property stats against the stats), item bases (checked against classes, item tags, stats
     /// and the inventory grid), containers (slots checked against item classes and item tags),
@@ -105,6 +129,7 @@ namespace Game.Core.Data
         public const string TagsFolder = "tags";
         public const string StatsFolder = "stats";
         public const string CharactersFolder = "characters";
+        public const string CharacterClassesFolder = "character_classes";
         public const string ItemTagsFolder = "item_tags";
         public const string InventoryFolder = "inventory";
         public const string ItemClassesFolder = "item_classes";
@@ -128,6 +153,7 @@ namespace Game.Core.Data
             TagRegistry tags = TagDataLoader.Load(Read(readFolder, TagsFolder));
             StatRegistry stats = StatDataLoader.Load(Read(readFolder, StatsFolder), tags);
             List<StatGrant> characterBase = LoadGrants(Read(readFolder, CharactersFolder), stats, "Character");
+            CharacterClassRegistry characterClasses = CharacterClassLoader.Load(Read(readFolder, CharacterClassesFolder), stats);
             TagRegistry itemTags = TagDataLoader.Load(Read(readFolder, ItemTagsFolder), "Item tag");
             InventorySettings inventory = InventorySettingsLoader.Load(Read(readFolder, InventoryFolder));
             ItemClassRegistry itemClasses = ItemClassLoader.Load(Read(readFolder, ItemClassesFolder), inventory, stats);
@@ -139,7 +165,7 @@ namespace Game.Core.Data
             ModRegistry mods = ModLoader.Load(Read(readFolder, ModsFolder), modTags, modCategories, itemTags, stats);
             DropRates dropRates = DropRatesLoader.Load(Read(readFolder, DropRatesFolder));
             OrbSettings orbSettings = OrbSettingsLoader.Load(Read(readFolder, CraftingFolder));
-            return new GameData(tags, stats, characterBase, itemTags, inventory, itemClasses, itemBases, containers,
+            return new GameData(tags, stats, characterBase, characterClasses, itemTags, inventory, itemClasses, itemBases, containers,
                                 modTags, modCategories, mods, dropRates, orbSettings);
         }
 
