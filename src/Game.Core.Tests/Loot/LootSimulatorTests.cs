@@ -14,7 +14,7 @@ namespace Game.Core.Tests.Loot
         {
             ["stats"] = "{'stats': [{'id': 'life', 'kind': 'flat', 'stage': 'defences'}]}",
             ["item_tags"] = "{'tags': ['ring']}",
-            ["item_classes"] = "{'classes': ['ring']}",
+            ["item_classes"] = "{'classes': [{'id': 'ring', 'size': [1, 1]}]}",
             ["item_bases"] = "{'bases': [" +
                 "{'id': 'coral_ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 1}," +
                 "{'id': 'iron_ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 1}]}",

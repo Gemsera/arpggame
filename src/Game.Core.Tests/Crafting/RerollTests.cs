@@ -25,7 +25,7 @@ namespace Game.Core.Tests.Crafting
                         " {'id': 'armour', 'kind': 'flat', 'stage': 'defences'}," +
                         " {'id': 'fire', 'kind': 'range', 'stage': 'offence'}]}",
             ["item_tags"] = "{'tags': ['fixed', 'ring', 'solo']}",
-            ["item_classes"] = "{'classes': ['ring']}",
+            ["item_classes"] = "{'classes': [{'id': 'ring', 'size': [1, 1]}]}",
             ["item_bases"] = "{'bases': [" +
                 "{'id': 'ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 1}," +
                 "{'id': 'solo_ring', 'class': 'ring', 'tags': ['solo'], 'drop_level': 1}," +

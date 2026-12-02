@@ -11,14 +11,16 @@ namespace Game.Core.Tests.Items
     {
         private static string J(string s) => s.Replace('\'', '"');
 
-        private IdRegistry _classes;
+        private ItemClassRegistry _classes;
         private TagRegistry _itemTags;
         private StatRegistry _stats;
 
         [SetUp]
         public void SetUp()
         {
-            _classes = new IdRegistry("item class", new[] { "belt", "ring" });
+            _classes = ItemClassLoader.Load(
+                new[] { new DataFile("item_classes.json", J("{'classes': [{'id': 'belt', 'size': [2, 1]}, {'id': 'ring', 'size': [1, 1]}]}")) },
+                InventorySettingsLoader.Load(Array.Empty<DataFile>()));
             _itemTags = TagDataLoader.Load(new[] { new DataFile("item_tags.json", J("{'tags': ['jewellery', 'ring']}")) }, "Item tag");
 
             var b = new StatRegistryBuilder();

@@ -6,7 +6,7 @@ namespace Game.Core.Data
 {
     /// <summary>
     /// Loads files that are a plain list of ids, shaped like <c>{ "tags": ["a", "b"] }</c>
-    /// (the property name varies by domain). Shared by tags, item tags and item classes.
+    /// (the property name varies by domain). Shared by tags and item tags.
     /// </summary>
     public static class IdListLoader
     {

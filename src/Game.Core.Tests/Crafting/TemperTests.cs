@@ -13,7 +13,7 @@ namespace Game.Core.Tests.Crafting
         {
             ["stats"] = "{'stats': [{'id': 'life', 'kind': 'flat', 'stage': 'defences'}]}",
             ["item_tags"] = "{'tags': ['ring']}",
-            ["item_classes"] = "{'classes': ['ring']}",
+            ["item_classes"] = "{'classes': [{'id': 'ring', 'size': [1, 1]}]}",
             ["item_bases"] = "{'bases': [{'id': 'ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 1}]}",
             ["mods"] = "{'mods': [" +
                 "{'id': 'life', 'sources': ['forge', 'drop'], 'spawn': [{'tag': 'ring', 'weight': 1000}], 'tiers': [" +

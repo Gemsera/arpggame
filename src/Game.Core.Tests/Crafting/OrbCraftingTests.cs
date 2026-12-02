@@ -18,7 +18,7 @@ namespace Game.Core.Tests.Crafting
             ["stats"] = "{'stats': [{'id': 'life', 'kind': 'flat', 'stage': 'defences'}," +
                         " {'id': 'fire', 'kind': 'range', 'stage': 'offence'}]}",
             ["item_tags"] = "{'tags': ['ring']}",
-            ["item_classes"] = "{'classes': ['ring']}",
+            ["item_classes"] = "{'classes': [{'id': 'ring', 'size': [1, 1]}]}",
             ["item_bases"] = "{'bases': [{'id': 'ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 1}]}",
             ["mods"] = "{'mods': [" + string.Join(",",
                 Mod("life", "'forge', 'drop'", "{'stat': 'life', 'roll': [10, 19]}"),

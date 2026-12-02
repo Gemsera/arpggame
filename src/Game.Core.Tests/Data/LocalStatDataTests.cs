@@ -76,7 +76,7 @@ namespace Game.Core.Tests.Data
                     "{'id': 'armour', 'kind': 'flat', 'stage': 'defences'}," +
                     "{'id': 'local_armour', 'kind': 'flat', 'stage': 'defences', 'local': true, 'global_target': 'armour'}]}",
                 ["item_tags"] = "{'tags': ['armour', 'ring']}",
-                ["item_classes"] = "{'classes': ['body_armour', 'ring']}",
+                ["item_classes"] = "{'classes': [{'id': 'body_armour', 'size': [2, 3]}, {'id': 'ring', 'size': [1, 1]}]}",
                 ["item_bases"] = "{'bases': [" +
                     "{'id': 'vest', 'class': 'body_armour', 'tags': ['armour'], 'drop_level': 1}," +
                     "{'id': 'ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 1}]}",

@@ -22,8 +22,11 @@ namespace Game.Core.Data
         /// <summary>Tags on item bases; decide which mods can spawn on a base.</summary>
         public TagRegistry ItemTags { get; }
 
-        /// <summary>Item classes (ring, body_armour, gem_cluster...). One per base.</summary>
-        public IdRegistry ItemClasses { get; }
+        /// <summary>Character inventory settings (grid size).</summary>
+        public InventorySettings Inventory { get; }
+
+        /// <summary>Item classes (ring, body_armour, gem_cluster...) with their default sizes. One per base.</summary>
+        public ItemClassRegistry ItemClasses { get; }
 
         /// <summary>Item base types: class, item tags, drop level and fixed implicits.</summary>
         public ItemBaseRegistry ItemBases { get; }
@@ -44,7 +47,8 @@ namespace Game.Core.Data
         public OrbSettings OrbSettings { get; }
 
         internal GameData(TagRegistry tags, StatRegistry stats, IReadOnlyList<StatGrant> characterBase,
-                          TagRegistry itemTags, IdRegistry itemClasses, ItemBaseRegistry itemBases,
+                          TagRegistry itemTags, InventorySettings inventory, ItemClassRegistry itemClasses,
+                          ItemBaseRegistry itemBases,
                           TagRegistry modTags, ModCategoryRegistry modCategories, ModRegistry mods,
                           DropRates dropRates, OrbSettings orbSettings)
         {
@@ -52,6 +56,7 @@ namespace Game.Core.Data
             Stats = stats;
             CharacterBase = characterBase;
             ItemTags = itemTags;
+            Inventory = inventory;
             ItemClasses = itemClasses;
             ItemBases = itemBases;
             ModTags = modTags;
@@ -77,7 +82,8 @@ namespace Game.Core.Data
     /// <summary>
     /// Loads every data domain in dependency order: tags, stats (which resolve "requires"
     /// against the tags), the character base (grants checked against the stats),
-    /// item tags, item classes, item bases (checked against classes, item tags and stats),
+    /// item tags, inventory settings, item classes (sizes checked against the inventory grid),
+    /// item bases (checked against classes, item tags and stats),
     /// mod tags, mod categories, mods (checked against all of the above), drop rates, then orb settings.
     /// The single entry point for the game, server, tools and tests.
     /// </summary>
@@ -92,6 +98,7 @@ namespace Game.Core.Data
         public const string StatsFolder = "stats";
         public const string CharactersFolder = "characters";
         public const string ItemTagsFolder = "item_tags";
+        public const string InventoryFolder = "inventory";
         public const string ItemClassesFolder = "item_classes";
         public const string ItemBasesFolder = "item_bases";
         public const string ModTagsFolder = "mod_tags";
@@ -113,15 +120,15 @@ namespace Game.Core.Data
             StatRegistry stats = StatDataLoader.Load(Read(readFolder, StatsFolder), tags);
             List<StatGrant> characterBase = LoadGrants(Read(readFolder, CharactersFolder), stats, "Character");
             TagRegistry itemTags = TagDataLoader.Load(Read(readFolder, ItemTagsFolder), "Item tag");
-            var itemClasses = new IdRegistry("item class",
-                IdListLoader.Load(Read(readFolder, ItemClassesFolder), "classes", "item class", "Item class"));
+            InventorySettings inventory = InventorySettingsLoader.Load(Read(readFolder, InventoryFolder));
+            ItemClassRegistry itemClasses = ItemClassLoader.Load(Read(readFolder, ItemClassesFolder), inventory);
             ItemBaseRegistry itemBases = ItemBaseLoader.Load(Read(readFolder, ItemBasesFolder), itemClasses, itemTags, stats);
             TagRegistry modTags = TagDataLoader.Load(Read(readFolder, ModTagsFolder), "Mod tag");
             ModCategoryRegistry modCategories = ModCategoryLoader.Load(Read(readFolder, ModCategoriesFolder));
             ModRegistry mods = ModLoader.Load(Read(readFolder, ModsFolder), modTags, modCategories, itemTags, stats);
             DropRates dropRates = DropRatesLoader.Load(Read(readFolder, DropRatesFolder));
             OrbSettings orbSettings = OrbSettingsLoader.Load(Read(readFolder, CraftingFolder));
-            return new GameData(tags, stats, characterBase, itemTags, itemClasses, itemBases,
+            return new GameData(tags, stats, characterBase, itemTags, inventory, itemClasses, itemBases,
                                 modTags, modCategories, mods, dropRates, orbSettings);
         }
 

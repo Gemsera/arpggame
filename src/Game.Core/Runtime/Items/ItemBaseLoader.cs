@@ -23,7 +23,7 @@ namespace Game.Core.Items
 
         private static readonly string[] AllowedProperties = { "id", "class", "tags", "drop_level", "drop_weight", "implicits" };
 
-        public static ItemBaseRegistry Load(IEnumerable<DataFile> files, IdRegistry classes,
+        public static ItemBaseRegistry Load(IEnumerable<DataFile> files, ItemClassRegistry classes,
                                             TagRegistry itemTags, StatRegistry stats)
         {
             if (files == null)
@@ -69,7 +69,7 @@ namespace Game.Core.Items
             public List<StatGrant> Implicits;
         }
 
-        private static void ReadFile(DataFile file, IdRegistry classes, TagRegistry itemTags, StatRegistry stats,
+        private static void ReadFile(DataFile file, ItemClassRegistry classes, TagRegistry itemTags, StatRegistry stats,
                                      List<string> errors, List<Parsed> parsed, Dictionary<string, string> firstSource)
         {
             if (!DataJson.TryParse(file.Text, file.Path, errors, out JToken root))
@@ -101,7 +101,7 @@ namespace Game.Core.Items
             }
         }
 
-        private static Parsed ReadBase(JToken entry, string source, IdRegistry classes, TagRegistry itemTags,
+        private static Parsed ReadBase(JToken entry, string source, ItemClassRegistry classes, TagRegistry itemTags,
                                        StatRegistry stats, List<string> errors, Dictionary<string, string> firstSource)
         {
             string at = DataJson.At(source, entry);
@@ -164,7 +164,7 @@ namespace Game.Core.Items
             return id;
         }
 
-        private static int ReadClass(JObject obj, string at, IdRegistry classes, List<string> errors)
+        private static int ReadClass(JObject obj, string at, ItemClassRegistry classes, List<string> errors)
         {
             JToken t = obj["class"];
             if (t == null || t.Type != JTokenType.String)

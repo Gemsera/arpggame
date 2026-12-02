@@ -30,7 +30,7 @@ namespace Game.Core.Tests.Items
             {
                 ["stats"] = Stats,
                 ["item_tags"] = "{'tags': ['body_armour']}",
-                ["item_classes"] = "{'classes': ['body_armour']}",
+                ["item_classes"] = "{'classes': [{'id': 'body_armour', 'size': [2, 3]}]}",
                 ["item_bases"] = bases,
                 ["mod_tags"] = "{'tags': ['defence']}",
                 ["mod_categories"] = "{'categories': {'life': 1}}",

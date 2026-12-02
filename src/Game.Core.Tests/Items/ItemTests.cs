@@ -20,7 +20,7 @@ namespace Game.Core.Tests.Items
                 "{'id': 'armour', 'kind': 'flat', 'stage': 'defences'}," +
                 "{'id': 'fire', 'kind': 'range', 'stage': 'offence'}]}",
             ["item_tags"] = "{'tags': ['belt', 'ring']}",
-            ["item_classes"] = "{'classes': ['belt', 'ring']}",
+            ["item_classes"] = "{'classes': [{'id': 'belt', 'size': [2, 1]}, {'id': 'ring', 'size': [1, 1]}]}",
             ["item_bases"] = "{'bases': [" +
                 "{'id': 'coral_ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 1, 'implicits': [{'stat': 'life', 'value': 5}]}]}",
             ["mod_tags"] = "{'tags': ['life']}",
