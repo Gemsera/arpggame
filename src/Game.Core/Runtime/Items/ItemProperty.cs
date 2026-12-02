@@ -23,6 +23,12 @@ namespace Game.Core.Items
         /// <summary>
         /// Final value: (base + added) × (1 + increased / 100), clamped at 0 and rounded down to the
         /// stat's decimals. This is also what the item gives the character through a global target.
+        /// <para>
+        /// Already rounded down, but stored as float, so it may sit just under the step it was
+        /// rounded to (1.65 is stored as 1.6499999). Display code must round to nearest at the
+        /// stat's decimals (<see cref="Game.Core.Stats.StatFormula.Format"/>), never round down again, or 1.65
+        /// shows as 1.64.
+        /// </para>
         /// </summary>
         public float Min { get; }
         public float Max { get; }

@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 
 namespace Game.Core.Stats
 {
@@ -19,6 +20,7 @@ namespace Game.Core.Stats
         public const double RoundingEpsilon = 1e-9;
 
         private static readonly double[] Scales = { 1.0, 10.0, 100.0, 1000.0, 10000.0 };
+        private static readonly string[] Formats = { "F0", "F1", "F2", "F3", "F4" };
 
         /// <summary>One more (or less) source as a multiplier: max(0, 1 + more / 100). 100% less gives 0.</summary>
         public static double MoreMultiplier(double morePercent) => Math.Max(0.0, 1.0 + morePercent / 100.0);
@@ -41,10 +43,30 @@ namespace Game.Core.Stats
         /// </summary>
         public static double RoundDown(double value, int decimals)
         {
-            if (decimals < 0 || decimals > MaxDecimals)
-                throw new ArgumentOutOfRangeException(nameof(decimals), decimals, $"Decimals must be 0 to {MaxDecimals}.");
+            CheckDecimals(decimals);
             double scale = Scales[decimals];
             return Math.Floor(value * scale + RoundingEpsilon) / scale;
+        }
+
+        /// <summary>
+        /// Display text for a value that is already rounded down (an item property, a compiled stat):
+        /// rounds to nearest at <paramref name="decimals"/> and always shows that many places, with
+        /// invariant culture. 1.65f (stored as 1.6499999) with 2 gives "1.65"; 1.5 with 2 gives "1.50".
+        /// Never round a stored value down again for display: 1.6499999 would show as 1.64.
+        /// </summary>
+        public static string Format(double value, int decimals)
+        {
+            CheckDecimals(decimals);
+            double rounded = Math.Round(value, decimals, MidpointRounding.AwayFromZero);
+            if (rounded == 0.0)
+                rounded = 0.0; // turns -0 into 0 so it doesn't show as "-0.00"
+            return rounded.ToString(Formats[decimals], CultureInfo.InvariantCulture);
+        }
+
+        private static void CheckDecimals(int decimals)
+        {
+            if (decimals < 0 || decimals > MaxDecimals)
+                throw new ArgumentOutOfRangeException(nameof(decimals), decimals, $"Decimals must be 0 to {MaxDecimals}.");
         }
     }
 }

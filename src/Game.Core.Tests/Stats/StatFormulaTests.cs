@@ -62,5 +62,35 @@ namespace Game.Core.Tests.Stats
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => StatFormula.RoundDown(1.0, decimals));
         }
+
+        [Test]
+        public void Format_StoredFloat_ShowsTheStepItWasRoundedTo()
+        {
+            float stored = (float)StatFormula.RoundDown(1.65, 2); // 1.6499999762 as a float
+
+            Assert.That(StatFormula.Format(stored, 2), Is.EqualTo("1.65"));
+            // The trap Format avoids: rounding the stored float down again loses a step.
+            Assert.That(StatFormula.RoundDown(stored, 2), Is.EqualTo(1.64).Within(Tol));
+        }
+
+        [TestCase(1.5, 2, "1.50")]
+        [TestCase((double)1.99f, 2, "1.99")]
+        [TestCase(40.0, 0, "40")]
+        [TestCase((double)53.0f, 0, "53")]
+        [TestCase(12345.0, 0, "12345")]
+        [TestCase((double)0.1f, 4, "0.1000")]
+        [TestCase(-5.0, 0, "-5")]
+        [TestCase(-0.001, 2, "0.00")] // no "-0.00"
+        public void Format_RoundsToNearestWithFixedDecimals(double value, int decimals, string expected)
+        {
+            Assert.That(StatFormula.Format(value, decimals), Is.EqualTo(expected));
+        }
+
+        [TestCase(-1)]
+        [TestCase(5)]
+        public void Format_BadDecimals_Throws(int decimals)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => StatFormula.Format(1.0, decimals));
+        }
     }
 }

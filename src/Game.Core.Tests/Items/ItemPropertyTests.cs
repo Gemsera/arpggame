@@ -141,6 +141,15 @@ namespace Game.Core.Tests.Items
         }
 
         [Test]
+        public void FloatStoredFraction_DisplaysAtStatDecimals()
+        {
+            int speed = S("local_speed");
+            ItemProperty prop = Prop(New("fancy_axe"), "local_speed");
+
+            Assert.That(StatFormula.Format(prop.Min, _data.Stats[speed].Decimals), Is.EqualTo("1.65"));
+        }
+
+        [Test]
         public void Range_ScalesAndRoundsEachEndSeparately()
         {
             // 40 × 1.33 = 53.2 → 53; 60 × 1.33 = 79.8 → 79
