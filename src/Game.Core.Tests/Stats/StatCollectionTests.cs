@@ -72,6 +72,8 @@ namespace Game.Core.Tests.Stats
         [TestCase(9f, 10f, 5f, 0f)]    // below one step
         [TestCase(7f, 2f, 1f, 3f)]     // +1 per 2
         [TestCase(0f, 2f, 1f, 0f)]
+        [TestCase(1.65f, 0.05f, 1f, 33f)]  // float noise: 1.6499999 / 0.05 must still be 33 steps
+        [TestCase(0.3f, 0.1f, 2f, 6f)]     // 0.3f / 0.1f is 2.9999998 in float
         public void Evaluate_CountsWholeSteps(float perValue, float perAmount, float value, float expected)
         {
             var entry = new PerEntry(_life, value, _str, perAmount, Base);
@@ -170,6 +172,19 @@ namespace Game.Core.Tests.Stats
             Assert.That(stats.EntryCount, Is.EqualTo(0));
             Assert.That(stats.PerEntryCount, Is.EqualTo(1));
             Assert.That(stats.PerEntriesFor(_life)[0].Source, Is.EqualTo(Base));
+        }
+
+        [Test]
+        public void ContainsSource_SeesPlainAndPerEntries()
+        {
+            var stats = new StatCollection(_reg);
+            stats.Add(_str, 20f, Base);
+            var per = new StatSource(StatSourceKind.Passive, 7);
+            stats.AddPer(_life, 1f, _str, 2f, per);
+
+            Assert.That(stats.ContainsSource(Base), Is.True);
+            Assert.That(stats.ContainsSource(per), Is.True);
+            Assert.That(stats.ContainsSource(new StatSource(StatSourceKind.Buff, 1)), Is.False);
         }
 
         [Test]

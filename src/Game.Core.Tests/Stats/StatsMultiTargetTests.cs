@@ -25,8 +25,9 @@ namespace Game.Core.Tests.Stats
             _tags = TagDataLoader.Load(new[] { new DataFile("tags.json", "{\"tags\": [\"spell\"]}") });
 
             var b = new StatRegistryBuilder(_tags);
-            b.Add(Single("fire", "range"));
-            b.Add(Single("cold", "range"));
+            // 2 decimals, so scaled values such as 5.2 and 10.56 survive the compiler's rounding.
+            b.Add(Decimals2("fire", "range"));
+            b.Add(Decimals2("cold", "range"));
             b.Add(Single("accuracy", "flat"));
             b.Add(Single("fire_inc", "increased", "fire"));
             b.Add(Multi("elemental_inc", "increased", "fire", "cold"));
@@ -40,6 +41,9 @@ namespace Game.Core.Tests.Stats
 
         private static StatRecord Single(string id, string kind, string target = null)
             => new StatRecord(id, kind, "offence", target, "test");
+
+        private static StatRecord Decimals2(string id, string kind)
+            => StatRecord.WithTargets(id, kind, "offence", null, null, "test", decimals: 2);
 
         private static StatRecord Multi(string id, string kind, params string[] targets)
             => StatRecord.WithTargets(id, kind, "offence", targets, null, "test");

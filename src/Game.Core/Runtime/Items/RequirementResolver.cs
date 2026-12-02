@@ -32,7 +32,7 @@ namespace Game.Core.Items
         public RequirementKind Kind { get; }
         public int Required { get; }
 
-        /// <summary>The character's level, or the compiled attribute without this item.</summary>
+        /// <summary>The character's level, or the compiled (rounded) attribute without this item.</summary>
         public float Actual { get; }
 
         public UnmetRequirement(RequirementKind kind, int required, float actual)
@@ -106,7 +106,9 @@ namespace Game.Core.Items
     /// <para>
     /// Every item starts active. Each round checks every active item against the character's level
     /// and compiled strength, dexterity and intelligence, compiled from the character's stats plus
-    /// every other active item, never the item itself. Every item that fails is switched off at once,
+    /// every other active item, never the item itself. Compiled attributes are already rounded down
+    /// to their decimals (0 in the shipped data), so 29.99 strength fails a 30 strength requirement,
+    /// and <see cref="UnmetRequirement.Actual"/> shows the same number as the character sheet. Every item that fails is switched off at once,
     /// and rounds repeat until one switches nothing off. Switching items off can only lower
     /// attributes, so this ends within as many rounds as there are items.
     /// </para>

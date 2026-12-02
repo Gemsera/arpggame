@@ -264,6 +264,123 @@ namespace Game.Core.Tests.Stats
             Assert.That(_compiler.Compile(s)[_life], Is.EqualTo(50f).Within(Tol));
         }
 
+        // --- rounding ---
+
+        /// <summary>A small registry with decimals: speed (2 decimals) and a damage range.</summary>
+        private static StatRegistry RoundingRegistry()
+        {
+            var b = new StatRegistryBuilder();
+            b.Add(new StatRecord("strength", "flat", "attributes", null, "test"));
+            b.Add(new StatRecord("life", "flat", "defences", null, "test"));
+            b.Add(StatRecord.WithTargets("speed", "flat", "offence", null, null, "test", decimals: 2));
+            b.Add(new StatRecord("speed_inc", "increased", "offence", "speed", "test"));
+            b.Add(new StatRecord("damage", "range", "offence", null, "test"));
+            b.Add(new StatRecord("damage_inc", "increased", "offence", "damage", "test"));
+            return b.Build();
+        }
+
+        [Test]
+        public void Flat_RoundsDownToWholeNumbers()
+        {
+            // life: 10 × 1.15 = 11.5 → 11
+            var s = NewStats();
+            s.Add(_life, 10f, Base);
+            s.Add(_lifeInc, 15f, Node);
+
+            CompiledStats c = _compiler.Compile(s);
+            Assert.That(c[_life], Is.EqualTo(11f));
+            Assert.That(c.DebugRaw(_life), Is.EqualTo(11.5f).Within(Tol));
+        }
+
+        [TestCase(1.5f, 13f, 1.69f, "1.69")]   // 1.695 → 1.69
+        [TestCase(1.5f, 10f, 1.65f, "1.65")]   // 1.65 stays 1.65
+        [TestCase(1.65f, 0f, 1.65f, "1.65")]   // stored as 1.6499999, still 1.65
+        public void Flat_WithDecimals_RoundsDownToThem(float speed, float increased, float expected, string shown)
+        {
+            StatRegistry reg = RoundingRegistry();
+            var s = new StatCollection(reg);
+            s.Add("speed", speed, Base);
+            if (increased != 0f)
+                s.Add("speed_inc", increased, Node);
+
+            CompiledStats c = new StatCompiler(reg).Compile(s);
+            int i = reg.GetIndex("speed");
+            Assert.That(c[i], Is.EqualTo(expected).Within(1e-6f));
+            Assert.That(StatFormula.Format(c[i], reg[i].Decimals), Is.EqualTo(shown));
+        }
+
+        [Test]
+        public void Range_RoundsMinAndMaxSeparately()
+        {
+            // 10-20 × 1.33 = 13.3-26.6 → 13-26
+            StatRegistry reg = RoundingRegistry();
+            var s = new StatCollection(reg);
+            s.AddRange("damage", 10f, 20f, Base);
+            s.Add("damage_inc", 33f, Node);
+
+            CompiledStats c = new StatCompiler(reg).Compile(s);
+            int i = reg.GetIndex("damage");
+            Assert.That(c.Min(i), Is.EqualTo(13f));
+            Assert.That(c.Max(i), Is.EqualTo(26f));
+            Assert.That(c.DebugRaw(i), Is.EqualTo(13.3f).Within(Tol));
+            Assert.That(c.DebugRawMax(i), Is.EqualTo(26.6f).Within(Tol));
+        }
+
+        [Test]
+        public void NegativeFlat_RoundsDown()
+        {
+            var s = NewStats();
+            s.Add(_life, -10.5f, Node);
+
+            CompiledStats c = _compiler.Compile(s);
+            Assert.That(c[_life], Is.EqualTo(-11f));
+            Assert.That(c.DebugRaw(_life), Is.EqualTo(-10.5f).Within(Tol));
+        }
+
+        [Test]
+        public void Per_ReadsTheRoundedValue()
+        {
+            // strength 29.99 → 29. +1 life per 0.5 strength: floor(29 / 0.5) = 58; the raw value would give 59.
+            var s = NewStats();
+            s.Add(_str, 29.99f, Base);
+            s.AddPer(_life, 1f, _str, 0.5f, Base);
+
+            CompiledStats c = _compiler.Compile(s);
+            Assert.That(c[_str], Is.EqualTo(29f));
+            Assert.That(c.DebugRaw(_str), Is.EqualTo(29.99f).Within(Tol));
+            Assert.That(c[_life], Is.EqualTo(58f));
+        }
+
+        [Test]
+        public void IncreasedMoreAndFlags_AreNotRounded()
+        {
+            var s = NewStats();
+            s.Add(_lifeInc, 12.5f, Node);
+            s.Add(_lifeMore, 10.5f, Node);
+            s.Add(_fork, 1f, Node);
+
+            CompiledStats c = _compiler.Compile(s);
+            Assert.That(c[_lifeInc], Is.EqualTo(12.5f).Within(Tol));
+            Assert.That(c[_lifeMore], Is.EqualTo(10.5f).Within(Tol));
+            Assert.That(c.DebugRaw(_lifeInc), Is.EqualTo(c[_lifeInc]));
+            Assert.That(c.DebugRaw(_lifeMore), Is.EqualTo(c[_lifeMore]));
+            Assert.That(c.DebugRawMax(_fork), Is.EqualTo(1f));
+        }
+
+        [Test]
+        public void CompileInto_ClearsRawValues()
+        {
+            var first = NewStats();
+            first.Add(_life, 11.5f, Base);
+            var result = new CompiledStats(_reg);
+
+            _compiler.CompileInto(first, result);
+            _compiler.CompileInto(NewStats(), result);
+
+            Assert.That(result.DebugRaw(_life), Is.EqualTo(0f));
+            Assert.That(result.DebugRawMax(_life), Is.EqualTo(0f));
+        }
+
         [Test]
         public void Get_ById()
         {

@@ -64,6 +64,15 @@ namespace Game.Core.Tests.Stats
         }
 
         [Test]
+        public void Widen_KeepsFloatDigits()
+        {
+            Assert.That(StatFormula.Widen(1.65f), Is.EqualTo(1.65));
+            Assert.That(StatFormula.Widen(29.99f), Is.EqualTo(29.99));
+            Assert.That(StatFormula.Widen(-10.5f), Is.EqualTo(-10.5));
+            Assert.That(StatFormula.Widen(1e20f), Is.EqualTo((double)1e20f)); // too big for decimal: plain cast
+        }
+
+        [Test]
         public void Format_StoredFloat_ShowsTheStepItWasRoundedTo()
         {
             float stored = (float)StatFormula.RoundDown(1.65, 2); // 1.6499999762 as a float

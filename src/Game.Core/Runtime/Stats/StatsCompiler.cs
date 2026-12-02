@@ -13,7 +13,20 @@ namespace Game.Core.Stats
     /// Range stats compile the same way, with the min and max summed separately and
     /// scaled by the same increased and more factor.
     /// The increased factor and each more factor are clamped at 0, so -150% increased
-    /// or 100% less gives 0, never a negative value. Final values are not rounded.
+    /// or 100% less gives 0, never a negative value.
+    /// <para>
+    /// Rounding: a stat is rounded as soon as it's computed, before anything reads it.
+    /// Each flat or range stat is rounded down to its <see cref="StatDefinition.Decimals"/>
+    /// (<see cref="StatFormula.RoundDown"/>, which floors, so -10.5 gives -11), and range stats
+    /// round their min and max separately. Per entries, requirement checks and the character
+    /// sheet therefore all read the same rounded numbers. Increased, more and flag stats have
+    /// no decimals and aren't rounded. Stored float inputs are read with
+    /// <see cref="StatFormula.Widen"/>, so a stored 1.65 (1.6499999) doesn't lose a step.
+    /// </para>
+    /// <para>
+    /// Each flat or range stat's value before its own rounding is kept for debugging
+    /// (<see cref="CompiledStats.DebugRaw"/>); game code reads only the rounded values.
+    /// </para>
     /// </summary>
     /// <remarks>
     /// A context <see cref="TagSet"/> decides which stats count: a stat counts only if
@@ -95,8 +108,12 @@ namespace Game.Core.Stats
 
             float[] v = result.Values;
             float[] vMax = result.MaxValues;
+            float[] raw = result.RawValues;
+            float[] rawMax = result.RawMaxValues;
             Array.Clear(v, 0, v.Length);
             Array.Clear(vMax, 0, vMax.Length);
+            Array.Clear(raw, 0, raw.Length);
+            Array.Clear(rawMax, 0, rawMax.Length);
             result.Context = context;
 
             for (int s = 0; s < StageCount; s++)
@@ -134,7 +151,7 @@ namespace Game.Core.Stats
                     // Inactive increased stats already read 0.
                     double increased = 0.0;
                     foreach (int t in _increasedByTarget[i])
-                        increased += v[t];
+                        increased += StatFormula.Widen(v[t]);
 
                     double more = 1.0;
                     foreach (int t in _moreByTarget[i])
@@ -145,10 +162,17 @@ namespace Game.Core.Stats
 
                     double factor = StatFormula.Factor(increased, more);
 
+                    // Rounded as soon as it's computed, before anything reads it.
                     // Ranges have no per entries (StatCollection rejects them).
-                    v[i] = (float)(SumWithPer(stats, i, v) * factor);
+                    double final = SumWithPer(stats, i, v) * factor;
+                    raw[i] = (float)final;
+                    v[i] = (float)StatFormula.RoundDown(final, def.Decimals);
                     if (isRange)
-                        vMax[i] = (float)(SumMax(stats, i) * factor);
+                    {
+                        double finalMax = SumMax(stats, i) * factor;
+                        rawMax[i] = (float)finalMax;
+                        vMax[i] = (float)StatFormula.RoundDown(finalMax, def.Decimals);
+                    }
                 }
             }
         }
@@ -159,11 +183,11 @@ namespace Game.Core.Stats
 
             IReadOnlyList<StatEntry> entries = stats.EntriesFor(statIndex);
             for (int k = 0; k < entries.Count; k++)
-                sum += entries[k].Value;
+                sum += StatFormula.Widen(entries[k].Value);
 
             IReadOnlyList<PerEntry> per = stats.PerEntriesFor(statIndex);
             for (int k = 0; k < per.Count; k++)
-                sum += per[k].Evaluate(v[per[k].PerStatIndex]);
+                sum += StatFormula.Widen(per[k].Evaluate(v[per[k].PerStatIndex]));
 
             return sum;
         }
@@ -173,7 +197,7 @@ namespace Game.Core.Stats
             double sum = 0.0;
             IReadOnlyList<StatEntry> entries = stats.EntriesFor(statIndex);
             for (int k = 0; k < entries.Count; k++)
-                sum += entries[k].Max;
+                sum += StatFormula.Widen(entries[k].Max);
             return sum;
         }
 
@@ -183,11 +207,11 @@ namespace Game.Core.Stats
 
             IReadOnlyList<StatEntry> entries = stats.EntriesFor(statIndex);
             for (int k = 0; k < entries.Count; k++)
-                m *= StatFormula.MoreMultiplier(entries[k].Value);
+                m *= StatFormula.MoreMultiplier(StatFormula.Widen(entries[k].Value));
 
             IReadOnlyList<PerEntry> per = stats.PerEntriesFor(statIndex);
             for (int k = 0; k < per.Count; k++)
-                m *= StatFormula.MoreMultiplier(per[k].Evaluate(v[per[k].PerStatIndex]));
+                m *= StatFormula.MoreMultiplier(StatFormula.Widen(per[k].Evaluate(v[per[k].PerStatIndex])));
 
             return m;
         }

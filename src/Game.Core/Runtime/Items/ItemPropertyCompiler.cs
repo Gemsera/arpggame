@@ -75,8 +75,8 @@ namespace Game.Core.Items
             public void AddBase(int statIndex, float min, float max)
             {
                 _has[statIndex] = true;
-                _baseMin[statIndex] += Widen(min);
-                _baseMax[statIndex] += Widen(max);
+                _baseMin[statIndex] += StatFormula.Widen(min);
+                _baseMax[statIndex] += StatFormula.Widen(max);
             }
 
             /// <summary>A grant from an implicit or a mod; anything not local is skipped.</summary>
@@ -90,18 +90,18 @@ namespace Game.Core.Items
                 {
                     case StatKind.Flat:
                         _has[statIndex] = true;
-                        _addedMin[statIndex] += Widen(value);
-                        _addedMax[statIndex] += Widen(value);
+                        _addedMin[statIndex] += StatFormula.Widen(value);
+                        _addedMax[statIndex] += StatFormula.Widen(value);
                         break;
                     case StatKind.Range:
                         _has[statIndex] = true;
-                        _addedMin[statIndex] += Widen(value);
-                        _addedMax[statIndex] += Widen(max);
+                        _addedMin[statIndex] += StatFormula.Widen(value);
+                        _addedMax[statIndex] += StatFormula.Widen(max);
                         break;
                     case StatKind.Increased:
                         // A local increased stat with several targets counts for each of them.
                         foreach (int target in def.TargetIndices)
-                            _increased[target] += Widen(value);
+                            _increased[target] += StatFormula.Widen(value);
                         break;
                 }
             }
@@ -128,10 +128,6 @@ namespace Game.Core.Items
 
             private static double Final(double baseAndAdded, double factor, int decimals)
                 => StatFormula.RoundDown(Math.Max(0.0, baseAndAdded * factor), decimals);
-
-            /// <summary>Float to double keeping float's 7 significant digits (1.65f → 1.65, not 1.6499999762).</summary>
-            internal static double Widen(float f)
-                => Math.Abs(f) < 1e15f ? (double)(decimal)f : f; // decimal can't hold huge values
         }
     }
 }

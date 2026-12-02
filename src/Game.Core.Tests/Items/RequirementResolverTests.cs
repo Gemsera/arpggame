@@ -156,6 +156,24 @@ namespace Game.Core.Tests.Items
 
         // --- the PoE rules ---
 
+        [TestCase(9.99f, false, 29f)]  // 29.99 rounds down to 29: fails 30
+        [TestCase(10f, true, 0f)]      // exactly 30: met
+        public void ComparesRoundedAttributes(float extraStrength, bool active, float actual)
+        {
+            StatCollection stats = Character(); // 20 strength
+            stats.Add("strength", extraStrength, new StatSource(StatSourceKind.Passive, 1));
+
+            RequirementResult r = RequirementResolver.Resolve(stats, 1, Equip("str_vest"), _compiler);
+
+            Assert.That(r.IsActive(0), Is.EqualTo(active));
+            if (!active)
+            {
+                Assert.That(r.Items[0].Unmet, Has.Count.EqualTo(1));
+                Assert.That(r.Items[0].Unmet[0].Kind, Is.EqualTo(RequirementKind.Strength));
+                Assert.That(r.Items[0].Unmet[0].Actual, Is.EqualTo(actual));
+            }
+        }
+
         [Test]
         public void Item_NeverCountsTowardItsOwnRequirement()
         {
@@ -296,18 +314,6 @@ namespace Game.Core.Tests.Items
             Assert.Throws<ArgumentNullException>(() => new EquippedItem(null, CharacterBase));
             Assert.Throws<ArgumentException>(() => RequirementResolver.Resolve(Character(), 1,
                 new List<EquippedItem> { default }, _compiler));
-        }
-
-        [Test]
-        public void ContainsSource_SeesPlainAndPerEntries()
-        {
-            StatCollection stats = Character();
-            var per = new StatSource(StatSourceKind.Passive, 7);
-            stats.AddPer("life", 1f, "strength", 2f, per);
-
-            Assert.That(stats.ContainsSource(CharacterBase), Is.True);
-            Assert.That(stats.ContainsSource(per), Is.True);
-            Assert.That(stats.ContainsSource(new StatSource(StatSourceKind.Buff, 1)), Is.False);
         }
 
         // --- shipped data ---

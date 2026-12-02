@@ -22,6 +22,14 @@ namespace Game.Core.Stats
         private static readonly double[] Scales = { 1.0, 10.0, 100.0, 1000.0, 10000.0 };
         private static readonly string[] Formats = { "F0", "F1", "F2", "F3", "F4" };
 
+        /// <summary>
+        /// Float to double keeping float's 7 significant digits: 1.65f gives 1.65, not 1.6499999762.
+        /// Use it wherever a stored float value enters a rounded calculation, so float noise
+        /// doesn't cost a step when the result is rounded down.
+        /// </summary>
+        public static double Widen(float f)
+            => Math.Abs(f) < 1e15f ? (double)(decimal)f : f; // decimal can't hold huge values
+
         /// <summary>One more (or less) source as a multiplier: max(0, 1 + more / 100). 100% less gives 0.</summary>
         public static double MoreMultiplier(double morePercent) => Math.Max(0.0, 1.0 + morePercent / 100.0);
 
