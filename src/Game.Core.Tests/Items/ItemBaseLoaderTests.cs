@@ -14,24 +14,38 @@ namespace Game.Core.Tests.Items
         private ItemClassRegistry _classes;
         private TagRegistry _itemTags;
         private StatRegistry _stats;
+        private InventorySettings _inventory;
 
         [SetUp]
         public void SetUp()
         {
-            _classes = ItemClassLoader.Load(
-                new[] { new DataFile("item_classes.json", J("{'classes': [{'id': 'belt', 'size': [2, 1]}, {'id': 'ring', 'size': [1, 1]}]}")) },
-                InventorySettingsLoader.Load(Array.Empty<DataFile>()));
+            _stats = StatDataLoader.Load(new[] { new DataFile("stats.json", J("{'stats': [" +
+                "{'id': 'maximum_life', 'kind': 'flat', 'stage': 'defences'}," +
+                "{'id': 'physical_damage', 'kind': 'range', 'stage': 'offence'}," +
+                "{'id': 'local_armour', 'kind': 'flat', 'stage': 'defences', 'local': true}," +
+                "{'id': 'local_armour_inc', 'kind': 'increased', 'stage': 'defences', 'target': 'local_armour', 'local': true}," +
+                "{'id': 'local_physical_damage', 'kind': 'range', 'stage': 'offence', 'local': true}," +
+                "{'id': 'local_attack_speed', 'kind': 'flat', 'stage': 'offence', 'local': true}" +
+                "]}")) });
+            _inventory = InventorySettingsLoader.Load(new[] { new DataFile("inventory.json", J("{'grid': [12, 5]}")) });
+            _classes = ItemClassLoader.Load(new[] { new DataFile("item_classes.json", J("{'classes': [" +
+                "{'id': 'belt', 'size': [2, 1]}," +
+                "{'id': 'ring', 'size': [1, 1]}," +
+                "{'id': 'body_armour', 'size': [2, 3], 'properties': ['local_armour']}," +
+                "{'id': 'one_hand_axe', 'size': [2, 3], 'properties': ['local_physical_damage', 'local_attack_speed']}" +
+                "]}")) }, _inventory, _stats);
             _itemTags = TagDataLoader.Load(new[] { new DataFile("item_tags.json", J("{'tags': ['jewellery', 'ring']}")) }, "Item tag");
-
-            var b = new StatRegistryBuilder();
-            b.Add(new StatRecord("maximum_life", "flat", "defences", null, "test"));
-            b.Add(new StatRecord("physical_damage", "range", "offence", null, "test"));
-            _stats = b.Build();
         }
 
         private static DataFile F(string path, string basesJson) => new DataFile(path, J("{'bases': [" + basesJson + "]}"));
 
-        private ItemBaseRegistry Load(params DataFile[] files) => ItemBaseLoader.Load(files, _classes, _itemTags, _stats);
+        private ItemBaseRegistry Load(params DataFile[] files) => ItemBaseLoader.Load(files, _classes, _itemTags, _stats, _inventory);
+
+        private ItemBaseDefinition LoadOne(string baseJson)
+        {
+            ItemBaseRegistry reg = Load(F("item_bases/a.json", baseJson));
+            return reg[0];
+        }
 
         private DataLoadException LoadFails(params DataFile[] files)
             => Assert.Throws<DataLoadException>(() => Load(files));
@@ -177,10 +191,151 @@ namespace Game.Core.Tests.Items
         public void Nulls_Throw()
         {
             var files = Array.Empty<DataFile>();
-            Assert.Throws<ArgumentNullException>(() => ItemBaseLoader.Load(null, _classes, _itemTags, _stats));
-            Assert.Throws<ArgumentNullException>(() => ItemBaseLoader.Load(files, null, _itemTags, _stats));
-            Assert.Throws<ArgumentNullException>(() => ItemBaseLoader.Load(files, _classes, null, _stats));
-            Assert.Throws<ArgumentNullException>(() => ItemBaseLoader.Load(files, _classes, _itemTags, null));
+            Assert.Throws<ArgumentNullException>(() => ItemBaseLoader.Load(null, _classes, _itemTags, _stats, _inventory));
+            Assert.Throws<ArgumentNullException>(() => ItemBaseLoader.Load(files, null, _itemTags, _stats, _inventory));
+            Assert.Throws<ArgumentNullException>(() => ItemBaseLoader.Load(files, _classes, null, _stats, _inventory));
+            Assert.Throws<ArgumentNullException>(() => ItemBaseLoader.Load(files, _classes, _itemTags, null, _inventory));
+            Assert.Throws<ArgumentNullException>(() => ItemBaseLoader.Load(files, _classes, _itemTags, _stats, null));
+        }
+
+        // --- size ---
+
+        private const string Vest = "{'id': 'vest', 'class': 'body_armour', 'drop_level': 1";
+
+        [Test]
+        public void Size_DefaultsToClassSize()
+        {
+            Assert.That(LoadOne(Vest + "}").Size, Is.EqualTo(new ItemSize(2, 3)));
+            Assert.That(LoadOne(Ring).Size, Is.EqualTo(new ItemSize(1, 1)));
+        }
+
+        [Test]
+        public void Size_OverridesClassSize()
+        {
+            Assert.That(LoadOne(Vest + ", 'size': [2, 2]}").Size, Is.EqualTo(new ItemSize(2, 2)));
+        }
+
+        [TestCase("[13, 1]", "size 13x1 doesn't fit the 12x5 inventory")]
+        [TestCase("[1, 6]", "size 1x6 doesn't fit the 12x5 inventory")]
+        [TestCase("[0, 1]", "'size' must be [width, height]")]
+        [TestCase("[2]", "'size' must be [width, height]")]
+        [TestCase("'2x3'", "'size' must be [width, height]")]
+        public void BadSize_Fails(string size, string expected)
+        {
+            var ex = LoadFails(F("item_bases/a.json", Vest + ", 'size': " + size + "}"));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.StartWith("item_bases/a.json").And.Contain(expected));
+        }
+
+        // --- requirements ---
+
+        [Test]
+        public void Requirements_DefaultToNone()
+        {
+            ItemRequirements req = LoadOne(Vest + "}").Requirements;
+
+            Assert.That(req, Is.EqualTo(ItemRequirements.None));
+            Assert.That(req.Level, Is.EqualTo(0));
+            Assert.That(req.Strength, Is.EqualTo(0));
+            Assert.That(req.Dexterity, Is.EqualTo(0));
+            Assert.That(req.Intelligence, Is.EqualTo(0));
+        }
+
+        [Test]
+        public void Requirements_AreRead_MissingOnesAreZero()
+        {
+            ItemRequirements req = LoadOne(Vest + ", 'requirements': {'level': 12, 'strength': 30, 'intelligence': 5}}").Requirements;
+
+            Assert.That(req.Level, Is.EqualTo(12));
+            Assert.That(req.Strength, Is.EqualTo(30));
+            Assert.That(req.Dexterity, Is.EqualTo(0));
+            Assert.That(req.Intelligence, Is.EqualTo(5));
+        }
+
+        [TestCase("{'level': -1}", "requirement 'level' must be a whole number, 0 or higher")]
+        [TestCase("{'strength': 1.5}", "requirement 'strength' must be a whole number, 0 or higher")]
+        [TestCase("{'dexterity': '10'}", "requirement 'dexterity' must be a whole number, 0 or higher")]
+        [TestCase("{'str': 10}", "unknown requirement 'str'")]
+        [TestCase("[1, 10]", "'requirements' must be an object")]
+        public void BadRequirements_Fail(string requirements, string expected)
+        {
+            var ex = LoadFails(F("item_bases/a.json", Vest + ", 'requirements': " + requirements + "}"));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.Contain(expected));
+        }
+
+        // --- properties ---
+
+        [Test]
+        public void Properties_DefaultToNone()
+        {
+            Assert.That(LoadOne(Vest + "}").Properties, Is.Empty);
+            Assert.That(LoadOne(Ring).Properties, Is.Empty);
+        }
+
+        [Test]
+        public void FlatProperty_IsAPlainGrantOfItsLocalStat()
+        {
+            ItemBaseDefinition vest = LoadOne(Vest + ", 'properties': {'local_armour': 200}}");
+            int armour = _stats.GetIndex("local_armour");
+
+            Assert.That(vest.Properties, Has.Count.EqualTo(1));
+            Assert.That(vest.Properties[0].StatIndex, Is.EqualTo(armour));
+            Assert.That(vest.Properties[0].Kind, Is.EqualTo(StatGrantKind.Value));
+            Assert.That(vest.Properties[0].Value, Is.EqualTo(200f));
+            Assert.That(vest.TryGetProperty(armour, out StatGrant p), Is.True);
+            Assert.That(p.Value, Is.EqualTo(200f));
+            Assert.That(vest.TryGetProperty(_stats.GetIndex("maximum_life"), out _), Is.False);
+        }
+
+        [Test]
+        public void WeaponProperties_RangeAndFractions_SortedByStatIndex()
+        {
+            ItemBaseDefinition axe = LoadOne(
+                "{'id': 'axe', 'class': 'one_hand_axe', 'drop_level': 1, " +
+                "'properties': {'local_physical_damage': [40, 60], 'local_attack_speed': 1.5}}");
+            int damage = _stats.GetIndex("local_physical_damage");
+            int speed = _stats.GetIndex("local_attack_speed");
+
+            Assert.That(axe.Properties, Has.Count.EqualTo(2));
+            Assert.That(axe.Properties[0].StatIndex, Is.LessThan(axe.Properties[1].StatIndex));
+            Assert.That(axe.TryGetProperty(damage, out StatGrant d), Is.True);
+            Assert.That(d.Kind, Is.EqualTo(StatGrantKind.Range));
+            Assert.That(d.Value, Is.EqualTo(40f));
+            Assert.That(d.Max, Is.EqualTo(60f));
+            Assert.That(axe.TryGetProperty(speed, out StatGrant s), Is.True);
+            Assert.That(s.Value, Is.EqualTo(1.5f));
+        }
+
+        [TestCase("body_armour", "{'nope': 1}", "unknown stat 'nope' in properties")]
+        [TestCase("body_armour", "{'maximum_life': 1}", "'maximum_life' can't be a base property")]
+        [TestCase("body_armour", "{'local_armour_inc': 10}", "'local_armour_inc' can't be a base property")]
+        [TestCase("ring", "{'local_armour': 10}", "'ring' bases can't set 'local_armour'")]
+        [TestCase("body_armour", "{'local_armour': -1}", "'local_armour' must be a finite number, 0 or higher")]
+        [TestCase("body_armour", "{'local_armour': [1, 2]}", "'local_armour' must be a finite number, 0 or higher")]
+        [TestCase("one_hand_axe", "{'local_physical_damage': 50}", "'local_physical_damage' is a range; give [min, max]")]
+        [TestCase("one_hand_axe", "{'local_physical_damage': [50]}", "'local_physical_damage' is a range; give [min, max]")]
+        [TestCase("one_hand_axe", "{'local_physical_damage': [-1, 5]}", "'local_physical_damage' is a range; give [min, max]")]
+        [TestCase("one_hand_axe", "{'local_physical_damage': [60, 40]}", "min 60 is greater than max 40")]
+        [TestCase("body_armour", "[200]", "'properties' must be an object")]
+        public void BadProperties_Fail(string itemClass, string properties, string expected)
+        {
+            var ex = LoadFails(F("item_bases/a.json",
+                "{'id': 'x', 'class': '" + itemClass + "', 'drop_level': 1, 'properties': " + properties + "}"));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.StartWith("item_bases/a.json").And.Contain(expected));
+        }
+
+        [Test]
+        public void UnknownClass_ReportsOnlyTheClass_NotItsProperties()
+        {
+            var ex = LoadFails(F("item_bases/a.json", "{'id': 'x', 'class': 'amulet', 'drop_level': 1, 'properties': {'local_armour': 1}}"));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.Contain("unknown item class 'amulet'"));
         }
     }
 }

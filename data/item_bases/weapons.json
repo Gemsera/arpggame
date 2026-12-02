@@ -4,13 +4,25 @@
       "id": "rusted_hatchet",
       "class": "one_hand_axe",
       "tags": ["weapon", "axe", "one_hand"],
-      "drop_level": 1
+      "drop_level": 1,
+      "requirements": { "level": 1, "strength": 10 },
+      "properties": {
+        "local_physical_damage": [40, 60],
+        "local_attack_speed": 1.5,
+        "local_critical_chance": 5
+      }
     },
     {
       "id": "crude_bow",
       "class": "bow",
       "tags": ["weapon", "bow", "two_hand"],
-      "drop_level": 1
+      "drop_level": 1,
+      "requirements": { "level": 1, "dexterity": 10 },
+      "properties": {
+        "local_physical_damage": [40, 60],
+        "local_attack_speed": 1.5,
+        "local_critical_chance": 5
+      }
     }
   ]
 }

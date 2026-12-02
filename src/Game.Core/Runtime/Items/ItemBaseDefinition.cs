@@ -28,8 +28,22 @@ namespace Game.Core.Items
         /// <summary>Fixed implicit grants. No crafting step adds, changes or removes them.</summary>
         public IReadOnlyList<StatGrant> Implicits { get; }
 
+        /// <summary>Inventory size: the base's own "size", or its class's default.</summary>
+        public ItemSize Size { get; }
+
+        /// <summary>Level and attributes needed to use the item (all 0 when the base sets none).</summary>
+        public ItemRequirements Requirements { get; }
+
+        /// <summary>
+        /// Base properties: the base values of local flat or range stats (plate_vest: local_armour 200;
+        /// a weapon: local_physical_damage 40-60, local_attack_speed 1.5...), one grant per stat, in
+        /// stat index order. Local mods are applied on top when the item computes its final values.
+        /// </summary>
+        public IReadOnlyList<StatGrant> Properties { get; }
+
         internal ItemBaseDefinition(int index, string id, int classIndex, TagSet tags, int dropLevel, int dropWeight,
-                                    IReadOnlyList<StatGrant> implicits)
+                                    IReadOnlyList<StatGrant> implicits, ItemSize size, ItemRequirements requirements,
+                                    IReadOnlyList<StatGrant> properties)
         {
             Index = index;
             Id = id;
@@ -38,6 +52,24 @@ namespace Game.Core.Items
             DropLevel = dropLevel;
             DropWeight = dropWeight;
             Implicits = implicits;
+            Size = size;
+            Requirements = requirements;
+            Properties = properties;
+        }
+
+        /// <summary>The base property for a stat, if the base sets one.</summary>
+        public bool TryGetProperty(int statIndex, out StatGrant property)
+        {
+            for (int i = 0; i < Properties.Count; i++)
+            {
+                if (Properties[i].StatIndex == statIndex)
+                {
+                    property = Properties[i];
+                    return true;
+                }
+            }
+            property = default;
+            return false;
         }
 
         public override string ToString() => Id;

@@ -1,6 +1,7 @@
 using System;
 using Game.Core.Data;
 using Game.Core.Items;
+using Game.Core.Stats;
 using NUnit.Framework;
 
 namespace Game.Core.Tests.Items
@@ -16,7 +17,15 @@ namespace Game.Core.Tests.Items
 
         private static InventorySettings NoGrid => InventorySettingsLoader.Load(Array.Empty<DataFile>());
 
-        private static ItemClassRegistry Load(params DataFile[] files) => ItemClassLoader.Load(files, Grid(12, 5));
+        private static readonly StatRegistry Stats = StatDataLoader.Load(new[] { new DataFile("stats.json", J("{'stats': [" +
+            "{'id': 'armour', 'kind': 'flat', 'stage': 'defences'}," +
+            "{'id': 'local_armour', 'kind': 'flat', 'stage': 'defences', 'local': true, 'global_target': 'armour'}," +
+            "{'id': 'local_armour_inc', 'kind': 'increased', 'stage': 'defences', 'target': 'local_armour', 'local': true}," +
+            "{'id': 'local_evasion_rating', 'kind': 'flat', 'stage': 'defences', 'local': true}," +
+            "{'id': 'local_physical_damage', 'kind': 'range', 'stage': 'offence', 'local': true}" +
+            "]}")) });
+
+        private static ItemClassRegistry Load(params DataFile[] files) => ItemClassLoader.Load(files, Grid(12, 5), Stats);
 
         private static DataLoadException LoadFails(params DataFile[] files)
             => Assert.Throws<DataLoadException>(() => Load(files));
@@ -66,7 +75,7 @@ namespace Game.Core.Tests.Items
         [Test]
         public void NoInventory_SkipsTheGridCheck()
         {
-            ItemClassRegistry reg = ItemClassLoader.Load(new[] { F("item_classes/a.json", "{'id': 'banner', 'size': [2, 6]}") }, NoGrid);
+            ItemClassRegistry reg = ItemClassLoader.Load(new[] { F("item_classes/a.json", "{'id': 'banner', 'size': [2, 6]}") }, NoGrid, Stats);
 
             Assert.That(reg[0].DefaultSize, Is.EqualTo(new ItemSize(2, 6)));
         }
@@ -140,8 +149,57 @@ namespace Game.Core.Tests.Items
         [Test]
         public void Nulls_Throw()
         {
-            Assert.Throws<ArgumentNullException>(() => ItemClassLoader.Load(null, NoGrid));
-            Assert.Throws<ArgumentNullException>(() => ItemClassLoader.Load(Array.Empty<DataFile>(), null));
+            Assert.Throws<ArgumentNullException>(() => ItemClassLoader.Load(null, NoGrid, Stats));
+            Assert.Throws<ArgumentNullException>(() => ItemClassLoader.Load(Array.Empty<DataFile>(), null, Stats));
+            Assert.Throws<ArgumentNullException>(() => ItemClassLoader.Load(Array.Empty<DataFile>(), NoGrid, null));
+        }
+
+        // --- property stats (which local stats the class's bases may set) ---
+
+        [Test]
+        public void PropertyStats_DefaultToNone()
+        {
+            ItemClassDefinition ring = Load(F("item_classes/a.json", "{'id': 'ring', 'size': [1, 1]}"))[0];
+
+            Assert.That(ring.PropertyStats, Is.Empty);
+            Assert.That(ring.AllowsProperty(Stats.GetIndex("local_armour")), Is.False);
+        }
+
+        [Test]
+        public void PropertyStats_AreRead_InStatIndexOrder()
+        {
+            ItemClassDefinition c = Load(F("item_classes/a.json",
+                "{'id': 'body_armour', 'size': [2, 3], 'properties': ['local_evasion_rating', 'local_armour']}"))[0];
+            int armour = Stats.GetIndex("local_armour");
+            int evasion = Stats.GetIndex("local_evasion_rating");
+
+            Assert.That(c.PropertyStats, Is.EqualTo(new[] { Math.Min(armour, evasion), Math.Max(armour, evasion) }));
+            Assert.That(c.AllowsProperty(armour), Is.True);
+            Assert.That(c.AllowsProperty(evasion), Is.True);
+            Assert.That(c.AllowsProperty(Stats.GetIndex("local_physical_damage")), Is.False);
+        }
+
+        [Test]
+        public void RangeLocalStat_CanBeAProperty()
+        {
+            ItemClassDefinition c = Load(F("item_classes/a.json",
+                "{'id': 'bow', 'size': [2, 4], 'properties': ['local_physical_damage']}"))[0];
+
+            Assert.That(c.AllowsProperty(Stats.GetIndex("local_physical_damage")), Is.True);
+        }
+
+        [TestCase("['nope']", "unknown stat 'nope' in properties")]
+        [TestCase("['armour']", "'armour' can't be a base property")]
+        [TestCase("['local_armour_inc']", "'local_armour_inc' can't be a base property")]
+        [TestCase("['local_armour', 'local_armour']", "'local_armour' is listed twice")]
+        [TestCase("'local_armour'", "'properties' must be an array of stat ids")]
+        [TestCase("[1]", "'properties' must be an array of stat ids")]
+        public void BadPropertyStats_Fail(string properties, string expected)
+        {
+            var ex = LoadFails(F("item_classes/a.json", "{'id': 'body_armour', 'size': [2, 3], 'properties': " + properties + "}"));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.Contain("item class 'body_armour'").And.Contain(expected));
         }
     }
 

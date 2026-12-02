@@ -28,7 +28,7 @@ namespace Game.Core.Data
         /// <summary>Item classes (ring, body_armour, gem_cluster...) with their default sizes. One per base.</summary>
         public ItemClassRegistry ItemClasses { get; }
 
-        /// <summary>Item base types: class, item tags, drop level and fixed implicits.</summary>
+        /// <summary>Item base types: class, item tags, drop level, implicits, size, requirements and base properties.</summary>
         public ItemBaseRegistry ItemBases { get; }
 
         /// <summary>Tags on mods; resonators target mods by these.</summary>
@@ -82,8 +82,9 @@ namespace Game.Core.Data
     /// <summary>
     /// Loads every data domain in dependency order: tags, stats (which resolve "requires"
     /// against the tags), the character base (grants checked against the stats),
-    /// item tags, inventory settings, item classes (sizes checked against the inventory grid),
-    /// item bases (checked against classes, item tags and stats),
+    /// item tags, inventory settings, item classes (sizes checked against the inventory grid,
+    /// property stats against the stats), item bases (checked against classes, item tags, stats
+    /// and the inventory grid),
     /// mod tags, mod categories, mods (checked against all of the above), drop rates, then orb settings.
     /// The single entry point for the game, server, tools and tests.
     /// </summary>
@@ -121,8 +122,9 @@ namespace Game.Core.Data
             List<StatGrant> characterBase = LoadGrants(Read(readFolder, CharactersFolder), stats, "Character");
             TagRegistry itemTags = TagDataLoader.Load(Read(readFolder, ItemTagsFolder), "Item tag");
             InventorySettings inventory = InventorySettingsLoader.Load(Read(readFolder, InventoryFolder));
-            ItemClassRegistry itemClasses = ItemClassLoader.Load(Read(readFolder, ItemClassesFolder), inventory);
-            ItemBaseRegistry itemBases = ItemBaseLoader.Load(Read(readFolder, ItemBasesFolder), itemClasses, itemTags, stats);
+            ItemClassRegistry itemClasses = ItemClassLoader.Load(Read(readFolder, ItemClassesFolder), inventory, stats);
+            ItemBaseRegistry itemBases = ItemBaseLoader.Load(Read(readFolder, ItemBasesFolder), itemClasses, itemTags, stats,
+                                                             inventory);
             TagRegistry modTags = TagDataLoader.Load(Read(readFolder, ModTagsFolder), "Mod tag");
             ModCategoryRegistry modCategories = ModCategoryLoader.Load(Read(readFolder, ModCategoriesFolder));
             ModRegistry mods = ModLoader.Load(Read(readFolder, ModsFolder), modTags, modCategories, itemTags, stats);

@@ -4,21 +4,125 @@
     { "id": "amulet", "size": [1, 1] },
     { "id": "belt", "size": [2, 1] },
 
-    { "id": "body_armour", "size": [2, 3] },
-    { "id": "helmet", "size": [2, 2] },
-    { "id": "gloves", "size": [2, 2] },
-    { "id": "boots", "size": [2, 2] },
+    {
+      "id": "body_armour",
+      "size": [2, 3],
+      "properties": [
+        "local_armour",
+        "local_evasion_rating",
+        "local_plate_strength"
+      ]
+    },
+    {
+      "id": "helmet",
+      "size": [2, 2],
+      "properties": [
+        "local_armour",
+        "local_evasion_rating",
+        "local_plate_strength"
+      ]
+    },
+    {
+      "id": "gloves",
+      "size": [2, 2],
+      "properties": [
+        "local_armour",
+        "local_evasion_rating",
+        "local_plate_strength"
+      ]
+    },
+    {
+      "id": "boots",
+      "size": [2, 2],
+      "properties": [
+        "local_armour",
+        "local_evasion_rating",
+        "local_plate_strength"
+      ]
+    },
 
-    { "id": "one_hand_axe", "size": [2, 3] },
-    { "id": "one_hand_sword", "size": [2, 3] },
-    { "id": "one_hand_mace", "size": [2, 3] },
-    { "id": "wand", "size": [1, 3] },
+    {
+      "id": "one_hand_axe",
+      "size": [2, 3],
+      "properties": [
+        "local_physical_damage",
+        "local_attack_speed",
+        "local_critical_chance"
+      ]
+    },
+    {
+      "id": "one_hand_sword",
+      "size": [2, 3],
+      "properties": [
+        "local_physical_damage",
+        "local_attack_speed",
+        "local_critical_chance"
+      ]
+    },
+    {
+      "id": "one_hand_mace",
+      "size": [2, 3],
+      "properties": [
+        "local_physical_damage",
+        "local_attack_speed",
+        "local_critical_chance"
+      ]
+    },
+    {
+      "id": "wand",
+      "size": [1, 3],
+      "properties": [
+        "local_physical_damage",
+        "local_attack_speed",
+        "local_critical_chance"
+      ]
+    },
 
-    { "id": "two_hand_axe", "size": [2, 4] },
-    { "id": "two_hand_sword", "size": [2, 4] },
-    { "id": "two_hand_mace", "size": [2, 4] },
-    { "id": "bow", "size": [2, 4] },
-    { "id": "staff", "size": [2, 4] },
+    {
+      "id": "two_hand_axe",
+      "size": [2, 4],
+      "properties": [
+        "local_physical_damage",
+        "local_attack_speed",
+        "local_critical_chance"
+      ]
+    },
+    {
+      "id": "two_hand_sword",
+      "size": [2, 4],
+      "properties": [
+        "local_physical_damage",
+        "local_attack_speed",
+        "local_critical_chance"
+      ]
+    },
+    {
+      "id": "two_hand_mace",
+      "size": [2, 4],
+      "properties": [
+        "local_physical_damage",
+        "local_attack_speed",
+        "local_critical_chance"
+      ]
+    },
+    {
+      "id": "bow",
+      "size": [2, 4],
+      "properties": [
+        "local_physical_damage",
+        "local_attack_speed",
+        "local_critical_chance"
+      ]
+    },
+    {
+      "id": "staff",
+      "size": [2, 4],
+      "properties": [
+        "local_physical_damage",
+        "local_attack_speed",
+        "local_critical_chance"
+      ]
+    },
 
     { "id": "gem_cluster", "size": [1, 1] },
     { "id": "charm", "size": [1, 1] }
