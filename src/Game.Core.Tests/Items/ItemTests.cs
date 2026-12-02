@@ -314,6 +314,46 @@ namespace Game.Core.Tests.Items
 
         // --- stats ---
 
+        // --- revision ---
+
+        [Test]
+        public void Revision_GoesUpWhenModsChange()
+        {
+            Item ring = NewRing();
+            Assert.That(ring.Revision, Is.EqualTo(0));
+
+            ring.AddMod(Life());
+            Assert.That(ring.Revision, Is.EqualTo(1));
+            ring.ReplaceModAt(0, Life(18f));
+            Assert.That(ring.Revision, Is.EqualTo(2));
+            ring.RemoveModAt(0);
+            Assert.That(ring.Revision, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Revision_StaysForChangesThatDontTouchMods()
+        {
+            Item ring = NewRing();
+            ring.AddMod(Life());
+
+            ring.SetModCap(5);
+            ring.MarkUnidentified();
+            ring.Identify();
+            _ = ring.Properties;
+
+            Assert.That(ring.Revision, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void Revision_StaysWhenAChangeIsRefused()
+        {
+            Item ring = NewRing();
+            ring.AddMod(Life());
+
+            Assert.Throws<InvalidOperationException>(() => ring.AddMod(Life(12f)));
+            Assert.That(ring.Revision, Is.EqualTo(1));
+        }
+
         [Test]
         public void ApplyTo_AddsImplicitsAndRolledMods()
         {

@@ -29,6 +29,13 @@ namespace Game.Core.Items
         public IReadOnlyList<RolledMod> Mods => _mods;
 
         /// <summary>
+        /// Goes up by one whenever the mods change (added, replaced or removed), so whatever the item
+        /// gives (properties, character stats) may have changed. Holders such as
+        /// <see cref="Game.Core.Characters.Character"/> compare it to notice crafting. Runtime-only; not saved.
+        /// </summary>
+        public int Revision { get; private set; }
+
+        /// <summary>
         /// Final properties (armour, weapon damage...): base values with local implicits and mods
         /// applied, rounded down per stat. See <see cref="ItemPropertyCompiler"/>. Cached; recompiled
         /// after any mod is added, replaced or removed.
@@ -121,7 +128,7 @@ namespace Game.Core.Items
                 throw new InvalidOperationException(reason);
             CheckValues(mod);
             _mods.Add(mod);
-            _properties = null;
+            ModsChanged();
         }
 
         /// <summary>Replaces the mod at <paramref name="index"/>; returns the old one.</summary>
@@ -135,7 +142,7 @@ namespace Game.Core.Items
 
             RolledMod old = _mods[index];
             _mods[index] = mod;
-            _properties = null;
+            ModsChanged();
             return old;
         }
 
@@ -145,7 +152,7 @@ namespace Game.Core.Items
             CheckModPosition(index);
             RolledMod old = _mods[index];
             _mods.RemoveAt(index);
-            _properties = null;
+            ModsChanged();
             return old;
         }
 
@@ -191,6 +198,12 @@ namespace Game.Core.Items
                 else
                     stats.Add(target, property.Min, source);
             }
+        }
+
+        private void ModsChanged()
+        {
+            _properties = null;
+            Revision++;
         }
 
         /// <summary>Null if allowed; otherwise why not.</summary>

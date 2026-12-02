@@ -28,6 +28,8 @@ namespace Game.Core.Characters
     /// <para>
     /// Changes only mark the character dirty; the next read of <see cref="Stats"/>, <see cref="GetSlot"/>
     /// or <see cref="Slots"/> rebuilds once. So several changes in one frame cost one rebuild.
+    /// Crafting an equipped item counts as a change on its own: every read (and <see cref="Version"/>)
+    /// compares each equipped item's <see cref="Item.Revision"/> with the one seen last.
     /// </para>
     /// <para>
     /// Single-threaded: reading can trigger a rebuild, so don't use one character from several threads,
@@ -41,6 +43,7 @@ namespace Game.Core.Characters
         private readonly StatCompiler _compiler;
 
         private readonly Item[][] _items;
+        private readonly int[][] _seenRevisions; // each equipped item's Revision when last seen
         private readonly List<KeyValuePair<StatSource, StatGrant[]>> _extraSources = new List<KeyValuePair<StatSource, StatGrant[]>>();
 
         // Rebuilt state.
@@ -50,14 +53,28 @@ namespace Game.Core.Characters
         private readonly SlotStatus[][] _status;
         private readonly List<SlotStatus> _allSlots = new List<SlotStatus>();
         private bool _dirty = true;
+        private int _version;
 
         public GameData Data => _data;
         public int ClassIndex { get; }
         public string ClassId => _data.CharacterClasses[ClassIndex].Id;
         public int Level { get; private set; }
 
-        /// <summary>Goes up by one on every change. A view can compare it to know when to refresh.</summary>
-        public int Version { get; private set; }
+        /// <summary>
+        /// Goes up by one on every change, crafting an equipped item included. A view can compare it
+        /// to know when to refresh.
+        /// </summary>
+        public int Version
+        {
+            get
+            {
+                SyncItemRevisions();
+                return _version;
+            }
+        }
+
+        /// <summary>How many times the stats have been rebuilt. For tests and profiling.</summary>
+        public int RebuildCount { get; private set; }
 
         /// <param name="data">Loaded game data; the character keeps using it.</param>
         /// <param name="classId">A class id from data/character_classes (ranger, warrior, witch).</param>
@@ -79,10 +96,12 @@ namespace Game.Core.Characters
             _compiled = new CompiledStats(data.Stats);
 
             _items = new Item[_containers.Count][];
+            _seenRevisions = new int[_containers.Count][];
             _status = new SlotStatus[_containers.Count][];
             for (int c = 0; c < _containers.Count; c++)
             {
                 _items[c] = new Item[_containers[c].Slots.Count];
+                _seenRevisions[c] = new int[_containers[c].Slots.Count];
                 _status[c] = new SlotStatus[_containers[c].Slots.Count];
             }
         }
@@ -158,6 +177,7 @@ namespace Game.Core.Characters
             foreach (DisplacedItem d in displaced)
                 _items[d.Slot.ContainerIndex][d.Slot.SlotIndex] = null;
             _items[slot.ContainerIndex][slot.SlotIndex] = item;
+            _seenRevisions[slot.ContainerIndex][slot.SlotIndex] = item.Revision;
             Changed();
             return EquipResult.Success(displaced);
         }
@@ -226,8 +246,8 @@ namespace Game.Core.Characters
         }
 
         /// <summary>
-        /// Call after an equipped item itself changed (crafted while equipped): the character can't see
-        /// that on its own. Marks it for a rebuild.
+        /// Marks the character for a rebuild when something it can't see changed. Crafting an equipped
+        /// item doesn't need this; the character notices it through <see cref="Item.Revision"/>.
         /// </summary>
         public void Invalidate() => Changed();
 
@@ -236,13 +256,35 @@ namespace Game.Core.Characters
         private void Changed()
         {
             _dirty = true;
-            Version++;
+            _version++;
+        }
+
+        /// <summary>A change if any equipped item's mods changed since it was last seen (crafting).</summary>
+        private void SyncItemRevisions()
+        {
+            bool changed = false;
+            for (int c = 0; c < _items.Length; c++)
+            {
+                for (int s = 0; s < _items[c].Length; s++)
+                {
+                    Item item = _items[c][s];
+                    if (item != null && item.Revision != _seenRevisions[c][s])
+                    {
+                        _seenRevisions[c][s] = item.Revision;
+                        changed = true;
+                    }
+                }
+            }
+            if (changed)
+                Changed();
         }
 
         private void EnsureBuilt()
         {
+            SyncItemRevisions();
             if (!_dirty)
                 return;
+            RebuildCount++;
 
             List<EquippedItem> equipped = EquippedItems(skip: null, skipSlot: null);
             FillBase(_stats);
