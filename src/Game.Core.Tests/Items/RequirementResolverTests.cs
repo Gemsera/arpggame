@@ -275,7 +275,10 @@ namespace Game.Core.Tests.Items
         [Test]
         public void MissingAttributeStat_Throws()
         {
-            GameData noDex = TestData.Load(Folders(withDexterity: false));
+            // No bases: ring_b's dexterity implicit wouldn't load, and the resolver throws before reading items.
+            Dictionary<string, string> folders = Folders(withDexterity: false);
+            folders.Remove("item_bases");
+            GameData noDex = TestData.Load(folders);
 
             var ex = Assert.Throws<InvalidOperationException>(() => RequirementResolver.Resolve(
                 Character(noDex), 1, new List<EquippedItem>(), new StatCompiler(noDex.Stats)));
