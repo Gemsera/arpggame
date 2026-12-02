@@ -114,10 +114,14 @@ namespace Game.Core.Items
         /// <summary>Mod groups, in ordinal id order.</summary>
         public IdRegistry Groups { get; }
 
-        internal ModRegistry(ModDefinition[] mods, IdRegistry groups)
+        /// <summary>The stat registry the mods' rolls index into (the one they were loaded against).</summary>
+        public StatRegistry Stats { get; }
+
+        internal ModRegistry(ModDefinition[] mods, IdRegistry groups, StatRegistry stats)
         {
             _mods = mods;
             Groups = groups;
+            Stats = stats;
             _indexById = new Dictionary<string, int>(mods.Length, StringComparer.Ordinal);
             for (int i = 0; i < mods.Length; i++)
                 _indexById.Add(mods[i].Id, i);

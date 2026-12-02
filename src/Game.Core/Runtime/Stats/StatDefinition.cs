@@ -72,8 +72,14 @@ namespace Game.Core.Stats
 
         public bool HasGlobalTarget => GlobalTargetIndex != NoTarget;
 
+        /// <summary>
+        /// For a local flat or range stat, how many decimals its final item value keeps
+        /// (rounded down): 0 for armour and damage, 2 for attack speed. 0 for every other stat.
+        /// </summary>
+        public int Decimals { get; }
+
         internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int[] targetIndices, TagSet requires,
-                                bool isLocal = false, int globalTargetIndex = NoTarget)
+                                bool isLocal = false, int globalTargetIndex = NoTarget, int decimals = 0)
         {
             Index = index;
             Id = id;
@@ -83,6 +89,7 @@ namespace Game.Core.Stats
             Requires = requires;
             IsLocal = isLocal;
             GlobalTargetIndex = globalTargetIndex;
+            Decimals = decimals;
         }
 
         public override string ToString() => Id;

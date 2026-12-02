@@ -152,6 +152,36 @@ namespace Game.Core.Tests.Stats
             Assert.That(ex.Errors[0], Does.Contain("stat 'x'").And.Contain(expected));
         }
 
+        // --- decimals ---
+
+        [Test]
+        public void Decimals_DefaultToZero_AndAreRead()
+        {
+            StatRegistry reg = Load("{'id': 'local_speed', 'kind': 'flat', 'stage': 'offence', 'local': true, 'decimals': 2}");
+
+            Assert.That(reg[reg.GetIndex("local_speed")].Decimals, Is.EqualTo(2));
+            Assert.That(reg[reg.GetIndex("local_armour")].Decimals, Is.EqualTo(0));
+            Assert.That(reg[reg.GetIndex("armour")].Decimals, Is.EqualTo(0));
+        }
+
+        [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'defences', 'decimals': 2}",
+                  "only local flat and range stats can have decimals")]
+        [TestCase("{'id': 'x', 'kind': 'increased', 'stage': 'defences', 'target': 'local_armour', 'local': true, 'decimals': 2}",
+                  "only local flat and range stats can have decimals")]
+        [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'defences', 'local': true, 'decimals': 5}",
+                  "decimals must be 0 to 4")]
+        [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'defences', 'local': true, 'decimals': -1}",
+                  "decimals must be 0 to 4")]
+        [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'defences', 'local': true, 'decimals': 1.5}",
+                  "'decimals' must be a whole number")]
+        public void BadDecimals_Fail(string entry, string expected)
+        {
+            var ex = LoadFails(entry);
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.Contain(expected));
+        }
+
         // --- collections ---
 
         [Test]

@@ -7,6 +7,7 @@ namespace Game.Core.Stats
     /// Compiles a <see cref="StatCollection"/> into <see cref="CompiledStats"/>, one stage
     /// at a time in <see cref="StatStage"/> order. For each flat stat:
     /// <code>final = (base + flat) × (1 + increased / 100) × Π(1 + more / 100)</code>
+    /// (the formula itself lives in <see cref="StatFormula"/>, shared with item properties).
     /// "base + flat" is the sum of all of the stat's flat entries (Base sources included)
     /// plus its per entries. Per entries read final values from earlier stages.
     /// Range stats compile the same way, with the min and max summed separately and
@@ -142,7 +143,7 @@ namespace Game.Core.Stats
                             more *= MoreMultiplier(stats, t, v);
                     }
 
-                    double factor = Math.Max(0.0, 1.0 + increased / 100.0) * more;
+                    double factor = StatFormula.Factor(increased, more);
 
                     // Ranges have no per entries (StatCollection rejects them).
                     v[i] = (float)(SumWithPer(stats, i, v) * factor);
@@ -182,11 +183,11 @@ namespace Game.Core.Stats
 
             IReadOnlyList<StatEntry> entries = stats.EntriesFor(statIndex);
             for (int k = 0; k < entries.Count; k++)
-                m *= Math.Max(0.0, 1.0 + entries[k].Value / 100.0);
+                m *= StatFormula.MoreMultiplier(entries[k].Value);
 
             IReadOnlyList<PerEntry> per = stats.PerEntriesFor(statIndex);
             for (int k = 0; k < per.Count; k++)
-                m *= Math.Max(0.0, 1.0 + per[k].Evaluate(v[per[k].PerStatIndex]) / 100.0);
+                m *= StatFormula.MoreMultiplier(per[k].Evaluate(v[per[k].PerStatIndex]));
 
             return m;
         }

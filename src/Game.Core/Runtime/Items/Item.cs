@@ -17,6 +17,9 @@ namespace Game.Core.Items
         private readonly ModRegistry _modRegistry;
         private readonly ModCategoryRegistry _categories;
 
+        // Final properties, compiled on first read; cleared whenever the mods change.
+        private ItemProperty[] _properties;
+
         public ItemBaseDefinition Base { get; }
         public int ItemLevel { get; }
 
@@ -24,6 +27,30 @@ namespace Game.Core.Items
         public int ModCap { get; private set; }
 
         public IReadOnlyList<RolledMod> Mods => _mods;
+
+        /// <summary>
+        /// Final properties (armour, weapon damage...): base values with local implicits and mods
+        /// applied, rounded down per stat. See <see cref="ItemPropertyCompiler"/>. Cached; recompiled
+        /// after any mod is added, replaced or removed.
+        /// </summary>
+        public IReadOnlyList<ItemProperty> Properties
+            => _properties ??= ItemPropertyCompiler.Compile(Base, _mods, _modRegistry);
+
+        /// <summary>The final property for a local stat, if the item has one.</summary>
+        public bool TryGetProperty(int statIndex, out ItemProperty property)
+        {
+            IReadOnlyList<ItemProperty> properties = Properties;
+            for (int i = 0; i < properties.Count; i++)
+            {
+                if (properties[i].StatIndex == statIndex)
+                {
+                    property = properties[i];
+                    return true;
+                }
+            }
+            property = default;
+            return false;
+        }
 
         public ItemRarity Rarity
             => _mods.Count == 0 ? ItemRarity.Normal : _mods.Count <= 2 ? ItemRarity.Magic : ItemRarity.Rare;
@@ -94,6 +121,7 @@ namespace Game.Core.Items
                 throw new InvalidOperationException(reason);
             CheckValues(mod);
             _mods.Add(mod);
+            _properties = null;
         }
 
         /// <summary>Replaces the mod at <paramref name="index"/>; returns the old one.</summary>
@@ -107,6 +135,7 @@ namespace Game.Core.Items
 
             RolledMod old = _mods[index];
             _mods[index] = mod;
+            _properties = null;
             return old;
         }
 
@@ -116,18 +145,24 @@ namespace Game.Core.Items
             CheckModPosition(index);
             RolledMod old = _mods[index];
             _mods.RemoveAt(index);
+            _properties = null;
             return old;
         }
 
         /// <summary>
-        /// Adds the base's implicits and every mod's rolled grants under one source.
-        /// Local grants (e.g. local_armour) are left out: they belong to the item's own values.
+        /// Adds the item to a character's stats under one source: the base's implicits and every
+        /// mod's rolled grants, except local ones (e.g. local_armour), which belong to the item's
+        /// own values; then each final <see cref="Properties">property</see> whose stat has a global
+        /// target, as that global stat (final local_armour → flat armour). Properties with no global
+        /// target (weapon damage) stay on the item.
         /// </summary>
         public void ApplyTo(StatCollection stats, StatSource source)
         {
             if (stats == null)
                 throw new ArgumentNullException(nameof(stats));
             StatRegistry registry = stats.Registry;
+            if (!ReferenceEquals(registry, _modRegistry.Stats))
+                throw new ArgumentException("The collection must use the stat registry the item's mods were loaded with.", nameof(stats));
 
             foreach (StatGrant grant in Base.Implicits)
             {
@@ -143,6 +178,18 @@ namespace Game.Core.Items
                     if (!registry[tier.Rolls[k].StatIndex].IsLocal)
                         tier.Rolls[k].ToGrant(mod.Values[k].Low, mod.Values[k].High).ApplyTo(stats, source);
                 }
+            }
+
+            foreach (ItemProperty property in Properties)
+            {
+                StatDefinition def = registry[property.StatIndex];
+                if (!def.HasGlobalTarget)
+                    continue;
+                int target = def.GlobalTargetIndex;
+                if (registry[target].Kind == StatKind.Range)
+                    stats.AddRange(target, property.Min, property.Max, source);
+                else
+                    stats.Add(target, property.Min, source);
             }
         }
 

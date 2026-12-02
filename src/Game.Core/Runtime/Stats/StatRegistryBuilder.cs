@@ -23,6 +23,8 @@ namespace Game.Core.Stats
         public bool IsLocal { get; }
         /// <summary>Character stat a local flat or range stat becomes, or null.</summary>
         public string GlobalTarget { get; }
+        /// <summary>Decimals a local flat or range stat's final item value keeps, or null (0).</summary>
+        public int? Decimals { get; }
         /// <summary>Where the record came from (file path), for error messages.</summary>
         public string Source { get; }
 
@@ -38,7 +40,7 @@ namespace Game.Core.Stats
 
         private StatRecord(string id, string kind, string stage, IReadOnlyList<string> targets,
                            IReadOnlyList<string> requires, string source,
-                           bool isLocal = false, string globalTarget = null)
+                           bool isLocal = false, string globalTarget = null, int? decimals = null)
         {
             Id = id;
             Kind = kind;
@@ -48,16 +50,17 @@ namespace Game.Core.Stats
             Source = source;
             IsLocal = isLocal;
             GlobalTarget = globalTarget;
+            Decimals = decimals;
         }
 
         /// <summary>
         /// A record with any number of targets (e.g. increased elemental damage), optionally
-        /// local and with a global target.
+        /// local, with a global target and with decimals.
         /// </summary>
         public static StatRecord WithTargets(string id, string kind, string stage, IReadOnlyList<string> targets,
                                              IReadOnlyList<string> requires, string source,
-                                             bool isLocal = false, string globalTarget = null)
-            => new StatRecord(id, kind, stage, targets, requires, source, isLocal, globalTarget);
+                                             bool isLocal = false, string globalTarget = null, int? decimals = null)
+            => new StatRecord(id, kind, stage, targets, requires, source, isLocal, globalTarget, decimals);
 
         private static IReadOnlyList<string> ToList(string target)
             => string.IsNullOrEmpty(target) ? null : new[] { target };
@@ -72,7 +75,8 @@ namespace Game.Core.Stats
     /// Local stats (item values such as local_armour) follow extra rules so an item's values
     /// can be compiled from the item alone: kind flat, range or increased; no requires;
     /// increased stats target only stats on their own side (local or global); and only
-    /// flat or range local stats may name a global target, a global stat of the same kind.
+    /// flat or range local stats may name a global target, a global stat of the same kind,
+    /// or set decimals (0 to <see cref="StatFormula.MaxDecimals"/>).
     /// </remarks>
     public sealed class StatRegistryBuilder
     {
@@ -140,9 +144,11 @@ namespace Game.Core.Stats
             var targets = new int[ordered.Count][];
             var requires = new TagSet[ordered.Count];
             var globalTargets = new int[ordered.Count];
+            var decimals = new int[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
             {
                 CheckLocalKind(ordered[i], kinds[i], errors);
+                decimals[i] = CheckDecimals(ordered[i], kinds[i], errors);
                 targets[i] = LinkTargets(ordered[i], kinds[i], stages[i], indexById, kinds, stages, locals, errors);
                 requires[i] = LinkRequires(ordered[i], errors);
                 globalTargets[i] = LinkGlobalTarget(ordered[i], kinds[i], indexById, kinds, locals, errors);
@@ -154,7 +160,7 @@ namespace Game.Core.Stats
             var stats = new StatDefinition[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
                 stats[i] = new StatDefinition(i, ordered[i].Id, kinds[i].Value, stages[i].Value, targets[i], requires[i],
-                                              locals[i], globalTargets[i]);
+                                              locals[i], globalTargets[i], decimals[i]);
             return new StatRegistry(stats);
         }
 
@@ -162,6 +168,23 @@ namespace Game.Core.Stats
         {
             if (r.IsLocal && (kind == StatKind.More || kind == StatKind.Flag))
                 errors.Add($"{r.Source}: stat '{r.Id}': local stats must be flat, range or increased, not {r.Kind}.");
+        }
+
+        private static int CheckDecimals(StatRecord r, StatKind? kind, List<string> errors)
+        {
+            if (r.Decimals == null)
+                return 0;
+            if (!r.IsLocal || (kind != null && kind != StatKind.Flat && kind != StatKind.Range))
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': only local flat and range stats can have decimals.");
+                return 0;
+            }
+            if (r.Decimals.Value < 0 || r.Decimals.Value > StatFormula.MaxDecimals)
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': decimals must be 0 to {StatFormula.MaxDecimals}.");
+                return 0;
+            }
+            return r.Decimals.Value;
         }
 
         private static int LinkGlobalTarget(

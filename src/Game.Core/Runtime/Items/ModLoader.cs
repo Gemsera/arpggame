@@ -76,7 +76,7 @@ namespace Game.Core.Items
                 mods[i] = new ModDefinition(i, p.Id, groups.GetIndex(p.Group), p.Tags, p.Categories,
                                             p.Sources, p.Spawn, p.Tiers);
             }
-            return new ModRegistry(mods, groups);
+            return new ModRegistry(mods, groups, stats);
         }
 
         private sealed class Context

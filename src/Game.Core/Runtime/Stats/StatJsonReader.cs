@@ -21,6 +21,8 @@ namespace Game.Core.Stats
     /// a stat that stays on its item; "global_target" names the character stat a local
     /// flat or range stat becomes, e.g.
     /// <c>{ "id": "local_armour", "kind": "flat", "stage": "defences", "local": true, "global_target": "armour" }</c>.
+    /// "decimals" (a whole number, default 0) is how many decimals a local flat or range
+    /// stat's final item value keeps; values are rounded down.
     /// Each record's Source is "file:line", so builder errors point at the entry.
     /// </remarks>
     public static class StatJsonReader
@@ -102,6 +104,7 @@ namespace Game.Core.Stats
                     case "requires":
                     case "local":
                     case "global_target":
+                    case "decimals":
                         break;
                     default:
                         errors.Add($"{DataJson.At(source, p)}: unknown property '{p.Name}'.");
@@ -116,9 +119,10 @@ namespace Game.Core.Stats
             List<string> requires = GetStringArray(obj, "requires", at, errors);
             bool isLocal = GetBool(obj, "local", at, errors);
             string globalTarget = GetString(obj, "global_target", false, at, errors);
+            int? decimals = GetInt(obj, "decimals", at, errors);
 
             return errors.Count == errorsBefore
-                ? StatRecord.WithTargets(id, kind, stage, targets, requires, at, isLocal, globalTarget)
+                ? StatRecord.WithTargets(id, kind, stage, targets, requires, at, isLocal, globalTarget, decimals)
                 : null;
         }
 
@@ -137,6 +141,20 @@ namespace Game.Core.Stats
                 return null;
             }
             return (string)t;
+        }
+
+        /// <summary>Optional whole number; null if absent. Its range is checked by the builder.</summary>
+        private static int? GetInt(JObject obj, string name, string at, List<string> errors)
+        {
+            JToken t = obj[name];
+            if (t == null || t.Type == JTokenType.Null)
+                return null;
+            if (t.Type != JTokenType.Integer || (long)t < int.MinValue || (long)t > int.MaxValue)
+            {
+                errors.Add($"{at}: '{name}' must be a whole number.");
+                return null;
+            }
+            return (int)(long)t;
         }
 
         /// <summary>Optional true or false; false if absent.</summary>

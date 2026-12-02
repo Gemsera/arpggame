@@ -6,7 +6,10 @@ using NUnit.Framework;
 
 namespace Game.Core.Tests.Items
 {
-    /// <summary>Local stats on items: implicits accept them, Item.ApplyTo leaves them out of the character's stats.</summary>
+    /// <summary>
+    /// Local stats on items: implicits accept them, Item.ApplyTo leaves local grants out of the
+    /// character's stats and adds only final properties that have a global target.
+    /// </summary>
     public class ItemLocalStatTests
     {
         private static readonly StatSource Vest = new StatSource(StatSourceKind.Item, 1);
@@ -78,17 +81,18 @@ namespace Game.Core.Tests.Items
         }
 
         [Test]
-        public void ApplyTo_LeavesLocalGrantsOut()
+        public void ApplyTo_LeavesLocalGrantsOut_AddsFinalArmourAsGlobal()
         {
-            // Only life reaches the character: 5 implicit + 6 rolled. Local armour, local
-            // increased armour and local fire stay on the item (piece 4 turns armour into a property).
+            // Life: 5 implicit + 6 rolled. Local armour: (10 implicit + 15 rolled) × 1.2 = 30,
+            // added once as flat armour. Local fire has no global target and stays on the item.
             var stats = new StatCollection(_data.Stats);
 
             NewVestWithMods().ApplyTo(stats, Vest);
 
-            Assert.That(stats.EntryCount, Is.EqualTo(2));
+            Assert.That(stats.EntryCount, Is.EqualTo(3));
             Assert.That(stats.Sum(S("life")), Is.EqualTo(11f));
-            Assert.That(stats.Has(S("armour")), Is.False);
+            Assert.That(stats.EntriesFor(S("armour")), Has.Count.EqualTo(1));
+            Assert.That(stats.Sum(S("armour")), Is.EqualTo(30f));
             Assert.That(stats.EntriesFor(S("local_armour")), Is.Empty);
             Assert.That(stats.EntriesFor(S("local_armour_inc")), Is.Empty);
             Assert.That(stats.EntriesFor(S("local_fire")), Is.Empty);
@@ -100,7 +104,7 @@ namespace Game.Core.Tests.Items
             var stats = new StatCollection(_data.Stats);
             NewVestWithMods().ApplyTo(stats, Vest);
 
-            Assert.That(stats.RemoveSource(Vest), Is.EqualTo(2));
+            Assert.That(stats.RemoveSource(Vest), Is.EqualTo(3));
         }
 
         [Test]
