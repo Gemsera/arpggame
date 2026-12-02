@@ -164,10 +164,30 @@ namespace Game.Core.Tests.Stats
             Assert.That(reg[reg.GetIndex("armour")].Decimals, Is.EqualTo(0));
         }
 
-        [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'defences', 'decimals': 2}",
-                  "only local flat and range stats can have decimals")]
+        [Test]
+        public void Decimals_GlobalFlatAndRange_AreRead()
+        {
+            StatRegistry reg = StatDataLoader.Load(new[] { new DataFile("stats/core.json", J("{'stats': [" +
+                "{'id': 'speed', 'kind': 'flat', 'stage': 'offence', 'decimals': 2}," +
+                "{'id': 'fire', 'kind': 'range', 'stage': 'offence', 'decimals': 1}," +
+                "{'id': 'life', 'kind': 'flat', 'stage': 'defences'}" +
+                "]}")) });
+
+            Assert.That(reg[reg.GetIndex("speed")].Decimals, Is.EqualTo(2));
+            Assert.That(reg[reg.GetIndex("fire")].Decimals, Is.EqualTo(1));
+            Assert.That(reg[reg.GetIndex("life")].Decimals, Is.EqualTo(0));
+        }
+
         [TestCase("{'id': 'x', 'kind': 'increased', 'stage': 'defences', 'target': 'local_armour', 'local': true, 'decimals': 2}",
-                  "only local flat and range stats can have decimals")]
+                  "only flat and range stats can have decimals")]
+        [TestCase("{'id': 'x', 'kind': 'increased', 'stage': 'defences', 'target': 'armour', 'decimals': 2}",
+                  "only flat and range stats can have decimals")]
+        [TestCase("{'id': 'x', 'kind': 'more', 'stage': 'defences', 'target': 'armour', 'decimals': 2}",
+                  "only flat and range stats can have decimals")]
+        [TestCase("{'id': 'x', 'kind': 'flag', 'stage': 'defences', 'decimals': 2}",
+                  "only flat and range stats can have decimals")]
+        [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'defences', 'decimals': 5}",
+                  "decimals must be 0 to 4")]
         [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'defences', 'local': true, 'decimals': 5}",
                   "decimals must be 0 to 4")]
         [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'defences', 'local': true, 'decimals': -1}",
@@ -180,6 +200,50 @@ namespace Game.Core.Tests.Stats
 
             Assert.That(ex.Errors, Has.Count.EqualTo(1));
             Assert.That(ex.Errors[0], Does.Contain(expected));
+        }
+
+        // A global speed stat with the given decimals and a local one with 2 that targets it.
+        private static StatRegistry LoadSpeedPair(string globalDecimals)
+            => Load("{'id': 'speed', 'kind': 'flat', 'stage': 'offence'" + globalDecimals + "}," +
+                    "{'id': 'local_speed', 'kind': 'flat', 'stage': 'offence', 'local': true, 'decimals': 2, 'global_target': 'speed'}");
+
+        [TestCase(", 'decimals': 2")]
+        [TestCase(", 'decimals': 3")]
+        public void GlobalTarget_WithAtLeastTheLocalDecimals_Loads(string globalDecimals)
+        {
+            StatRegistry reg = LoadSpeedPair(globalDecimals);
+
+            Assert.That(reg[reg.GetIndex("local_speed")].GlobalTargetIndex, Is.EqualTo(reg.GetIndex("speed")));
+        }
+
+        [TestCase("", 0)]
+        [TestCase(", 'decimals': 1", 1)]
+        public void GlobalTarget_WithFewerDecimals_Fails(string globalDecimals, int kept)
+        {
+            var ex = Assert.Throws<DataLoadException>(() => LoadSpeedPair(globalDecimals));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.Contain("stat 'local_speed'")
+                .And.Contain($"global_target 'speed' keeps {kept} decimals, fewer than the 2"));
+        }
+
+        [Test]
+        public void GlobalTarget_WithFewerDecimals_ReportedForRanges()
+        {
+            var ex = LoadFails("{'id': 'local_fire', 'kind': 'range', 'stage': 'offence', 'local': true, " +
+                               "'decimals': 1, 'global_target': 'damage'}");
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.Contain("global_target 'damage' keeps 0 decimals, fewer than the 1"));
+        }
+
+        [Test]
+        public void GlobalTarget_WithBadDecimals_ReportsOnlyTheBadDecimals()
+        {
+            var ex = Assert.Throws<DataLoadException>(() => LoadSpeedPair(", 'decimals': 9"));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.Contain("stat 'speed'").And.Contain("decimals must be 0 to 4"));
         }
 
         // --- collections ---

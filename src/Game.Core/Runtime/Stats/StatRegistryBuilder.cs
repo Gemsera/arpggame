@@ -23,7 +23,7 @@ namespace Game.Core.Stats
         public bool IsLocal { get; }
         /// <summary>Character stat a local flat or range stat becomes, or null.</summary>
         public string GlobalTarget { get; }
-        /// <summary>Decimals a local flat or range stat's final item value keeps, or null (0).</summary>
+        /// <summary>Decimals a flat or range stat's final value keeps (rounded down), or null (0).</summary>
         public int? Decimals { get; }
         /// <summary>Where the record came from (file path), for error messages.</summary>
         public string Source { get; }
@@ -75,8 +75,9 @@ namespace Game.Core.Stats
     /// Local stats (item values such as local_armour) follow extra rules so an item's values
     /// can be compiled from the item alone: kind flat, range or increased; no requires;
     /// increased stats target only stats on their own side (local or global); and only
-    /// flat or range local stats may name a global target, a global stat of the same kind,
-    /// or set decimals (0 to <see cref="StatFormula.MaxDecimals"/>).
+    /// flat or range local stats may name a global target, a global stat of the same kind
+    /// that keeps at least as many decimals.
+    /// Any flat or range stat, local or global, may set decimals (0 to <see cref="StatFormula.MaxDecimals"/>).
     /// </remarks>
     public sealed class StatRegistryBuilder
     {
@@ -154,6 +155,10 @@ namespace Game.Core.Stats
                 globalTargets[i] = LinkGlobalTarget(ordered[i], kinds[i], indexById, kinds, locals, errors);
             }
 
+            // Needs every stat's decimals, so it runs after the loop above.
+            for (int i = 0; i < ordered.Count; i++)
+                CheckGlobalTargetDecimals(ordered, i, globalTargets[i], decimals, errors);
+
             if (errors.Count > 0)
                 throw new DataLoadException("Stat", errors);
 
@@ -174,9 +179,9 @@ namespace Game.Core.Stats
         {
             if (r.Decimals == null)
                 return 0;
-            if (!r.IsLocal || (kind != null && kind != StatKind.Flat && kind != StatKind.Range))
+            if (kind != null && kind != StatKind.Flat && kind != StatKind.Range)
             {
-                errors.Add($"{r.Source}: stat '{r.Id}': only local flat and range stats can have decimals.");
+                errors.Add($"{r.Source}: stat '{r.Id}': only flat and range stats can have decimals.");
                 return 0;
             }
             if (r.Decimals.Value < 0 || r.Decimals.Value > StatFormula.MaxDecimals)
@@ -185,6 +190,24 @@ namespace Game.Core.Stats
                 return 0;
             }
             return r.Decimals.Value;
+        }
+
+        /// <summary>
+        /// A local stat's global target must keep at least the local stat's decimals, or the value
+        /// would lose decimals on the character (1.65 attack speed from an item read as 1).
+        /// </summary>
+        private static void CheckGlobalTargetDecimals(List<StatRecord> ordered, int i, int globalTarget, int[] decimals,
+                                                      List<string> errors)
+        {
+            if (globalTarget == StatDefinition.NoTarget || decimals[globalTarget] >= decimals[i])
+                return;
+            StatRecord r = ordered[i];
+            StatRecord t = ordered[globalTarget];
+            if ((t.Decimals ?? 0) != decimals[globalTarget])
+                return; // the target's decimals were bad and are already reported
+
+            errors.Add($"{r.Source}: stat '{r.Id}': global_target '{t.Id}' keeps {decimals[globalTarget]} decimals, " +
+                       $"fewer than the {decimals[i]} '{r.Id}' keeps; give '{t.Id}' at least {decimals[i]}.");
         }
 
         private static int LinkGlobalTarget(

@@ -73,8 +73,10 @@ namespace Game.Core.Stats
         public bool HasGlobalTarget => GlobalTargetIndex != NoTarget;
 
         /// <summary>
-        /// For a local flat or range stat, how many decimals its final item value keeps
-        /// (rounded down): 0 for armour and damage, 2 for attack speed. 0 for every other stat.
+        /// For a flat or range stat, how many decimals its final value keeps (rounded down):
+        /// 0 for armour, life and damage, 2 for attack speed. Local stats round their item value;
+        /// global stats round their compiled character value. A local stat's global target keeps
+        /// at least as many. Always 0 for increased, more and flag stats.
         /// </summary>
         public int Decimals { get; }
 

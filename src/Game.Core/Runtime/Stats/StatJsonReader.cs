@@ -21,8 +21,9 @@ namespace Game.Core.Stats
     /// a stat that stays on its item; "global_target" names the character stat a local
     /// flat or range stat becomes, e.g.
     /// <c>{ "id": "local_armour", "kind": "flat", "stage": "defences", "local": true, "global_target": "armour" }</c>.
-    /// "decimals" (a whole number, default 0) is how many decimals a local flat or range
-    /// stat's final item value keeps; values are rounded down.
+    /// "decimals" (a whole number, default 0) is how many decimals a flat or range stat's
+    /// final value keeps, local (item properties) or global (compiled character stats);
+    /// values are rounded down.
     /// Each record's Source is "file:line", so builder errors point at the entry.
     /// </remarks>
     public static class StatJsonReader
