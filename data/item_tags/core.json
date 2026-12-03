@@ -28,6 +28,7 @@
     "wand",
     "staff",
     "one_hand",
-    "two_hand"
+    "two_hand",
+    "melee_weapon"
   ]
 }

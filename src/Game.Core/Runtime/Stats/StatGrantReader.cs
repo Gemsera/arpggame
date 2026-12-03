@@ -19,6 +19,8 @@ namespace Game.Core.Stats
     /// Range stats take min and max; every other kind takes value. A per grant reads a flat
     /// stat from an earlier stage and can't add to a flag or a range. Local stats (item
     /// values) never take part in a per grant, and only arrays read for items accept them.
+    /// Skill stats (<see cref="StatDefinition.IsSkillStat"/>) are accepted only by arrays read for
+    /// skills, as a granted stat or as a per stat.
     /// </remarks>
     public static class StatGrantReader
     {
@@ -62,15 +64,16 @@ namespace Game.Core.Stats
 
         /// <summary>
         /// Reads an array of grants (for data rows that embed one, like passives and item implicits).
-        /// <paramref name="allowLocal"/> is true only for grants that belong to an item.
+        /// <paramref name="allowLocal"/> is true only for grants that belong to an item;
+        /// <paramref name="allowSkill"/> only for grants that belong to a skill.
         /// </summary>
         internal static List<StatGrant> ReadArray(JArray array, string source, StatRegistry stats, List<string> errors,
-                                                  bool allowLocal)
+                                                  bool allowLocal, bool allowSkill = false)
         {
             var result = new List<StatGrant>(array.Count);
             foreach (JToken token in array)
             {
-                StatGrant? grant = ReadGrant(token, source, stats, allowLocal, errors);
+                StatGrant? grant = ReadGrant(token, source, stats, allowLocal, allowSkill, errors);
                 if (grant.HasValue)
                     result.Add(grant.Value);
             }
@@ -78,7 +81,7 @@ namespace Game.Core.Stats
         }
 
         private static StatGrant? ReadGrant(JToken token, string source, StatRegistry stats, bool allowLocal,
-                                            List<string> errors)
+                                            bool allowSkill, List<string> errors)
         {
             string at = DataJson.At(source, token);
             if (!(token is JObject obj))
@@ -105,6 +108,12 @@ namespace Game.Core.Stats
             if (def.IsLocal && !allowLocal)
             {
                 errors.Add($"{at}: '{id}' is a local stat; only items can grant it.");
+                return null;
+            }
+
+            if (def.IsSkillStat && !allowSkill)
+            {
+                errors.Add($"{at}: '{id}' is a skill stat; only skill data can grant it.");
                 return null;
             }
 
@@ -141,11 +150,11 @@ namespace Game.Core.Stats
             if (!hasPer)
                 return StatGrant.Plain(def.Index, value.Value);
 
-            return ReadPer(perToken, def, value.Value, source, stats, errors);
+            return ReadPer(perToken, def, value.Value, source, stats, allowSkill, errors);
         }
 
         private static StatGrant? ReadPer(JToken perToken, StatDefinition target, float value,
-                                          string source, StatRegistry stats, List<string> errors)
+                                          string source, StatRegistry stats, bool allowSkill, List<string> errors)
         {
             string at = DataJson.At(source, perToken);
             if (!(perToken is JObject per))
@@ -171,6 +180,8 @@ namespace Game.Core.Stats
                 errors.Add($"{at}: per stat '{perStat.Id}' must be a flat stat.");
             if (target.IsLocal || perStat.IsLocal)
                 errors.Add($"{at}: per grants can't use local stats (item values don't depend on the character).");
+            if (perStat.IsSkillStat && !allowSkill)
+                errors.Add($"{at}: per stat '{perStat.Id}' is a skill stat; only skill data can use it.");
             if (perStat.Stage >= target.Stage)
                 errors.Add($"{at}: per stat '{perStat.Id}' ({perStat.Stage}) must be in a stage before '{target.Id}' ({target.Stage}).");
 

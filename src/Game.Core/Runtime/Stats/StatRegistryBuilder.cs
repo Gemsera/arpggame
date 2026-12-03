@@ -25,6 +25,8 @@ namespace Game.Core.Stats
         public string GlobalTarget { get; }
         /// <summary>Decimals a flat or range stat's final value keeps (rounded down), or null (0).</summary>
         public int? Decimals { get; }
+        /// <summary>True for a stat only skill data may grant (damage_effectiveness, base_cast_time...).</summary>
+        public bool IsSkillStat { get; }
         /// <summary>Where the record came from (file path), for error messages.</summary>
         public string Source { get; }
 
@@ -40,7 +42,7 @@ namespace Game.Core.Stats
 
         private StatRecord(string id, string kind, string stage, IReadOnlyList<string> targets,
                            IReadOnlyList<string> requires, string source,
-                           bool isLocal = false, string globalTarget = null, int? decimals = null)
+                           bool isLocal = false, string globalTarget = null, int? decimals = null, bool isSkillStat = false)
         {
             Id = id;
             Kind = kind;
@@ -51,16 +53,18 @@ namespace Game.Core.Stats
             IsLocal = isLocal;
             GlobalTarget = globalTarget;
             Decimals = decimals;
+            IsSkillStat = isSkillStat;
         }
 
         /// <summary>
         /// A record with any number of targets (e.g. increased elemental damage), optionally
-        /// local, with a global target and with decimals.
+        /// local, with a global target and with decimals, or a skill stat.
         /// </summary>
         public static StatRecord WithTargets(string id, string kind, string stage, IReadOnlyList<string> targets,
                                              IReadOnlyList<string> requires, string source,
-                                             bool isLocal = false, string globalTarget = null, int? decimals = null)
-            => new StatRecord(id, kind, stage, targets, requires, source, isLocal, globalTarget, decimals);
+                                             bool isLocal = false, string globalTarget = null, int? decimals = null,
+                                             bool isSkillStat = false)
+            => new StatRecord(id, kind, stage, targets, requires, source, isLocal, globalTarget, decimals, isSkillStat);
 
         private static IReadOnlyList<string> ToList(string target)
             => string.IsNullOrEmpty(target) ? null : new[] { target };
@@ -78,6 +82,8 @@ namespace Game.Core.Stats
     /// flat or range local stats may name a global target, a global stat of the same kind
     /// that keeps at least as many decimals.
     /// Any flat or range stat, local or global, may set decimals (0 to <see cref="StatFormula.MaxDecimals"/>).
+    /// Skill stats (only skill data may grant them) can't be local, and no local stat may name one as its
+    /// global target.
     /// </remarks>
     public sealed class StatRegistryBuilder
     {
@@ -139,8 +145,14 @@ namespace Game.Core.Stats
             }
 
             var locals = new bool[ordered.Count];
+            var skills = new bool[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
+            {
                 locals[i] = ordered[i].IsLocal;
+                skills[i] = ordered[i].IsSkillStat;
+                if (locals[i] && skills[i])
+                    errors.Add($"{ordered[i].Source}: stat '{ordered[i].Id}': a stat can't be both local and a skill stat.");
+            }
 
             var targets = new int[ordered.Count][];
             var requires = new TagSet[ordered.Count];
@@ -152,7 +164,7 @@ namespace Game.Core.Stats
                 decimals[i] = CheckDecimals(ordered[i], kinds[i], errors);
                 targets[i] = LinkTargets(ordered[i], kinds[i], stages[i], indexById, kinds, stages, locals, errors);
                 requires[i] = LinkRequires(ordered[i], errors);
-                globalTargets[i] = LinkGlobalTarget(ordered[i], kinds[i], indexById, kinds, locals, errors);
+                globalTargets[i] = LinkGlobalTarget(ordered[i], kinds[i], indexById, kinds, locals, skills, errors);
             }
 
             // Needs every stat's decimals, so it runs after the loop above.
@@ -165,7 +177,7 @@ namespace Game.Core.Stats
             var stats = new StatDefinition[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
                 stats[i] = new StatDefinition(i, ordered[i].Id, kinds[i].Value, stages[i].Value, targets[i], requires[i],
-                                              locals[i], globalTargets[i], decimals[i]);
+                                              locals[i], globalTargets[i], decimals[i], skills[i]);
             return new StatRegistry(stats);
         }
 
@@ -212,7 +224,7 @@ namespace Game.Core.Stats
 
         private static int LinkGlobalTarget(
             StatRecord r, StatKind? kind, Dictionary<string, int> indexById, StatKind?[] kinds, bool[] locals,
-            List<string> errors)
+            bool[] skills, List<string> errors)
         {
             if (r.GlobalTarget == null)
                 return StatDefinition.NoTarget;
@@ -236,6 +248,11 @@ namespace Game.Core.Stats
             if (locals[t])
             {
                 errors.Add($"{r.Source}: stat '{r.Id}': global_target '{r.GlobalTarget}' is local; it must be a global stat.");
+                return StatDefinition.NoTarget;
+            }
+            if (skills[t])
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': global_target '{r.GlobalTarget}' is a skill stat; items can't give it.");
                 return StatDefinition.NoTarget;
             }
             if (kinds[t] != null && kinds[t] != kind)

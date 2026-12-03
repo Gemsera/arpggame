@@ -3,7 +3,7 @@
     {
       "id": "rusted_hatchet",
       "class": "one_hand_axe",
-      "tags": ["weapon", "axe", "one_hand"],
+      "tags": ["weapon", "axe", "one_hand", "melee_weapon"],
       "drop_level": 1,
       "requirements": { "level": 1, "strength": 10 },
       "properties": {

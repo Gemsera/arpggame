@@ -404,6 +404,11 @@ namespace Game.Core.Items
                 errors.Add($"{at}: unknown stat '{statId}'.");
                 return null;
             }
+            if (stats[statIndex].IsSkillStat)
+            {
+                errors.Add($"{at}: '{statId}' is a skill stat; only skill data can grant it.");
+                return null;
+            }
             if (errors.Count > errorsBefore)
                 return null;
 

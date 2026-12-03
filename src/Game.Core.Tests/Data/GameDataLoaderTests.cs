@@ -34,6 +34,8 @@ namespace Game.Core.Tests.Data
         private const string ContainersJson =
             "{'containers': [{'id': 'equipment', 'stats': 'character', 'slots': [" +
             "{'id': 'amulet', 'accepts': ['amulet']}, {'id': 'ring_1', 'accepts': ['ring']}]}]}";
+        private const string SkillsJson =
+            "{'skills': [{'id': 'zap', 'tags': ['spell', 'projectile'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}]}";
         private const string ModTags = "{'tags': ['life', 'defence']}";
         private const string ModCategories = "{'categories': {'life': 2}}";
         private const string Mods =
@@ -92,6 +94,7 @@ namespace Game.Core.Tests.Data
                 .With("item_classes", "core.json", ItemClasses)
                 .With("item_bases", "rings.json", ItemBases)
                 .With("containers", "core.json", ContainersJson)
+                .With("skills", "core.json", SkillsJson)
                 .With("mod_tags", "core.json", ModTags)
                 .With("mod_categories", "core.json", ModCategories)
                 .With("mods", "core.json", Mods)
@@ -107,7 +110,7 @@ namespace Game.Core.Tests.Data
 
             Assert.That(fake.Reads, Is.EqualTo(new[]
             {
-                "tags", "stats", "characters", "character_classes", "item_tags", "inventory", "item_classes", "item_bases", "containers", "mod_tags",
+                "tags", "stats", "characters", "character_classes", "item_tags", "inventory", "item_classes", "item_bases", "containers", "skills", "mod_tags",
                 "mod_categories", "mods", "drop_rates", "crafting",
             }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
@@ -122,6 +125,8 @@ namespace Game.Core.Tests.Data
             Assert.That(ring.ClassIndex, Is.EqualTo(data.ItemClasses.GetIndex("ring")));
             Assert.That(ring.Tags, Is.EqualTo(data.ItemTags.ToSet("ring", "jewellery")));
             Assert.That(ring.Implicits[0].StatIndex, Is.EqualTo(data.Stats.GetIndex("life")));
+            Assert.That(data.Skills.Count, Is.EqualTo(1));
+            Assert.That(data.Skills[0].Tags, Is.EqualTo(data.Tags.ToSet("spell", "projectile")));
             SlotRef ring1 = data.Containers.FindSlot("equipment", "ring_1");
             Assert.That(data.Containers[ring1].Accepts(ring.ClassIndex), Is.True);
             Assert.That(data.Containers.Describe(ring1), Is.EqualTo("equipment/ring_1"));
@@ -308,6 +313,19 @@ namespace Game.Core.Tests.Data
         }
 
         [Test]
+        public void SkillErrors_StopBeforeModTags()
+        {
+            FakeFolders fake = Valid()
+                .With("skills", "bad.json", "{'skills': [{'id': 'bolt', 'tags': ['projectile'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}]}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Skill data"));
+            Assert.That(ex.Errors[0], Does.StartWith("skills/bad.json").And.Contain("exactly one of 'attack' and 'spell'"));
+            Assert.That(fake.Reads[fake.Reads.Count - 1], Is.EqualTo("skills"));
+        }
+
+        [Test]
         public void NoContainerFiles_GiveAnEmptyRegistry()
         {
             var fake = new FakeFolders()
@@ -462,6 +480,7 @@ namespace Game.Core.Tests.Data
                 Write(root, "item_classes/core.json", ItemClasses);
                 Write(root, "item_bases/rings.json", ItemBases);
                 Write(root, "containers/core.json", ContainersJson);
+                Write(root, "skills/core.json", SkillsJson);
                 Write(root, "mod_tags/core.json", ModTags);
                 Write(root, "mod_categories/core.json", ModCategories);
                 Write(root, "mods/core.json", Mods);
@@ -473,6 +492,7 @@ namespace Game.Core.Tests.Data
                 Assert.That(data.Stats.Count, Is.EqualTo(4));
                 Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
                 Assert.That(data.Containers.Count, Is.EqualTo(1));
+                Assert.That(data.Skills.Count, Is.EqualTo(1));
                 Assert.That(data.CharacterClasses.Count, Is.EqualTo(2));
             }
             finally
@@ -505,6 +525,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.ItemClasses.Count, Is.GreaterThan(0));
             Assert.That(data.ItemBases.Count, Is.GreaterThan(0));
             Assert.That(data.Containers.Count, Is.GreaterThan(0));
+            Assert.That(data.Skills.Count, Is.GreaterThan(0));
             Assert.That(data.ModTags.Count, Is.GreaterThan(0));
             Assert.That(data.ModCategories.Count, Is.GreaterThan(0));
             Assert.That(data.Mods.Count, Is.GreaterThan(0));

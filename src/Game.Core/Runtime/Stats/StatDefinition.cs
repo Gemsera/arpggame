@@ -80,8 +80,16 @@ namespace Game.Core.Stats
         /// </summary>
         public int Decimals { get; }
 
+        /// <summary>
+        /// True for a stat that only skill data may grant (damage_effectiveness, base_cast_time, a spell's
+        /// base damage). Item bases, mods, the character base and class grants refuse it, so no item can
+        /// grant one; supports will be allowed to later. Never local.
+        /// </summary>
+        public bool IsSkillStat { get; }
+
         internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int[] targetIndices, TagSet requires,
-                                bool isLocal = false, int globalTargetIndex = NoTarget, int decimals = 0)
+                                bool isLocal = false, int globalTargetIndex = NoTarget, int decimals = 0,
+                                bool isSkillStat = false)
         {
             Index = index;
             Id = id;
@@ -92,6 +100,7 @@ namespace Game.Core.Stats
             IsLocal = isLocal;
             GlobalTargetIndex = globalTargetIndex;
             Decimals = decimals;
+            IsSkillStat = isSkillStat;
         }
 
         public override string ToString() => Id;

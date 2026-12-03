@@ -1,0 +1,38 @@
+{
+  "stats": [
+    {
+      "id": "damage_effectiveness",
+      "kind": "flat",
+      "stage": "offence",
+      "skill": true
+    },
+    {
+      "id": "skill_physical_damage",
+      "kind": "range",
+      "stage": "offence",
+      "decimals": 2,
+      "skill": true
+    },
+    {
+      "id": "skill_fire_damage",
+      "kind": "range",
+      "stage": "offence",
+      "decimals": 2,
+      "skill": true
+    },
+    {
+      "id": "base_critical_chance",
+      "kind": "flat",
+      "stage": "offence",
+      "decimals": 2,
+      "skill": true
+    },
+    {
+      "id": "base_cast_time",
+      "kind": "flat",
+      "stage": "offence",
+      "decimals": 2,
+      "skill": true
+    }
+  ]
+}
