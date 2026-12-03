@@ -381,6 +381,55 @@ namespace Game.Core.Tests.Stats
             Assert.That(result.DebugRawMax(_life), Is.EqualTo(0f));
         }
 
+        // --- scaling factor ---
+
+        [Test]
+        public void ScalingFactor_IsIncreasedTimesMore()
+        {
+            // life: × (1 + 0.5) × 1.2 × 1.1
+            var s = NewStats();
+            s.Add(_life, 100f, Base);
+            s.Add(_lifeInc, 50f, Node);
+            s.Add(_lifeMore, 20f, Node);
+            s.Add(_lifeMore2, 10f, Ring);
+            CompiledStats c = _compiler.Compile(s);
+
+            Assert.That(_compiler.ScalingFactor(c, _life), Is.EqualTo(1.5 * 1.2 * 1.1).Within(1e-12));
+        }
+
+        [Test]
+        public void ScalingFactor_WithNothingScalingTheStat_IsOne()
+        {
+            CompiledStats c = _compiler.Compile(NewStats());
+
+            Assert.That(_compiler.ScalingFactor(c, _accuracy), Is.EqualTo(1.0));
+            Assert.That(_compiler.ScalingFactor(c, _life), Is.EqualTo(1.0));
+        }
+
+        [Test]
+        public void ScalingFactor_ClampsLikeTheCompiler()
+        {
+            var s = NewStats();
+            s.Add(_lifeInc, -150f, Node);
+
+            Assert.That(_compiler.ScalingFactor(_compiler.Compile(s), _life), Is.EqualTo(0.0));
+        }
+
+        [Test]
+        public void ScalingFactor_BadArguments_Throw()
+        {
+            var b = new StatRegistryBuilder();
+            b.Add(new StatRecord("life", "flat", "defences", null, "test"));
+            StatRegistry otherRegistry = b.Build();
+            CompiledStats other = new StatCompiler(otherRegistry).Compile(new StatCollection(otherRegistry));
+            CompiledStats c = _compiler.Compile(NewStats());
+
+            Assert.Throws<ArgumentNullException>(() => _compiler.ScalingFactor(null!, _life));
+            Assert.Throws<ArgumentException>(() => _compiler.ScalingFactor(other, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _compiler.ScalingFactor(c, -1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _compiler.ScalingFactor(c, _reg.Count));
+        }
+
         [Test]
         public void Get_ById()
         {

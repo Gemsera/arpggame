@@ -82,7 +82,7 @@ namespace Game.Core.Tests.Stats
                   "stat 'x': display_decimals must be 0 to 0 (the stat's decimals)")]
         [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'offence', 'decimals': 2, 'display_decimals': -1}",
                   "stat 'x': display_decimals must be 0 to 2 (the stat's decimals)")]
-        [TestCase("{'id': 'x', 'kind': 'increased', 'stage': 'offence', 'target': 'life', 'display_decimals': 0}",
+        [TestCase("{'id': 'x', 'kind': 'increased', 'stage': 'defences', 'target': 'life', 'display_decimals': 0}",
                   "stat 'x': only flat and range stats can have display_decimals")]
         [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'offence', 'decimals': 2, 'display_decimals': 1.5}",
                   "'display_decimals' must be a whole number")]

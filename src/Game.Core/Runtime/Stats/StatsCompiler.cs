@@ -178,6 +178,31 @@ namespace Game.Core.Stats
             }
         }
 
+        /// <summary>
+        /// The increased × more factor this compiler applied to a flat or range stat in <paramref name="compiled"/>:
+        /// max(0, 1 + increased / 100) × Π more multipliers, from the compiled increased and more stats that target it
+        /// (those whose requires the context didn't meet read 0, so they count as nothing). 1 when nothing scales it.
+        /// For callers that scale a computed base themselves, in double, instead of storing it as a float entry.
+        /// </summary>
+        public double ScalingFactor(CompiledStats compiled, int statIndex)
+        {
+            if (compiled == null)
+                throw new ArgumentNullException(nameof(compiled));
+            if (!ReferenceEquals(compiled.Registry, _registry))
+                throw new ArgumentException("The compiled stats must use the compiler's registry.", nameof(compiled));
+            if ((uint)statIndex >= (uint)_registry.Count)
+                throw new ArgumentOutOfRangeException(nameof(statIndex), statIndex, "Not a stat index in this registry.");
+
+            double[] v = compiled.Values;
+            double increased = 0.0;
+            foreach (int t in _increasedByTarget[statIndex])
+                increased += v[t];
+            double more = 1.0;
+            foreach (int t in _moreByTarget[statIndex])
+                more *= StatFormula.MoreMultiplier(v[t]);
+            return StatFormula.Factor(increased, more);
+        }
+
         private static double SumWithPer(StatCollection stats, int statIndex, double[] v)
         {
             double sum = 0.0;
