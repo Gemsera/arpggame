@@ -10,6 +10,7 @@ src/Game.Unity/[Ll]ogs/
 src/Game.Unity/[Uu]ser[Ss]ettings/
 src/Game.Unity/[Mm]emoryCaptures/
 src/Game.Unity/[Rr]ecordings/
+src/Game.Unity/UIElementsSchema/
 
 # Unity-generated IDE files (only inside the Unity project)
 src/Game.Unity/*.csproj
