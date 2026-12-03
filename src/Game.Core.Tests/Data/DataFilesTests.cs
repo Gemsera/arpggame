@@ -57,6 +57,73 @@ namespace Game.Core.Tests.Data
             Assert.Throws<DirectoryNotFoundException>(() => DataFiles.ReadFolder(_root, "monsters"));
         }
 
+        // --- resolving the data folder ---
+
+        [Test]
+        public void ResolveRoot_UsesTheDefault_RelativeToTheBase()
+        {
+            string baseDir = Path.Combine(_root, "src", "Game.Unity");
+
+            string resolved = DataFiles.ResolveRoot(baseDir, Path.Combine("..", "..", "data"));
+
+            Assert.That(resolved, Is.EqualTo(Path.Combine(_root, "data")));
+        }
+
+        [TestCase(null)]
+        [TestCase("")]
+        [TestCase("   ")]
+        public void ResolveRoot_EmptyOverride_UsesTheDefault(string? overridePath)
+        {
+            Assert.That(DataFiles.ResolveRoot(_root, "data", overridePath), Is.EqualTo(Path.Combine(_root, "data")));
+        }
+
+        [Test]
+        public void ResolveRoot_RelativeOverride_IsRelativeToTheBase()
+        {
+            Assert.That(DataFiles.ResolveRoot(_root, "data", " game_data "), Is.EqualTo(Path.Combine(_root, "game_data")));
+        }
+
+        [Test]
+        public void ResolveRoot_AbsoluteOverride_IsUsedAsIs()
+        {
+            string elsewhere = Path.Combine(Path.GetTempPath(), "somewhere", "data");
+
+            Assert.That(DataFiles.ResolveRoot(_root, "data", elsewhere), Is.EqualTo(Path.GetFullPath(elsewhere)));
+        }
+
+        [Test]
+        public void ResolveRoot_DropsATrailingSeparator()
+        {
+            string withSeparator = Path.Combine(_root, "data") + Path.DirectorySeparatorChar;
+
+            Assert.That(DataFiles.ResolveRoot(_root, "data", withSeparator), Is.EqualTo(Path.Combine(_root, "data")));
+        }
+
+        [Test]
+        public void ResolveRoot_MissingArguments_Throw()
+        {
+            Assert.Throws<ArgumentException>(() => DataFiles.ResolveRoot(null!, "data"));
+            Assert.Throws<ArgumentException>(() => DataFiles.ResolveRoot("", "data"));
+            Assert.Throws<ArgumentException>(() => DataFiles.ResolveRoot(_root, null!));
+            Assert.Throws<ArgumentException>(() => DataFiles.ResolveRoot(_root, " "));
+        }
+
+        [Test]
+        public void LooksLikeDataRoot_NeedsAStatsFolder()
+        {
+            Assert.That(DataFiles.LooksLikeDataRoot(_root), Is.True); // SetUp writes stats/
+            Assert.That(DataFiles.LooksLikeDataRoot(Path.Combine(_root, "items")), Is.False);
+            Assert.That(DataFiles.LooksLikeDataRoot(Path.Combine(_root, "missing")), Is.False);
+            Assert.That(DataFiles.LooksLikeDataRoot(null!), Is.False);
+            Assert.That(DataFiles.LooksLikeDataRoot(""), Is.False);
+        }
+
+        [Test]
+        public void RepoDataRoot_LooksLikeDataRoot()
+        {
+            Assert.That(DataFiles.LooksLikeDataRoot(TestData.FindDataRoot()), Is.True);
+        }
+
         [Test]
         public void DataFile_RejectsNulls()
         {
