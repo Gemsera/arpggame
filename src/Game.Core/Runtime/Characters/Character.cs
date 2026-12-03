@@ -2,13 +2,14 @@ using System;
 using System.Collections.Generic;
 using Game.Core.Data;
 using Game.Core.Items;
+using Game.Core.Skills;
 using Game.Core.Stats;
 
 namespace Game.Core.Characters
 {
     /// <summary>
     /// A character: class, level, an item container for every container in data (equipment, charms),
-    /// and its compiled stats. The character sheet reads from it and sends requests ("equip this item")
+    /// its skills, its compiled stats and its compiled skills. The character sheet reads from it and sends requests ("equip this item")
     /// back to it; game rules live here, never in UI code.
     /// </summary>
     /// <remarks>
@@ -32,6 +33,13 @@ namespace Game.Core.Characters
     /// compares each equipped item's <see cref="Item.Revision"/> with the one seen last.
     /// </para>
     /// <para>
+    /// Skills are given directly (<see cref="SetSkill"/>) for now. <see cref="GetCompiledSkill"/> compiles one
+    /// with <see cref="SkillCompiler"/> from the character's entries and the main-hand weapon (the slot with the
+    /// <see cref="SlotRoles.MainHand"/> role), and caches it until <see cref="Version"/> changes. The compiler
+    /// only reads the character's collection, which never holds skill stats, so compiling a skill never
+    /// changes the character or another skill.
+    /// </para>
+    /// <para>
     /// Single-threaded: reading can trigger a rebuild, so don't use one character from several threads,
     /// not even for reads.
     /// </para>
@@ -45,6 +53,12 @@ namespace Game.Core.Characters
         private readonly Item[][] _items;
         private readonly int[][] _seenRevisions; // each equipped item's Revision when last seen
         private readonly List<KeyValuePair<StatSource, StatGrant[]>> _extraSources = new List<KeyValuePair<StatSource, StatGrant[]>>();
+        private readonly List<CharacterSkill> _skills = new List<CharacterSkill>();
+
+        // Compiled skills by skill index, valid while _version equals _compiledSkillsVersion.
+        private readonly Dictionary<int, CompiledSkill> _compiledSkills = new Dictionary<int, CompiledSkill>();
+        private int _compiledSkillsVersion = -1;
+        private SkillCompiler _skillCompiler;
 
         // Rebuilt state.
         private readonly StatCollection _stats;
@@ -150,6 +164,48 @@ namespace Game.Core.Characters
         public bool TryFindSlot(string containerId, string slotId, out SlotRef slot)
             => _containers.TryFindSlot(containerId, slotId, out slot);
 
+        /// <summary>The skills the character has, in the order they were first given.</summary>
+        public IReadOnlyList<CharacterSkill> Skills => _skills;
+
+        /// <summary>True if the character has the skill.</summary>
+        public bool HasSkill(string skillId) => IndexOfSkill(SkillIndex(skillId)) >= 0;
+
+        /// <summary>
+        /// The skill compiled for this character now: its damage, speed, crit and accuracy, or why it can't be
+        /// used (an attack without a usable main-hand weapon). Cached until <see cref="Version"/> changes.
+        /// Throws if the character doesn't have the skill.
+        /// </summary>
+        public CompiledSkill GetCompiledSkill(string skillId)
+        {
+            int skillIndex = SkillIndex(skillId);
+            int position = IndexOfSkill(skillIndex);
+            if (position < 0)
+                throw new KeyNotFoundException($"The character doesn't have skill '{skillId}'; give it with SetSkill first.");
+
+            EnsureBuilt(); // also notices crafted items, which can change _version
+            if (_compiledSkillsVersion != _version)
+            {
+                _compiledSkills.Clear();
+                _compiledSkillsVersion = _version;
+            }
+            if (_compiledSkills.TryGetValue(skillIndex, out CompiledSkill cached))
+                return cached;
+
+            Item mainHand = null;
+            bool mainHandActive = false;
+            if (_containers.TryFindSlotWithRole(SlotRoles.MainHand, out SlotRef slot))
+            {
+                mainHand = _items[slot.ContainerIndex][slot.SlotIndex];
+                mainHandActive = mainHand != null && _status[slot.ContainerIndex][slot.SlotIndex].IsActive;
+            }
+
+            _skillCompiler ??= new SkillCompiler(_data);
+            CharacterSkill skill = _skills[position];
+            CompiledSkill compiled = _skillCompiler.Compile(_stats, skill.Skill, skill.Level, mainHand, mainHandActive);
+            _compiledSkills.Add(skillIndex, compiled);
+            return compiled;
+        }
+
         // --- changing ---
 
         /// <summary>
@@ -245,6 +301,44 @@ namespace Game.Core.Characters
                 return false;
             _extraSources.RemoveAt(index);
             Changed();
+            return true;
+        }
+
+        /// <summary>
+        /// Gives the character a skill at a level, or changes the level of one it has. Throws for an unknown
+        /// skill or a level the skill doesn't have. A skill doesn't change the character's stats, so this bumps
+        /// <see cref="Version"/> without a stats rebuild.
+        /// </summary>
+        public void SetSkill(string skillId, int level)
+        {
+            int skillIndex = SkillIndex(skillId);
+            SkillDefinition def = _data.Skills[skillIndex];
+            if (level < 1 || level > def.MaxLevel)
+                throw new ArgumentOutOfRangeException(nameof(level), level,
+                    $"Skill '{def.Id}' has levels 1 to {def.MaxLevel}; {level} isn't one of them.");
+
+            int position = IndexOfSkill(skillIndex);
+            if (position >= 0)
+            {
+                if (_skills[position].Level == level)
+                    return;
+                _skills[position] = new CharacterSkill(def, level);
+            }
+            else
+            {
+                _skills.Add(new CharacterSkill(def, level));
+            }
+            _version++; // skills don't touch the character's stats: no rebuild, only new compiled skills
+        }
+
+        /// <summary>Takes a skill away. False (and no change) if the character doesn't have it.</summary>
+        public bool RemoveSkill(string skillId)
+        {
+            int position = IndexOfSkill(SkillIndex(skillId));
+            if (position < 0)
+                return false;
+            _skills.RemoveAt(position);
+            _version++;
             return true;
         }
 
@@ -460,6 +554,16 @@ namespace Game.Core.Characters
             slot = default;
             return false;
         }
+
+        /// <summary>The skill's index in the data; throws for an unknown skill id.</summary>
+        private int SkillIndex(string skillId)
+        {
+            if (!_data.Skills.TryGetIndex(skillId, out int index))
+                throw new ArgumentException($"Unknown skill '{skillId}'.", nameof(skillId));
+            return index;
+        }
+
+        private int IndexOfSkill(int skillIndex) => _skills.FindIndex(s => s.Skill.Index == skillIndex);
 
         private int IndexOfSource(StatSource source)
             => _extraSources.FindIndex(e => e.Key == source);
