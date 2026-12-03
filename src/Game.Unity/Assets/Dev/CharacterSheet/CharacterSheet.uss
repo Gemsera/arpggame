@@ -1,0 +1,157 @@
+/* Dev character sheet: plain dark layout, readable over any scene. */
+
+.sheet-root {
+    flex-grow: 1;
+    background-color: rgb(24, 24, 28);
+    color: rgb(220, 220, 220);
+    padding: 12px;
+    font-size: 14px;
+}
+
+.sheet {
+    flex-grow: 1;
+}
+
+/* --- data errors --- */
+
+.error-panel {
+    display: none;
+    padding: 16px;
+    background-color: rgb(60, 24, 24);
+    border-radius: 4px;
+}
+
+.error-title {
+    font-size: 18px;
+    -unity-font-style: bold;
+    margin-bottom: 8px;
+}
+
+.error-text {
+    white-space: normal;
+    margin-bottom: 12px;
+}
+
+/* --- layout --- */
+
+.toolbar,
+.row {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.columns {
+    flex-direction: row;
+    flex-grow: 1;
+}
+
+.column {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin-right: 12px;
+    padding: 8px;
+    background-color: rgb(32, 32, 38);
+    border-radius: 4px;
+}
+
+.column--wide {
+    flex-grow: 1.4;
+    margin-right: 0;
+}
+
+.column-title {
+    font-size: 16px;
+    -unity-font-style: bold;
+    margin-top: 4px;
+    margin-bottom: 6px;
+}
+
+.list {
+    flex-grow: 1;
+    flex-basis: 0;
+    min-height: 80px;
+    margin-bottom: 6px;
+}
+
+.list--short {
+    flex-grow: 0.7;
+}
+
+.field {
+    min-width: 180px;
+    margin-right: 8px;
+}
+
+.field--small {
+    min-width: 130px;
+}
+
+.field--small > .unity-base-field__input {
+    min-width: 50px;
+}
+
+.status {
+    margin-top: 8px;
+    padding: 6px;
+    background-color: rgb(36, 36, 44);
+    white-space: normal;
+}
+
+/* --- rows and lines --- */
+
+.heading {
+    -unity-font-style: bold;
+    color: rgb(170, 170, 190);
+    margin-top: 8px;
+    margin-bottom: 2px;
+}
+
+.row-button {
+    -unity-text-align: middle-left;
+    margin: 1px 0;
+    white-space: normal;
+}
+
+.row-button--selected {
+    border-color: rgb(230, 190, 80);
+    border-width: 2px;
+}
+
+.slot--empty {
+    color: rgb(130, 130, 130);
+}
+
+.slot--inactive {
+    color: rgb(150, 150, 150);
+    background-color: rgb(70, 40, 40);
+}
+
+.unmet {
+    color: rgb(240, 110, 100);
+    margin-left: 16px;
+}
+
+.stat,
+.detail {
+    margin-left: 4px;
+}
+
+.hint {
+    color: rgb(150, 150, 150);
+    -unity-font-style: italic;
+}
+
+/* Rarity colours as in the design doc: white, blue, yellow. */
+.rarity--normal {
+    color: rgb(230, 230, 230);
+}
+
+.rarity--magic {
+    color: rgb(120, 150, 255);
+}
+
+.rarity--rare {
+    color: rgb(240, 220, 90);
+}

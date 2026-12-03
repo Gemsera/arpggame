@@ -1,0 +1,64 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="CharacterSheet.uss" />
+    <ui:VisualElement name="root" class="sheet-root">
+
+        <ui:VisualElement name="error-panel" class="error-panel">
+            <ui:Label text="Game data didn't load" class="error-title" />
+            <ui:Label name="error-text" class="error-text" />
+            <ui:Button name="error-reload" text="Reload data" />
+        </ui:VisualElement>
+
+        <ui:VisualElement name="sheet" class="sheet">
+            <ui:VisualElement class="toolbar">
+                <ui:DropdownField name="class" label="Class" class="field" />
+                <ui:IntegerField name="level" label="Level" value="1" class="field field--small" />
+                <ui:Toggle name="debug-attributes" label="+100 all attributes" class="field" />
+                <ui:Button name="reload" text="Reload data" />
+            </ui:VisualElement>
+
+            <ui:VisualElement class="columns">
+                <ui:VisualElement class="column">
+                    <ui:Label text="Equipment" class="column-title" />
+                    <ui:ScrollView name="slots" class="list" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="column">
+                    <ui:Label text="Stats" class="column-title" />
+                    <ui:Toggle name="hide-zeros" label="Hide zeros" value="true" class="field" />
+                    <ui:ScrollView name="stats" class="list" />
+                </ui:VisualElement>
+
+                <ui:VisualElement class="column column--wide">
+                    <ui:Label text="Loot" class="column-title" />
+                    <ui:VisualElement class="row">
+                        <ui:IntegerField name="item-level" label="Item level" value="20" class="field field--small" />
+                        <ui:DropdownField name="monster-rarity" label="Monster" class="field" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row">
+                        <ui:IntegerField name="loot-seed" label="Loot seed" value="1" class="field field--small" />
+                        <ui:Button name="roll" text="Roll loot" />
+                    </ui:VisualElement>
+                    <ui:ScrollView name="loot" class="list list--short" />
+
+                    <ui:Label text="Selected item" class="column-title" />
+                    <ui:ScrollView name="details" class="list list--short" />
+                    <ui:VisualElement class="row">
+                        <ui:Button name="equip" text="Equip" />
+                        <ui:Button name="unequip" text="Unequip" />
+                        <ui:Button name="identify" text="Identify" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row">
+                        <ui:IntegerField name="craft-seed" label="Craft seed" value="1" class="field field--small" />
+                        <ui:Button name="orb-strip" text="Strip" />
+                        <ui:Button name="orb-polish" text="Polish" />
+                        <ui:Button name="orb-reroll" text="Reroll" />
+                        <ui:Button name="orb-temper" text="Temper" />
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:Label name="status" class="status" />
+        </ui:VisualElement>
+
+    </ui:VisualElement>
+</ui:UXML>
