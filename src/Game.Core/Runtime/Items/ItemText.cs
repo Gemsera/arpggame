@@ -71,8 +71,8 @@ namespace Game.Core.Items
             {
                 StatDefinition def = stats[p.StatIndex];
                 string value = def.Kind == StatKind.Range
-                    ? StatText.Range(def, p.Min, p.Max)
-                    : StatFormula.Format(p.Min, def.DisplayDecimals);
+                    ? StatText.Range(def, StatFormula.Widen(p.Min), StatFormula.Widen(p.Max))
+                    : StatText.Amount(def, StatFormula.Widen(p.Min));
                 lines.Add(p.IsModified ? $"{def.Id}: {value} (modified)" : $"{def.Id}: {value}");
             }
             return lines;
@@ -132,7 +132,7 @@ namespace Game.Core.Items
                 StatDefinition stat = mods.Stats[roll.StatIndex];
                 RolledValue v = mod.Values[k];
                 values[k] = roll.IsRange
-                    ? StatText.Range(stat, v.Low, v.High)
+                    ? StatText.Range(stat, StatFormula.Widen(v.Low), StatFormula.Widen(v.High))
                     : StatText.Value(stat, StatFormula.Widen(v.Low));
             }
             return $"{def.Id} {Tier(mod.TierIndex, def.Tiers.Count)}: {string.Join(", ", values)}";

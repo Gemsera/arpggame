@@ -55,7 +55,7 @@ namespace Game.Core.Tests.Stats
 
             Assert.That(c.Min(damage), Is.EqualTo(11.27).Within(1e-9));
             Assert.That(c.Max(damage), Is.EqualTo(22.82).Within(1e-9));
-            Assert.That(StatText.Value(c, damage), Is.EqualTo("11–23")); // rounded to nearest for display
+            Assert.That(StatText.Value(c, damage), Is.EqualTo("11–22")); // fewer display decimals: rounded down
         }
 
         [Test]
@@ -73,7 +73,61 @@ namespace Game.Core.Tests.Stats
         {
             StatRegistry reg = Load(Stats);
 
-            Assert.That(StatText.Grant(reg, StatGrant.Range(reg.GetIndex("damage"), 1f, 3.5f)), Is.EqualTo("damage: 1–4"));
+            Assert.That(StatText.Grant(reg, StatGrant.Range(reg.GetIndex("damage"), 1f, 3.5f)), Is.EqualTo("damage: 1–3"));
+        }
+
+        // --- rounding for display ---
+
+        private const string RoundingStats =
+            "{'id': 'damage', 'kind': 'range', 'stage': 'offence', 'decimals': 2, 'display_decimals': 0}," +
+            "{'id': 'speed', 'kind': 'flat', 'stage': 'offence', 'decimals': 2}," +
+            "{'id': 'chance', 'kind': 'flat', 'stage': 'offence', 'decimals': 2, 'display_decimals': 1}";
+
+        [TestCase(11.99, "11")]
+        [TestCase(11.5, "11")]
+        [TestCase(11.0, "11")]
+        [TestCase(-0.5, "-1")]
+        public void FewerDisplayDecimals_RoundDown(double value, string expected)
+        {
+            StatRegistry reg = Load(RoundingStats);
+
+            Assert.That(StatText.Amount(reg[reg.GetIndex("damage")], value), Is.EqualTo(expected));
+        }
+
+        [TestCase(1.649, "1.6")]
+        [TestCase(1.65, "1.6")]
+        [TestCase(1.7, "1.7")]
+        public void FewerDisplayDecimals_RoundDown_ToTheShownDecimals(double value, string expected)
+        {
+            StatRegistry reg = Load(RoundingStats);
+
+            Assert.That(StatText.Amount(reg[reg.GetIndex("chance")], value), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void FewerDisplayDecimals_StoredFloats_DontLoseAStep()
+        {
+            // 0.7f is 0.69999999 as a float; read with Widen it shows 0.7, not 0.6.
+            StatRegistry reg = Load(RoundingStats);
+
+            Assert.That(StatText.Grant(reg, StatGrant.Plain(reg.GetIndex("chance"), 0.7f)), Is.EqualTo("chance: 0.7"));
+            Assert.That(StatText.Grant(reg, StatGrant.Range(reg.GetIndex("damage"), 3f, 7f)), Is.EqualTo("damage: 3–7"));
+        }
+
+        [TestCase(1.5, "1.50")]
+        [TestCase(1.65, "1.65")]
+        [TestCase(1.6499999761581421, "1.65")] // 1.65f stored as a float: same decimals, so rounded to nearest
+        public void SameDisplayDecimals_RoundToNearest(double value, string expected)
+        {
+            StatRegistry reg = Load(RoundingStats);
+
+            Assert.That(StatText.Amount(reg[reg.GetIndex("speed")], value), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void Amount_NullDefinition_Throws()
+        {
+            Assert.Throws<System.ArgumentNullException>(() => StatText.Amount(null!, 1.0));
         }
 
         [TestCase("{'id': 'x', 'kind': 'flat', 'stage': 'offence', 'decimals': 1, 'display_decimals': 2}",

@@ -8,8 +8,10 @@ namespace Game.Core.Stats
     /// real descriptions ("+15 to maximum Life") and localization come later as their own layer.
     /// </summary>
     /// <remarks>
-    /// Flat values use <see cref="StatFormula.Format"/> at the stat's <see cref="StatDefinition.DisplayDecimals"/>
-    /// (they're already rounded down, so this rounds to nearest and never loses a step). Ranges are "min–max".
+    /// Flat and range values show at the stat's <see cref="StatDefinition.DisplayDecimals"/> (see
+    /// <see cref="Amount"/>): when that equals the stat's decimals the value is already rounded down, so it rounds to
+    /// nearest and never loses a step; when it's fewer, it rounds down, so a range kept as 11.27–22.82 shows as
+    /// 11–22 and every number shown can really happen. Ranges are "min–max".
     /// Increased and more read "50% increased" / "10% reduced" and "32% more" / "20% less", with up to
     /// two decimals and no trailing zeros. Flags read "yes" or "no". Invariant culture throughout.
     /// </remarks>
@@ -59,7 +61,7 @@ namespace Game.Core.Stats
                 case StatKind.Flag:
                     return value != 0 ? "yes" : "no";
                 default:
-                    return StatFormula.Format(value, def.DisplayDecimals);
+                    return Amount(def, value);
             }
         }
 
@@ -68,7 +70,23 @@ namespace Game.Core.Stats
         {
             if (def == null)
                 throw new ArgumentNullException(nameof(def));
-            return StatFormula.Format(min, def.DisplayDecimals) + RangeSeparator + StatFormula.Format(max, def.DisplayDecimals);
+            return Amount(def, min) + RangeSeparator + Amount(def, max);
+        }
+
+        /// <summary>
+        /// One flat or range value at the stat's display decimals. Fewer display decimals than the stat keeps: round
+        /// down (with <see cref="StatFormula.RoundingEpsilon"/>), so the shown number is achievable. The same number of
+        /// decimals: round to nearest, since the value is already rounded down there. Pass stored floats through
+        /// <see cref="StatFormula.Widen"/> first.
+        /// </summary>
+        public static string Amount(StatDefinition def, double value)
+        {
+            if (def == null)
+                throw new ArgumentNullException(nameof(def));
+            int shown = def.DisplayDecimals;
+            return shown < def.Decimals
+                ? StatFormula.Format(StatFormula.RoundDown(value, shown), shown)
+                : StatFormula.Format(value, shown);
         }
 
         /// <summary>
@@ -83,7 +101,7 @@ namespace Game.Core.Stats
             switch (grant.Kind)
             {
                 case StatGrantKind.Range:
-                    return $"{def.Id}: {Range(def, grant.Value, grant.Max)}";
+                    return $"{def.Id}: {Range(def, StatFormula.Widen(grant.Value), StatFormula.Widen(grant.Max))}";
                 case StatGrantKind.Per:
                     return $"{def.Id}: {Value(def, StatFormula.Widen(grant.Value))} per " +
                            $"{Number(grant.PerAmount)} {registry[grant.PerStatIndex].Id}";
