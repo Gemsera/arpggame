@@ -30,6 +30,9 @@ namespace Game.Core.Data
         /// <summary>Tags on item bases; decide which mods can spawn on a base.</summary>
         public TagRegistry ItemTags { get; }
 
+        /// <summary>The skill tag each item tag adds when a skill uses an item with it (declared in data/item_tags).</summary>
+        public ItemTagSkillTags ItemTagSkillTags { get; }
+
         /// <summary>Character inventory settings (grid size).</summary>
         public InventorySettings Inventory { get; }
 
@@ -65,7 +68,7 @@ namespace Game.Core.Data
 
         internal GameData(TagRegistry tags, StatRegistry stats, IReadOnlyList<StatGrant> characterBase,
                           CharacterClassRegistry characterClasses,
-                          TagRegistry itemTags, InventorySettings inventory, ItemClassRegistry itemClasses,
+                          TagRegistry itemTags, ItemTagSkillTags itemTagSkillTags, InventorySettings inventory, ItemClassRegistry itemClasses,
                           ItemBaseRegistry itemBases, ContainerRegistry containers, SkillRegistry skills,
                           TagRegistry modTags, ModCategoryRegistry modCategories, ModRegistry mods,
                           DropRates dropRates, OrbSettings orbSettings)
@@ -75,6 +78,7 @@ namespace Game.Core.Data
             CharacterBase = characterBase;
             CharacterClasses = characterClasses;
             ItemTags = itemTags;
+            ItemTagSkillTags = itemTagSkillTags;
             Inventory = inventory;
             ItemClasses = itemClasses;
             ItemBases = itemBases;
@@ -118,7 +122,7 @@ namespace Game.Core.Data
     /// Loads every data domain in dependency order: tags, stats (which resolve "requires"
     /// against the tags), the character base (grants checked against the stats), character
     /// classes (grants checked against the stats),
-    /// item tags, inventory settings, item classes (sizes checked against the inventory grid,
+    /// item tags (each "skill_tag" checked against the tags), inventory settings, item classes (sizes checked against the inventory grid,
     /// property stats against the stats), item bases (checked against classes, item tags, stats
     /// and the inventory grid), containers (slots checked against item classes and item tags),
     /// skills (tags, weapon tags and level-table stats checked against tags, item tags and stats),
@@ -161,7 +165,7 @@ namespace Game.Core.Data
             StatRegistry stats = StatDataLoader.Load(Read(readFolder, StatsFolder), tags);
             List<StatGrant> characterBase = LoadGrants(Read(readFolder, CharactersFolder), stats, "Character");
             CharacterClassRegistry characterClasses = CharacterClassLoader.Load(Read(readFolder, CharacterClassesFolder), stats);
-            TagRegistry itemTags = TagDataLoader.Load(Read(readFolder, ItemTagsFolder), "Item tag");
+            TagRegistry itemTags = ItemTagLoader.Load(Read(readFolder, ItemTagsFolder), tags, out ItemTagSkillTags itemTagSkillTags);
             InventorySettings inventory = InventorySettingsLoader.Load(Read(readFolder, InventoryFolder));
             ItemClassRegistry itemClasses = ItemClassLoader.Load(Read(readFolder, ItemClassesFolder), inventory, stats);
             ItemBaseRegistry itemBases = ItemBaseLoader.Load(Read(readFolder, ItemBasesFolder), itemClasses, itemTags, stats,
@@ -173,7 +177,7 @@ namespace Game.Core.Data
             ModRegistry mods = ModLoader.Load(Read(readFolder, ModsFolder), modTags, modCategories, itemTags, stats);
             DropRates dropRates = DropRatesLoader.Load(Read(readFolder, DropRatesFolder));
             OrbSettings orbSettings = OrbSettingsLoader.Load(Read(readFolder, CraftingFolder));
-            return new GameData(tags, stats, characterBase, characterClasses, itemTags, inventory, itemClasses, itemBases, containers, skills,
+            return new GameData(tags, stats, characterBase, characterClasses, itemTags, itemTagSkillTags, inventory, itemClasses, itemBases, containers, skills,
                                 modTags, modCategories, mods, dropRates, orbSettings);
         }
 

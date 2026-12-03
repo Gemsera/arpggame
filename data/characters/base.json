@@ -6,6 +6,7 @@
 
     { "stat": "maximum_life", "value": 50 },
     { "stat": "maximum_mana", "value": 40 },
+    { "stat": "critical_multiplier", "value": 150 },
 
     {
       "stat": "maximum_life",

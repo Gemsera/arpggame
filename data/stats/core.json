@@ -71,7 +71,7 @@
       "stage": "offence",
       "target": "accuracy_rating"
     },
-    { "id": "physical_damage", "kind": "range", "stage": "offence" },
+    { "id": "physical_damage", "kind": "range", "stage": "offence", "decimals": 2 },
     {
       "id": "physical_damage_increased_percent",
       "kind": "increased",
@@ -84,21 +84,21 @@
       "stage": "offence",
       "target": "physical_damage"
     },
-    { "id": "fire_damage", "kind": "range", "stage": "offence" },
+    { "id": "fire_damage", "kind": "range", "stage": "offence", "decimals": 2 },
     {
       "id": "fire_damage_increased_percent",
       "kind": "increased",
       "stage": "offence",
       "target": "fire_damage"
     },
-    { "id": "cold_damage", "kind": "range", "stage": "offence" },
+    { "id": "cold_damage", "kind": "range", "stage": "offence", "decimals": 2 },
     {
       "id": "cold_damage_increased_percent",
       "kind": "increased",
       "stage": "offence",
       "target": "cold_damage"
     },
-    { "id": "lightning_damage", "kind": "range", "stage": "offence" },
+    { "id": "lightning_damage", "kind": "range", "stage": "offence", "decimals": 2 },
     {
       "id": "lightning_damage_increased_percent",
       "kind": "increased",
@@ -110,6 +110,28 @@
       "kind": "increased",
       "stage": "offence",
       "target": ["fire_damage", "cold_damage", "lightning_damage"]
+    },
+    { "id": "critical_chance", "kind": "flat", "stage": "offence", "decimals": 2 },
+    {
+      "id": "critical_chance_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "critical_chance"
+    },
+    { "id": "critical_multiplier", "kind": "flat", "stage": "offence" },
+    { "id": "attack_speed", "kind": "flat", "stage": "offence", "decimals": 2 },
+    {
+      "id": "attack_speed_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "attack_speed"
+    },
+    { "id": "cast_speed", "kind": "flat", "stage": "offence", "decimals": 2 },
+    {
+      "id": "cast_speed_increased_percent",
+      "kind": "increased",
+      "stage": "offence",
+      "target": "cast_speed"
     },
     {
       "id": "projectiles_fork",

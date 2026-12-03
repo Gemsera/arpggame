@@ -19,7 +19,9 @@ namespace Game.Core.Items
     /// held and their requirements checked, but give no character stats). "slots" is a non-empty
     /// array in display order; slot ids are unique within their container. "accepts" is a non-empty
     /// array of item class ids. "blocks" (optional) lists other slots in the same container that an
-    /// item with the given item tag blocks while it's in this slot. "display_order" (optional, a whole
+    /// item with the given item tag blocks while it's in this slot. "role" (optional) names what game rules use
+    /// the slot for, e.g. "main_hand" for the weapon attacks use; at most one slot across all containers may
+    /// have each role. "display_order" (optional, a whole
     /// number, default 0) is where UIs list the container: lower first, ties by id.
     /// Containers are in ordinal id order whatever their display order; a slot's index is its position in "slots".
     /// No files give an empty registry. Reports every error from every file at once.
@@ -29,7 +31,7 @@ namespace Game.Core.Items
         private const string Domain = "Container";
 
         private static readonly string[] ContainerProperties = { "id", "stats", "display_order", "slots" };
-        private static readonly string[] SlotProperties = { "id", "accepts", "blocks" };
+        private static readonly string[] SlotProperties = { "id", "accepts", "blocks", "role" };
         private static readonly string[] BlockProperties = { "slot", "when_tag" };
 
         public static ContainerRegistry Load(IEnumerable<DataFile> files, ItemClassRegistry itemClasses, TagRegistry itemTags)
@@ -52,6 +54,7 @@ namespace Game.Core.Items
                 Errors = new List<string>(),
                 Parsed = new List<Parsed>(),
                 FirstSource = new Dictionary<string, string>(StringComparer.Ordinal),
+                FirstRole = new Dictionary<string, string>(StringComparer.Ordinal),
             };
 
             foreach (DataFile file in sorted)
@@ -78,6 +81,8 @@ namespace Game.Core.Items
             public List<string> Errors;
             public List<Parsed> Parsed;
             public Dictionary<string, string> FirstSource;
+            /// <summary>Role → "container 'x': slot 'y' (file:line)" of the first slot with it.</summary>
+            public Dictionary<string, string> FirstRole;
         }
 
         private sealed class Parsed
@@ -94,6 +99,7 @@ namespace Game.Core.Items
             public string Id;
             public string Source;
             public int[] AcceptedClasses;
+            public string Role;
             public JArray Blocks;
         }
 
@@ -222,7 +228,7 @@ namespace Game.Core.Items
             for (int i = 0; i < raw.Count; i++)
             {
                 SlotBlock[] blocks = ReadBlocks(raw[i], i, name, indexById, brokenIds, ctx);
-                slots[i] = new SlotDefinition(i, raw[i].Id, raw[i].AcceptedClasses, blocks);
+                slots[i] = new SlotDefinition(i, raw[i].Id, raw[i].AcceptedClasses, blocks, raw[i].Role);
             }
             return slots;
         }
@@ -264,13 +270,37 @@ namespace Game.Core.Items
                     errors.Add($"{at}: {slotName}: 'blocks' must be an array.");
             }
 
+            string role = ReadRole(obj, at, slotName, ctx);
+
             if (errors.Count != errorsBefore)
             {
                 if (id != null)
                     brokenIds.Add(id);
                 return null;
             }
-            return new RawSlot { Id = id, Source = source, AcceptedClasses = accepted, Blocks = blockArray };
+            return new RawSlot { Id = id, Source = source, AcceptedClasses = accepted, Blocks = blockArray, Role = role };
+        }
+
+        /// <summary>Optional role id; at most one slot across all containers per role.</summary>
+        private static string ReadRole(JObject obj, string at, string slotName, Context ctx)
+        {
+            JToken t = obj["role"];
+            if (t == null || t.Type == JTokenType.Null)
+                return null;
+            if (t.Type != JTokenType.String || !DataIds.IsValid((string)t))
+            {
+                ctx.Errors.Add($"{at}: {slotName}: 'role' must be an id (lowercase letters, digits and '_').");
+                return null;
+            }
+
+            string role = (string)t;
+            if (ctx.FirstRole.TryGetValue(role, out string first))
+            {
+                ctx.Errors.Add($"{at}: {slotName}: role '{role}' is already on {first}; only one slot may have it.");
+                return null;
+            }
+            ctx.FirstRole.Add(role, $"{slotName} ({at})");
+            return role;
         }
 
         private static int[] ReadAccepts(JObject obj, string at, string slotName, Context ctx)

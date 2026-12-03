@@ -115,6 +115,7 @@ namespace Game.Core.Tests.Data
             }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
             Assert.That(data.ItemTags.All, Is.EqualTo(new[] { "jewellery", "ring" }));
+            Assert.That(data.ItemTagSkillTags.TryGetSkillTag(data.ItemTags.GetIndex("ring"), out _), Is.False);
             Assert.That(data.Inventory.GridWidth, Is.EqualTo(12));
             Assert.That(data.Inventory.GridHeight, Is.EqualTo(5));
             Assert.That(data.ItemClasses.Count, Is.EqualTo(2));
@@ -276,6 +277,18 @@ namespace Game.Core.Tests.Data
 
             Assert.That(ex.Message, Does.StartWith("Item tag data"));
             Assert.That(ex.Errors[0], Does.StartWith("item_tags/bad.json").And.Contain("invalid tag id 'Ring'"));
+        }
+
+        [Test]
+        public void ItemTagSkillTags_AreCheckedAgainstTheSkillTags()
+        {
+            FakeFolders fake = Valid().With("item_tags", "weapons.json", "{'tags': [{'id': 'wand', 'skill_tag': 'spell'}, {'id': 'axe', 'skill_tag': 'axe'}]}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Item tag data"));
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.StartWith("item_tags/weapons.json").And.Contain("unknown skill tag 'axe'"));
         }
 
         [Test]
@@ -536,6 +549,7 @@ namespace Game.Core.Tests.Data
             data.ApplyCharacterBase(stats);
             CompiledStats c = new StatCompiler(data.Stats).Compile(stats);
             Assert.That(c.Get("maximum_life"), Is.GreaterThan(0f));
+            Assert.That(c.Get("critical_multiplier"), Is.GreaterThan(0f));
         }
     }
 }

@@ -556,8 +556,8 @@ namespace Game.Unity.Dev
             var shown = new List<StatDefinition>();
             foreach (StatDefinition def in _data.Stats.All)
             {
-                if (def.IsLocal)
-                    continue; // item values, not character stats
+                if (def.IsLocal || def.IsSkillStat)
+                    continue; // item values and skill stats, never character stats
                 if (_hideZeros.value && StatText.IsZero(compiled, def.Index))
                     continue;
                 shown.Add(def);

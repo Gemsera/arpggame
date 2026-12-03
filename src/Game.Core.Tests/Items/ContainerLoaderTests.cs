@@ -180,6 +180,67 @@ namespace Game.Core.Tests.Items
                 .And.Contain("container 'bag': 'display_order' must be a whole number"));
         }
 
+        // --- roles ---
+
+        [Test]
+        public void Role_IsRead_AndFoundByTheRegistry()
+        {
+            ContainerRegistry reg = Load(F("containers/a.json",
+                "{'id': 'equipment', 'stats': 'character', 'slots': [" +
+                "{'id': 'main_hand', 'accepts': ['sword'], 'role': 'main_hand'}," +
+                "{'id': 'off_hand', 'accepts': ['sword']}]}"));
+
+            SlotRef main = reg.FindSlot("equipment", "main_hand");
+            Assert.That(reg[main].Role, Is.EqualTo(SlotRoles.MainHand));
+            Assert.That(reg[reg.FindSlot("equipment", "off_hand")].Role, Is.Null);
+            Assert.That(reg.TryFindSlotWithRole(SlotRoles.MainHand, out SlotRef found), Is.True);
+            Assert.That(found, Is.EqualTo(main));
+            Assert.That(reg.TryFindSlotWithRole("off_hand", out _), Is.False);
+            Assert.That(reg.TryFindSlotWithRole(null!, out _), Is.False);
+        }
+
+        [Test]
+        public void NoRoles_FindsNothing()
+        {
+            Assert.That(Load(F("containers/a.json", Hands)).TryFindSlotWithRole(SlotRoles.MainHand, out _), Is.False);
+        }
+
+        [TestCase(", 'role': 1")]
+        [TestCase(", 'role': 'Main Hand'")]
+        [TestCase(", 'role': ''")]
+        public void BadRole_Fails(string slotExtra)
+        {
+            var ex = LoadFails(F("containers/a.json", OneSlot(slotExtra)));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.StartWith("containers/a.json:")
+                .And.Contain("container 'c': slot 's': 'role' must be an id"));
+        }
+
+        [Test]
+        public void SameRoleTwiceInOneContainer_Fails()
+        {
+            var ex = LoadFails(F("containers/a.json",
+                "{'id': 'c', 'stats': 'character', 'slots': [" +
+                "{'id': 'a', 'accepts': ['sword'], 'role': 'main_hand'}," +
+                "{'id': 'b', 'accepts': ['sword'], 'role': 'main_hand'}]}"));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.Contain("container 'c': slot 'b': role 'main_hand' is already on container 'c': slot 'a'"));
+        }
+
+        [Test]
+        public void SameRoleInTwoContainers_Fails()
+        {
+            var ex = LoadFails(
+                F("containers/a.json", "{'id': 'c', 'stats': 'character', 'slots': [{'id': 'a', 'accepts': ['sword'], 'role': 'main_hand'}]}"),
+                F("containers/b.json", "{'id': 'd', 'stats': 'character', 'slots': [{'id': 'b', 'accepts': ['sword'], 'role': 'main_hand'}]}"));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.StartWith("containers/b.json:")
+                .And.Contain("role 'main_hand' is already on container 'c': slot 'a' (containers/a.json:"));
+        }
+
         // --- registry lookups ---
 
         [Test]
@@ -413,6 +474,15 @@ namespace Game.Core.Tests.Items
             }
 
             Assert.That(problems, Is.Empty);
+        }
+
+        [Test]
+        public void RepoData_MainHandRole_IsTheEquipmentMainHand()
+        {
+            GameData data = GameDataLoader.LoadFromDisk(TestData.FindDataRoot());
+
+            Assert.That(data.Containers.TryFindSlotWithRole(SlotRoles.MainHand, out SlotRef main), Is.True);
+            Assert.That(data.Containers.Describe(main), Is.EqualTo("equipment/main_hand"));
         }
 
         [Test]

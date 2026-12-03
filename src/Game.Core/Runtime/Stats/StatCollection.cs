@@ -36,6 +36,9 @@ namespace Game.Core.Stats
     /// Input to the compiler; changes only when gear, passives or buffs change.
     /// Holds entries as given: it doesn't combine values by kind. Missing stats read as 0.
     /// Local stats (<see cref="StatDefinition.IsLocal"/>) belong to items and are refused.
+    /// Skill stats (<see cref="StatDefinition.IsSkillStat"/>) are refused too, unless the collection was made
+    /// for one skill (<c>allowSkillStats: true</c>): a character's own collection never holds them, so a skill's
+    /// stats can't leak into the character or into another skill.
     /// </summary>
     public sealed class StatCollection
     {
@@ -44,15 +47,21 @@ namespace Game.Core.Stats
 
         public StatRegistry Registry { get; }
 
+        /// <summary>True if this collection belongs to one skill and may hold skill stats.</summary>
+        public bool AllowsSkillStats { get; }
+
         /// <summary>Number of plain entries (range entries included) across all stats.</summary>
         public int EntryCount { get; private set; }
 
         /// <summary>Number of per entries across all stats.</summary>
         public int PerEntryCount { get; private set; }
 
-        public StatCollection(StatRegistry registry)
+        /// <param name="registry">The stat registry the entries refer to.</param>
+        /// <param name="allowSkillStats">True only for a collection compiled for one skill.</param>
+        public StatCollection(StatRegistry registry, bool allowSkillStats = false)
         {
             Registry = registry ?? throw new ArgumentNullException(nameof(registry));
+            AllowsSkillStats = allowSkillStats;
             _byStat = new List<StatEntry>[registry.Count];
             _perByStat = new List<PerEntry>[registry.Count];
         }
@@ -62,6 +71,7 @@ namespace Game.Core.Stats
         {
             CheckIndex(statIndex);
             CheckNotLocal(statIndex, nameof(statIndex));
+            CheckSkillStatAllowed(statIndex, nameof(statIndex));
             CheckFinite(statIndex, value);
             if (Registry[statIndex].Kind == StatKind.Range)
                 throw new ArgumentException($"Stat '{Registry[statIndex].Id}' is a range; use AddRange with a min and max.", nameof(statIndex));
@@ -79,6 +89,7 @@ namespace Game.Core.Stats
         {
             CheckIndex(statIndex);
             CheckNotLocal(statIndex, nameof(statIndex));
+            CheckSkillStatAllowed(statIndex, nameof(statIndex));
             CheckFinite(statIndex, min);
             CheckFinite(statIndex, max);
 
@@ -106,6 +117,8 @@ namespace Game.Core.Stats
             CheckIndex(perStatIndex);
             CheckNotLocal(statIndex, nameof(statIndex));
             CheckNotLocal(perStatIndex, nameof(perStatIndex));
+            CheckSkillStatAllowed(statIndex, nameof(statIndex));
+            CheckSkillStatAllowed(perStatIndex, nameof(perStatIndex));
             CheckFinite(statIndex, value);
             if (!(perAmount > 0f) || float.IsInfinity(perAmount))
                 throw new ArgumentOutOfRangeException(nameof(perAmount), perAmount, "Per amount must be a positive finite number.");
@@ -254,6 +267,14 @@ namespace Game.Core.Stats
             if (Registry[statIndex].IsLocal)
                 throw new ArgumentException(
                     $"Stat '{Registry[statIndex].Id}' is local; it stays on its item and can't be added to a stat collection.",
+                    paramName);
+        }
+
+        private void CheckSkillStatAllowed(int statIndex, string paramName)
+        {
+            if (!AllowsSkillStats && Registry[statIndex].IsSkillStat)
+                throw new ArgumentException(
+                    $"Stat '{Registry[statIndex].Id}' is a skill stat; only a skill's own collection can hold it.",
                     paramName);
         }
 

@@ -21,14 +21,14 @@
     "str_int_armour",
     "dex_int_armour",
 
-    "axe",
-    "sword",
-    "mace",
-    "bow",
-    "wand",
-    "staff",
-    "one_hand",
-    "two_hand",
+    { "id": "axe", "skill_tag": "axe" },
+    { "id": "sword", "skill_tag": "sword" },
+    { "id": "mace", "skill_tag": "mace" },
+    { "id": "bow", "skill_tag": "bow" },
+    { "id": "wand", "skill_tag": "wand" },
+    { "id": "staff", "skill_tag": "staff" },
+    { "id": "one_hand", "skill_tag": "one_hand" },
+    { "id": "two_hand", "skill_tag": "two_hand" },
     "melee_weapon"
   ]
 }

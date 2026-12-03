@@ -37,6 +37,13 @@ namespace Game.Core.Items
         }
     }
 
+    /// <summary>Slot roles game rules look for (data/containers "role"). Other roles may be added in data freely.</summary>
+    public static class SlotRoles
+    {
+        /// <summary>The weapon attacks use.</summary>
+        public const string MainHand = "main_hand";
+    }
+
     /// <summary>One slot of a container, as defined in data.</summary>
     public sealed class SlotDefinition
     {
@@ -53,10 +60,17 @@ namespace Game.Core.Items
         /// <summary>Slots an item in this one blocks, by item tag. Empty for most slots.</summary>
         public IReadOnlyList<SlotBlock> Blocks => _blocks;
 
-        internal SlotDefinition(int index, string id, int[] acceptedClasses, SlotBlock[] blocks)
+        /// <summary>
+        /// What game rules use this slot for, e.g. <see cref="SlotRoles.MainHand"/> (the weapon attacks use);
+        /// null for most slots. At most one slot per role (see <see cref="ContainerRegistry.TryFindSlotWithRole"/>).
+        /// </summary>
+        public string Role { get; }
+
+        internal SlotDefinition(int index, string id, int[] acceptedClasses, SlotBlock[] blocks, string role = null)
         {
             Index = index;
             Id = id;
+            Role = role;
             _acceptedClasses = acceptedClasses ?? Array.Empty<int>();
             _blocks = blocks ?? Array.Empty<SlotBlock>();
         }
@@ -129,6 +143,7 @@ namespace Game.Core.Items
         private readonly ContainerDefinition[] _containers;
         private readonly ContainerDefinition[] _inDisplayOrder;
         private readonly Dictionary<string, int> _indexById;
+        private readonly Dictionary<string, SlotRef> _slotByRole = new Dictionary<string, SlotRef>(StringComparer.Ordinal);
 
         internal static readonly ContainerRegistry Empty = new ContainerRegistry(Array.Empty<ContainerDefinition>());
 
@@ -137,7 +152,15 @@ namespace Game.Core.Items
             _containers = containers;
             _indexById = new Dictionary<string, int>(containers.Length, StringComparer.Ordinal);
             for (int i = 0; i < containers.Length; i++)
+            {
                 _indexById.Add(containers[i].Id, i);
+                for (int s = 0; s < containers[i].Slots.Count; s++)
+                {
+                    string role = containers[i].Slots[s].Role;
+                    if (role != null)
+                        _slotByRole[role] = new SlotRef(i, s); // the loader allows one slot per role
+                }
+            }
 
             _inDisplayOrder = (ContainerDefinition[])containers.Clone();
             Array.Sort(_inDisplayOrder, (a, b) =>
@@ -204,6 +227,15 @@ namespace Game.Core.Items
             if (!TryFindSlot(containerId, slotId, out SlotRef slot))
                 throw new KeyNotFoundException($"Unknown slot '{containerId}/{slotId}'.");
             return slot;
+        }
+
+        /// <summary>The one slot with this role (e.g. <see cref="SlotRoles.MainHand"/>), if any slot has it.</summary>
+        public bool TryFindSlotWithRole(string role, out SlotRef slot)
+        {
+            if (role != null && _slotByRole.TryGetValue(role, out slot))
+                return true;
+            slot = default;
+            return false;
         }
 
         /// <summary>True if the slot exists in this registry.</summary>
