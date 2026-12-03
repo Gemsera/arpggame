@@ -71,7 +71,7 @@
       "stage": "offence",
       "target": "accuracy_rating"
     },
-    { "id": "physical_damage", "kind": "range", "stage": "offence", "decimals": 2 },
+    { "id": "physical_damage", "kind": "range", "stage": "offence", "decimals": 2, "display_decimals": 0 },
     {
       "id": "physical_damage_increased_percent",
       "kind": "increased",
@@ -84,21 +84,21 @@
       "stage": "offence",
       "target": "physical_damage"
     },
-    { "id": "fire_damage", "kind": "range", "stage": "offence", "decimals": 2 },
+    { "id": "fire_damage", "kind": "range", "stage": "offence", "decimals": 2, "display_decimals": 0 },
     {
       "id": "fire_damage_increased_percent",
       "kind": "increased",
       "stage": "offence",
       "target": "fire_damage"
     },
-    { "id": "cold_damage", "kind": "range", "stage": "offence", "decimals": 2 },
+    { "id": "cold_damage", "kind": "range", "stage": "offence", "decimals": 2, "display_decimals": 0 },
     {
       "id": "cold_damage_increased_percent",
       "kind": "increased",
       "stage": "offence",
       "target": "cold_damage"
     },
-    { "id": "lightning_damage", "kind": "range", "stage": "offence", "decimals": 2 },
+    { "id": "lightning_damage", "kind": "range", "stage": "offence", "decimals": 2, "display_decimals": 0 },
     {
       "id": "lightning_damage_increased_percent",
       "kind": "increased",

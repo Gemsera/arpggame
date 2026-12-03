@@ -27,6 +27,8 @@ namespace Game.Core.Stats
         public int? Decimals { get; }
         /// <summary>True for a stat only skill data may grant (damage_effectiveness, base_cast_time...).</summary>
         public bool IsSkillStat { get; }
+        /// <summary>Decimals shown when the value is displayed, or null (the stat's decimals).</summary>
+        public int? DisplayDecimals { get; }
         /// <summary>Where the record came from (file path), for error messages.</summary>
         public string Source { get; }
 
@@ -42,7 +44,8 @@ namespace Game.Core.Stats
 
         private StatRecord(string id, string kind, string stage, IReadOnlyList<string> targets,
                            IReadOnlyList<string> requires, string source,
-                           bool isLocal = false, string globalTarget = null, int? decimals = null, bool isSkillStat = false)
+                           bool isLocal = false, string globalTarget = null, int? decimals = null, bool isSkillStat = false,
+                           int? displayDecimals = null)
         {
             Id = id;
             Kind = kind;
@@ -54,17 +57,19 @@ namespace Game.Core.Stats
             GlobalTarget = globalTarget;
             Decimals = decimals;
             IsSkillStat = isSkillStat;
+            DisplayDecimals = displayDecimals;
         }
 
         /// <summary>
         /// A record with any number of targets (e.g. increased elemental damage), optionally
-        /// local, with a global target and with decimals, or a skill stat.
+        /// local, with a global target, with decimals and display decimals, or a skill stat.
         /// </summary>
         public static StatRecord WithTargets(string id, string kind, string stage, IReadOnlyList<string> targets,
                                              IReadOnlyList<string> requires, string source,
                                              bool isLocal = false, string globalTarget = null, int? decimals = null,
-                                             bool isSkillStat = false)
-            => new StatRecord(id, kind, stage, targets, requires, source, isLocal, globalTarget, decimals, isSkillStat);
+                                             bool isSkillStat = false, int? displayDecimals = null)
+            => new StatRecord(id, kind, stage, targets, requires, source, isLocal, globalTarget, decimals, isSkillStat,
+                              displayDecimals);
 
         private static IReadOnlyList<string> ToList(string target)
             => string.IsNullOrEmpty(target) ? null : new[] { target };
@@ -81,7 +86,8 @@ namespace Game.Core.Stats
     /// increased stats target only stats on their own side (local or global); and only
     /// flat or range local stats may name a global target, a global stat of the same kind
     /// that keeps at least as many decimals.
-    /// Any flat or range stat, local or global, may set decimals (0 to <see cref="StatFormula.MaxDecimals"/>).
+    /// Any flat or range stat, local or global, may set decimals (0 to <see cref="StatFormula.MaxDecimals"/>),
+    /// and display decimals (0 to its decimals; default: its decimals).
     /// Skill stats (only skill data may grant them) can't be local, and no local stat may name one as its
     /// global target.
     /// </remarks>
@@ -158,10 +164,12 @@ namespace Game.Core.Stats
             var requires = new TagSet[ordered.Count];
             var globalTargets = new int[ordered.Count];
             var decimals = new int[ordered.Count];
+            var displayDecimals = new int[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
             {
                 CheckLocalKind(ordered[i], kinds[i], errors);
                 decimals[i] = CheckDecimals(ordered[i], kinds[i], errors);
+                displayDecimals[i] = CheckDisplayDecimals(ordered[i], kinds[i], decimals[i], errors);
                 targets[i] = LinkTargets(ordered[i], kinds[i], stages[i], indexById, kinds, stages, locals, errors);
                 requires[i] = LinkRequires(ordered[i], errors);
                 globalTargets[i] = LinkGlobalTarget(ordered[i], kinds[i], indexById, kinds, locals, skills, errors);
@@ -177,7 +185,7 @@ namespace Game.Core.Stats
             var stats = new StatDefinition[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
                 stats[i] = new StatDefinition(i, ordered[i].Id, kinds[i].Value, stages[i].Value, targets[i], requires[i],
-                                              locals[i], globalTargets[i], decimals[i], skills[i]);
+                                              locals[i], globalTargets[i], decimals[i], skills[i], displayDecimals[i]);
             return new StatRegistry(stats);
         }
 
@@ -220,6 +228,27 @@ namespace Game.Core.Stats
 
             errors.Add($"{r.Source}: stat '{r.Id}': global_target '{t.Id}' keeps {decimals[globalTarget]} decimals, " +
                        $"fewer than the {decimals[i]} '{r.Id}' keeps; give '{t.Id}' at least {decimals[i]}.");
+        }
+
+        /// <summary>
+        /// Display decimals: optional, defaulting to the stat's decimals; only on flat and range stats, and never more
+        /// than the stat keeps (showing decimals that were rounded away would show zeros that mean nothing).
+        /// </summary>
+        private static int CheckDisplayDecimals(StatRecord r, StatKind? kind, int decimals, List<string> errors)
+        {
+            if (r.DisplayDecimals == null)
+                return decimals;
+            if (kind != null && kind != StatKind.Flat && kind != StatKind.Range)
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': only flat and range stats can have display_decimals.");
+                return decimals;
+            }
+            if (r.DisplayDecimals.Value < 0 || r.DisplayDecimals.Value > decimals)
+            {
+                errors.Add($"{r.Source}: stat '{r.Id}': display_decimals must be 0 to {decimals} (the stat's decimals).");
+                return decimals;
+            }
+            return r.DisplayDecimals.Value;
         }
 
         private static int LinkGlobalTarget(

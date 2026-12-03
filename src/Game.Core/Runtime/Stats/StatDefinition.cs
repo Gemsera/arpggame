@@ -81,6 +81,13 @@ namespace Game.Core.Stats
         public int Decimals { get; }
 
         /// <summary>
+        /// How many decimals displays show (<see cref="StatText"/>, <see cref="Game.Core.Items.ItemText"/>), rounding
+        /// to nearest: 0 to <see cref="Decimals"/>, by default equal to it. Damage keeps 2 decimals so a hit rounds once
+        /// at the end, but shows as whole numbers. Display only; values never change.
+        /// </summary>
+        public int DisplayDecimals { get; }
+
+        /// <summary>
         /// True for a stat that only skill data may grant (damage_effectiveness, base_cast_time, a spell's
         /// base damage). Item bases, mods, the character base and class grants refuse it, so no item can
         /// grant one; supports will be allowed to later. Never local.
@@ -89,7 +96,7 @@ namespace Game.Core.Stats
 
         internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int[] targetIndices, TagSet requires,
                                 bool isLocal = false, int globalTargetIndex = NoTarget, int decimals = 0,
-                                bool isSkillStat = false)
+                                bool isSkillStat = false, int? displayDecimals = null)
         {
             Index = index;
             Id = id;
@@ -101,6 +108,7 @@ namespace Game.Core.Stats
             GlobalTargetIndex = globalTargetIndex;
             Decimals = decimals;
             IsSkillStat = isSkillStat;
+            DisplayDecimals = displayDecimals ?? decimals;
         }
 
         public override string ToString() => Id;

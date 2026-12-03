@@ -72,7 +72,7 @@ namespace Game.Core.Items
                 StatDefinition def = stats[p.StatIndex];
                 string value = def.Kind == StatKind.Range
                     ? StatText.Range(def, p.Min, p.Max)
-                    : StatFormula.Format(p.Min, def.Decimals);
+                    : StatFormula.Format(p.Min, def.DisplayDecimals);
                 lines.Add(p.IsModified ? $"{def.Id}: {value} (modified)" : $"{def.Id}: {value}");
             }
             return lines;

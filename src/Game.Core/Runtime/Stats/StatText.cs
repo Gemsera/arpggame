@@ -8,8 +8,8 @@ namespace Game.Core.Stats
     /// real descriptions ("+15 to maximum Life") and localization come later as their own layer.
     /// </summary>
     /// <remarks>
-    /// Flat values use <see cref="StatFormula.Format"/> at the stat's decimals (they're already
-    /// rounded down, so this rounds to nearest and never loses a step). Ranges are "min–max".
+    /// Flat values use <see cref="StatFormula.Format"/> at the stat's <see cref="StatDefinition.DisplayDecimals"/>
+    /// (they're already rounded down, so this rounds to nearest and never loses a step). Ranges are "min–max".
     /// Increased and more read "50% increased" / "10% reduced" and "32% more" / "20% less", with up to
     /// two decimals and no trailing zeros. Flags read "yes" or "no". Invariant culture throughout.
     /// </remarks>
@@ -59,16 +59,16 @@ namespace Game.Core.Stats
                 case StatKind.Flag:
                     return value != 0 ? "yes" : "no";
                 default:
-                    return StatFormula.Format(value, def.Decimals);
+                    return StatFormula.Format(value, def.DisplayDecimals);
             }
         }
 
-        /// <summary>A range stat's min and max at its decimals: "13–26".</summary>
+        /// <summary>A range stat's min and max at its display decimals: "13–26".</summary>
         public static string Range(StatDefinition def, double min, double max)
         {
             if (def == null)
                 throw new ArgumentNullException(nameof(def));
-            return StatFormula.Format(min, def.Decimals) + RangeSeparator + StatFormula.Format(max, def.Decimals);
+            return StatFormula.Format(min, def.DisplayDecimals) + RangeSeparator + StatFormula.Format(max, def.DisplayDecimals);
         }
 
         /// <summary>

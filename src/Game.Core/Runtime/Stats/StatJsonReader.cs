@@ -23,7 +23,8 @@ namespace Game.Core.Stats
     /// <c>{ "id": "local_armour", "kind": "flat", "stage": "defences", "local": true, "global_target": "armour" }</c>.
     /// "decimals" (a whole number, default 0) is how many decimals a flat or range stat's
     /// final value keeps, local (item properties) or global (compiled character stats);
-    /// values are rounded down. "skill" (true or false, default false) marks a stat only skill data
+    /// values are rounded down. "display_decimals" (a whole number, 0 to "decimals", default "decimals") is how
+    /// many decimals displays show. "skill" (true or false, default false) marks a stat only skill data
     /// may grant, e.g. <c>{ "id": "damage_effectiveness", "kind": "flat", "stage": "offence", "skill": true }</c>.
     /// Each record's Source is "file:line", so builder errors point at the entry.
     /// </remarks>
@@ -108,6 +109,7 @@ namespace Game.Core.Stats
                     case "global_target":
                     case "decimals":
                     case "skill":
+                    case "display_decimals":
                         break;
                     default:
                         errors.Add($"{DataJson.At(source, p)}: unknown property '{p.Name}'.");
@@ -124,9 +126,11 @@ namespace Game.Core.Stats
             string globalTarget = GetString(obj, "global_target", false, at, errors);
             int? decimals = GetInt(obj, "decimals", at, errors);
             bool isSkillStat = GetBool(obj, "skill", at, errors);
+            int? displayDecimals = GetInt(obj, "display_decimals", at, errors);
 
             return errors.Count == errorsBefore
-                ? StatRecord.WithTargets(id, kind, stage, targets, requires, at, isLocal, globalTarget, decimals, isSkillStat)
+                ? StatRecord.WithTargets(id, kind, stage, targets, requires, at, isLocal, globalTarget, decimals, isSkillStat,
+                                         displayDecimals)
                 : null;
         }
 
