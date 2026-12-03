@@ -16,7 +16,12 @@ namespace Game.Unity.Dev
     /// <see cref="OrbCrafting"/>); this sends requests and shows the results. Redraws only when
     /// <see cref="Character.Version"/> changes or the view's own state (loot, selection) does.
     /// </summary>
-    [RequireComponent(typeof(UIDocument))]
+    /// <remarks>
+    /// Rendered by a <see cref="PanelRenderer"/> (UI Document is obsolete in Unity 6.5+). The UI is bound in
+    /// the Panel Renderer's reload callback, which runs on first load, when the component is re-enabled and
+    /// when the UXML changes; the character, loot and selection survive a UI reload and are simply redrawn.
+    /// </remarks>
+    [RequireComponent(typeof(PanelRenderer))]
     public sealed class CharacterSheetController : MonoBehaviour
     {
         // Debug attributes go under a buff source the game will never hand out.
@@ -28,6 +33,10 @@ namespace Game.Unity.Dev
 
         [SerializeField] private string startingClass = "witch";
         [SerializeField, Min(1)] private int startingLevel = 1;
+
+        private PanelRenderer _panelRenderer;
+        private int _uiVersion = int.MinValue;
+        private bool _uiBound;
 
         private GameData _data;
         private Character _character;
@@ -48,44 +57,90 @@ namespace Game.Unity.Dev
 
         // --- lifecycle ---
 
-        private void OnEnable()
+        private void Awake()
         {
-            VisualElement root = GetComponent<UIDocument>().rootVisualElement;
-            if (root == null || root.Q("sheet") == null)
-            {
-                Debug.LogError("CharacterSheetController: the UIDocument needs CharacterSheet.uxml as its Source Asset.", this);
-                enabled = false;
-                return;
-            }
-            BindUi(root);
-            GameDataProvider.Reloaded += OnDataReloaded;
-            Load(GameDataProvider.Current, "Ready. Roll some loot.");
+            // Registered in Awake, as Unity's example does, so the first load isn't missed.
+            _panelRenderer = GetComponent<PanelRenderer>();
+            _panelRenderer.RegisterUIReloadCallback(OnUIReload);
         }
 
-        private void OnDisable()
+        private void OnDestroy()
         {
-            GameDataProvider.Reloaded -= OnDataReloaded;
+            if (_panelRenderer != null)
+                _panelRenderer.UnregisterUIReloadCallback(OnUIReload);
         }
+
+        private void OnEnable() => GameDataProvider.Reloaded += OnDataReloaded;
+
+        private void OnDisable() => GameDataProvider.Reloaded -= OnDataReloaded;
 
         private void Update()
         {
-            if (_character == null)
+            if (!_uiBound || _character == null)
                 return;
             if (_viewDirty || _character.Version != _shownVersion)
                 Redraw();
         }
 
+        /// <summary>
+        /// The Panel Renderer built (or rebuilt) its visual tree: bind the new elements. The first time,
+        /// load the data; after that, keep the character and loot and just redraw them.
+        /// </summary>
+        private void OnUIReload(PanelRenderer panelRenderer, VisualElement root, int version)
+        {
+            if (version == _uiVersion)
+                return; // same tree; binding again would add a second set of callbacks
+            _uiVersion = version;
+
+            if (root == null || root.Q("sheet") == null)
+            {
+                _uiBound = false;
+                Debug.LogError("CharacterSheetController: the Panel Renderer needs CharacterSheet.uxml as its Source Asset.", this);
+                return;
+            }
+
+            // A rebuilt tree starts with the UXML's default values: carry the old controls' values over.
+            ControlValues? previous = _uiBound ? ReadControls() : (ControlValues?)null;
+            BindUi(root);
+            if (previous != null)
+                WriteControls(previous.Value);
+            _uiBound = true;
+            if (_data == null)
+            {
+                Load(GameDataProvider.Current, "Ready. Roll some loot.");
+            }
+            else
+            {
+                ShowSheet();
+                SyncControls();
+                _viewDirty = true;
+            }
+        }
+
         private void OnDataReloaded(GameDataLoadResult result)
-            => Load(result, "Data reloaded. Gear and loot were cleared: they belonged to the old data.");
+        {
+            if (!_uiBound)
+            {
+                // No UI to show it on; the next UI load picks up GameDataProvider.Current.
+                ClearState();
+                return;
+            }
+            Load(result, "Data reloaded. Gear and loot were cleared: they belonged to the old data.");
+        }
 
         // --- loading ---
 
-        private void Load(GameDataLoadResult result, string message)
+        private void ClearState()
         {
             _loot.Clear();
             _selected = null;
             _character = null;
             _data = null;
+        }
+
+        private void Load(GameDataLoadResult result, string message)
+        {
+            ClearState();
 
             if (!result.Succeeded)
             {
@@ -99,23 +154,35 @@ namespace Game.Unity.Dev
             }
 
             _data = result.Data;
-            _errorPanel.style.display = DisplayStyle.None;
-            _sheet.style.display = DisplayStyle.Flex;
+            ShowSheet();
 
-            var classIds = new List<string>();
-            foreach (CharacterClassDefinition c in _data.CharacterClasses.All)
-                classIds.Add(c.Id);
-            string classId = classIds.Contains(startingClass) ? startingClass : classIds[0];
-            _class.choices = classIds;
-            _class.SetValueWithoutNotify(classId);
-
+            string classId = _data.CharacterClasses.TryGetIndex(startingClass, out _)
+                ? startingClass
+                : _data.CharacterClasses[0].Id;
             int level = Mathf.Max(1, _level.value > 0 ? _level.value : startingLevel);
-            _level.SetValueWithoutNotify(level);
             _character = new Character(_data, classId, level);
             ApplyDebugAttributes();
 
+            SyncControls();
             SetStatus(message);
             _viewDirty = true;
+        }
+
+        /// <summary>Puts the character's class and level into the controls (after a load or a UI reload).</summary>
+        private void SyncControls()
+        {
+            var classIds = new List<string>();
+            foreach (CharacterClassDefinition c in _data.CharacterClasses.All)
+                classIds.Add(c.Id);
+            _class.choices = classIds;
+            _class.SetValueWithoutNotify(_character.ClassId);
+            _level.SetValueWithoutNotify(_character.Level);
+        }
+
+        private void ShowSheet()
+        {
+            _errorPanel.style.display = DisplayStyle.None;
+            _sheet.style.display = DisplayStyle.Flex;
         }
 
         private void ShowErrors(IReadOnlyList<string> errors)
@@ -126,6 +193,34 @@ namespace Game.Unity.Dev
         }
 
         // --- binding ---
+
+        /// <summary>The view's own control values, kept across a UI reload (class and level come from the character).</summary>
+        private struct ControlValues
+        {
+            public bool DebugAttributes, HideZeros;
+            public int ItemLevel, LootSeed, CraftSeed;
+            public string MonsterRarity;
+        }
+
+        private ControlValues ReadControls() => new ControlValues
+        {
+            DebugAttributes = _debugAttributes.value,
+            HideZeros = _hideZeros.value,
+            ItemLevel = _itemLevel.value,
+            LootSeed = _lootSeed.value,
+            CraftSeed = _craftSeed.value,
+            MonsterRarity = _monsterRarity.value,
+        };
+
+        private void WriteControls(ControlValues v)
+        {
+            _debugAttributes.SetValueWithoutNotify(v.DebugAttributes);
+            _hideZeros.SetValueWithoutNotify(v.HideZeros);
+            _itemLevel.SetValueWithoutNotify(v.ItemLevel);
+            _lootSeed.SetValueWithoutNotify(v.LootSeed);
+            _craftSeed.SetValueWithoutNotify(v.CraftSeed);
+            _monsterRarity.SetValueWithoutNotify(v.MonsterRarity);
+        }
 
         private void BindUi(VisualElement root)
         {

@@ -3,7 +3,7 @@
 .sheet-root {
     flex-grow: 1;
     background-color: rgb(24, 24, 28);
-    color: rgb(220, 220, 220);
+    color: rgb(0, 255, 68);
     padding: 12px;
     font-size: 14px;
 }
@@ -154,4 +154,8 @@
 
 .rarity--rare {
     color: rgb(240, 220, 90);
+}
+
+VisualElement , #unity-text-input, #reload, .unity-text-element {
+    background-color: rgb(24, 24, 28);
 }
