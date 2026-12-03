@@ -399,6 +399,132 @@ namespace Game.Core.Tests.Skills
             Assert.That(strike.Stats[S("damage_effectiveness")], Is.EqualTo(150.0));
         }
 
+        // --- skill base: weapons that aren't items, the spell base multiplier ---
+
+        private TagSet ItemTags(params string[] ids) => _data.ItemTags.ToSet(ids);
+
+        private static double[] PerType(double physical = 0, double fire = 0)
+            => new[] { physical, fire, 0.0, 0.0, 0.0 };
+
+        /// <summary>A monster-style weapon: 8-12 physical, 1.2 attacks per second, 4% crit, with these item tags.</summary>
+        private AttackWeapon Claws(TagSet tags, bool active = true)
+            => new AttackWeapon(tags, PerType(physical: 8), PerType(physical: 12), 1.2, 4, active);
+
+        private CompiledSkill CompileWith(string skill, in SkillBase skillBase, int level = 1, Action<StatCollection> extra = null)
+            => _compiler.Compile(Character(extra), Skill(skill), level, skillBase);
+
+        [Test]
+        public void Attack_WithANonItemWeapon_UsesItsNumbers()
+        {
+            CompiledSkill c = CompileWith("strike", new SkillBase(Claws(ItemTags("melee_weapon"))));
+
+            Assert.That(c.Usable, Is.True);
+            Assert.That(c.DamageMin(DamageType.Physical), Is.EqualTo(12.0).Within(Tol)); // 8 × 1.5
+            Assert.That(c.DamageMax(DamageType.Physical), Is.EqualTo(18.0).Within(Tol)); // 12 × 1.5
+            Assert.That(c.UsesPerSecond, Is.EqualTo(1.2).Within(1e-6));
+            Assert.That(c.CriticalChance, Is.EqualTo(4.0).Within(Tol));
+            Assert.That(c.Accuracy, Is.EqualTo(300.0));
+        }
+
+        [Test]
+        public void Attack_WithANonItemWeapon_GetsTheSkillTagsItsItemTagsDeclare()
+        {
+            Action<StatCollection> axeOnly = s => s.Add("axe_physical_increased", 100f, CharacterBase);
+
+            CompiledSkill axe = CompileWith("strike", new SkillBase(Claws(ItemTags("axe", "melee_weapon"))), extra: axeOnly);
+            CompiledSkill plain = CompileWith("strike", new SkillBase(Claws(ItemTags("melee_weapon"))), extra: axeOnly);
+
+            Assert.That(axe.Tags.Contains(_data.Tags.GetIndex("axe")), Is.True);
+            Assert.That(axe.DamageMin(DamageType.Physical), Is.EqualTo(24.0).Within(Tol)); // 8 × 1.5 × 2
+            Assert.That(plain.Tags.Contains(_data.Tags.GetIndex("axe")), Is.False);
+            Assert.That(plain.DamageMin(DamageType.Physical), Is.EqualTo(12.0).Within(Tol));
+        }
+
+        [Test]
+        public void Attack_WithANonItemWeapon_ChecksLikeAnItem()
+        {
+            Assert.That(CompileWith("strike", SkillBase.None).UnusableReason, Is.EqualTo(SkillUnusableReason.NoWeapon));
+            Assert.That(CompileWith("strike", new SkillBase(Claws(ItemTags("melee_weapon"), active: false))).UnusableReason,
+                        Is.EqualTo(SkillUnusableReason.WeaponInactive));
+            Assert.That(CompileWith("strike", new SkillBase(Claws(ItemTags("bow")))).UnusableReason,
+                        Is.EqualTo(SkillUnusableReason.WrongWeapon));
+            Assert.That(CompileWith("strike", new SkillBase(Claws(TagSet.Empty))).UnusableReason,
+                        Is.EqualTo(SkillUnusableReason.WrongWeapon));
+        }
+
+        [TestCase("hatchet")]
+        [TestCase("fire_axe")]
+        [TestCase("short_bow")]
+        public void ItemOverload_GivesTheSameResult_AsFromItem(string weapon)
+        {
+            string skill = weapon == "short_bow" ? "shot" : "strike";
+            Item item = Weapon(weapon);
+            Action<StatCollection> extra = s => s.Add("attack_speed_increased_percent", 10f, CharacterBase);
+
+            CompiledSkill viaItem = _compiler.Compile(Character(extra), Skill(skill), 1, item, true);
+            CompiledSkill viaBase = CompileWith(skill, new SkillBase(AttackWeapon.FromItem(item, true, _data.Stats)), extra: extra);
+
+            Assert.That(viaBase.Tags, Is.EqualTo(viaItem.Tags));
+            foreach (DamageType type in DamageTypes.All)
+            {
+                Assert.That(viaBase.DamageMin(type), Is.EqualTo(viaItem.DamageMin(type)), type + " min");
+                Assert.That(viaBase.DamageMax(type), Is.EqualTo(viaItem.DamageMax(type)), type + " max");
+            }
+            Assert.That(viaBase.UsesPerSecond, Is.EqualTo(viaItem.UsesPerSecond));
+            Assert.That(viaBase.CriticalChance, Is.EqualTo(viaItem.CriticalChance));
+        }
+
+        [Test]
+        public void Attack_IgnoresTheSpellBaseMultiplier()
+        {
+            CompiledSkill c = CompileWith("strike", new SkillBase(Claws(ItemTags("melee_weapon")), 3.0));
+
+            Assert.That(c.DamageMin(DamageType.Physical), Is.EqualTo(12.0).Within(Tol));
+        }
+
+        [Test]
+        public void Spell_BaseDamage_IsScaledByTheSpellBaseMultiplier()
+        {
+            CompiledSkill c = CompileWith("fireball", new SkillBase(null, 1.5));
+
+            Assert.That(c.DamageMin(DamageType.Fire), Is.EqualTo(15.0).Within(Tol)); // 10 × 1.5
+            Assert.That(c.DamageMax(DamageType.Fire), Is.EqualTo(30.0).Within(Tol)); // 20 × 1.5
+            Assert.That(c.CriticalChance, Is.EqualTo(6.0).Within(Tol));               // only damage scales
+            Assert.That(c.UsesPerSecond, Is.EqualTo(1.33).Within(Tol));
+        }
+
+        [Test]
+        public void Spell_AddedDamage_IsntScaledByTheSpellBaseMultiplier()
+        {
+            // Level 2: base 10-20 × 1.5 = 15-30; its own added 1-2 is scaled by effectiveness (× 2 → 2-4) but not by the multiplier.
+            // The character's added 1-2 likewise → 2-4.
+            CompiledSkill c = CompileWith("fireball", new SkillBase(null, 1.5), level: 2,
+                                          extra: s => s.AddRange("fire_damage", 1f, 2f, CharacterBase));
+
+            Assert.That(c.DamageMin(DamageType.Fire), Is.EqualTo(19.0).Within(Tol)); // 15 + 2 + 2
+            Assert.That(c.DamageMax(DamageType.Fire), Is.EqualTo(38.0).Within(Tol)); // 30 + 4 + 4
+        }
+
+        [Test]
+        public void Spell_IncreasedDamage_AppliesAfterTheMultiplier()
+        {
+            CompiledSkill c = CompileWith("fireball", new SkillBase(null, 2.0),
+                                          extra: s => s.Add("spell_fire_increased", 50f, CharacterBase));
+
+            Assert.That(c.DamageMin(DamageType.Fire), Is.EqualTo(30.0).Within(Tol)); // 10 × 2 × 1.5
+        }
+
+        [Test]
+        public void Spell_IgnoresTheWeapon()
+        {
+            CompiledSkill with = CompileWith("fireball", new SkillBase(Claws(ItemTags("axe", "melee_weapon"))));
+            CompiledSkill without = CompileWith("fireball", SkillBase.None);
+
+            Assert.That(with.Tags, Is.EqualTo(without.Tags));
+            Assert.That(with.DamageMin(DamageType.Fire), Is.EqualTo(without.DamageMin(DamageType.Fire)));
+            Assert.That(with.Deals(DamageType.Physical), Is.False);
+        }
+
         // --- arguments ---
 
         [Test]
@@ -415,6 +541,9 @@ namespace Game.Core.Tests.Skills
                 new Item(other.ItemBases[0], 1, 6, other.Mods, other.ModCategories), true));
             Assert.Throws<ArgumentOutOfRangeException>(() => _compiler.Compile(Character(), Skill("strike"), 3, Weapon("hatchet"), true));
             Assert.Throws<ArgumentOutOfRangeException>(() => _compiler.Compile(Character(), Skill("strike"), 0, Weapon("hatchet"), true));
+            Assert.Throws<ArgumentException>(() => _compiler.Compile(Character(), Skill("fireball"), 1, default(SkillBase)));
+            Assert.Throws<ArgumentNullException>(() => _compiler.Compile(null!, Skill("fireball"), 1, SkillBase.None));
+            Assert.Throws<ArgumentOutOfRangeException>(() => _compiler.Compile(Character(), Skill("fireball"), 4, SkillBase.None));
         }
 
         // --- shipped data ---
