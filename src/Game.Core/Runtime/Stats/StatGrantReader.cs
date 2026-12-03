@@ -73,15 +73,35 @@ namespace Game.Core.Stats
             var result = new List<StatGrant>(array.Count);
             foreach (JToken token in array)
             {
-                StatGrant? grant = ReadGrant(token, source, stats, allowLocal, allowSkill, errors);
+                StatGrant? grant = ReadGrant(token, source, stats, allowLocal, allowSkill, errors, NoExtraProperties);
                 if (grant.HasValue)
                     result.Add(grant.Value);
             }
             return result;
         }
 
+        /// <summary>
+        /// Reads one grant, for readers that put their own keys on a grant object (a monster grant's "scale").
+        /// <paramref name="extraProperties"/> are allowed on the object and ignored here; the caller reads them.
+        /// Returns null (with errors added) for a bad grant.
+        /// </summary>
+        internal static StatGrant? ReadOne(JToken token, string source, StatRegistry stats, List<string> errors,
+                                           bool allowLocal, bool allowSkill, params string[] extraProperties)
+        {
+            if (token == null)
+                throw new ArgumentNullException(nameof(token));
+            if (stats == null)
+                throw new ArgumentNullException(nameof(stats));
+            if (errors == null)
+                throw new ArgumentNullException(nameof(errors));
+            return ReadGrant(token, source, stats, allowLocal, allowSkill, errors, extraProperties ?? NoExtraProperties);
+        }
+
+        private static readonly string[] NoExtraProperties = Array.Empty<string>();
+        private static readonly string[] GrantProperties = { "stat", "value", "min", "max", "per" };
+
         private static StatGrant? ReadGrant(JToken token, string source, StatRegistry stats, bool allowLocal,
-                                            bool allowSkill, List<string> errors)
+                                            bool allowSkill, List<string> errors, string[] extraProperties)
         {
             string at = DataJson.At(source, token);
             if (!(token is JObject obj))
@@ -91,7 +111,15 @@ namespace Game.Core.Stats
             }
 
             int errorsBefore = errors.Count;
-            CheckProperties(obj, source, errors, "stat", "value", "min", "max", "per");
+            if (extraProperties.Length == 0)
+                CheckProperties(obj, source, errors, GrantProperties);
+            else
+            {
+                var allowed = new string[GrantProperties.Length + extraProperties.Length];
+                GrantProperties.CopyTo(allowed, 0);
+                extraProperties.CopyTo(allowed, GrantProperties.Length);
+                CheckProperties(obj, source, errors, allowed);
+            }
 
             StatDefinition def = GetStat(obj, "stat", at, stats, errors);
             float? value = GetNumber(obj, "value", at, errors);

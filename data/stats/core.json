@@ -63,6 +63,10 @@
       "stage": "defences",
       "target": "plate_strength"
     },
+    { "id": "fire_resistance", "kind": "flat", "stage": "defences" },
+    { "id": "cold_resistance", "kind": "flat", "stage": "defences" },
+    { "id": "lightning_resistance", "kind": "flat", "stage": "defences" },
+    { "id": "chaos_resistance", "kind": "flat", "stage": "defences" },
 
     { "id": "accuracy_rating", "kind": "flat", "stage": "offence" },
     {

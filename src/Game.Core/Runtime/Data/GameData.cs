@@ -4,6 +4,7 @@ using Game.Core.Characters;
 using Game.Core.Crafting;
 using Game.Core.Items;
 using Game.Core.Loot;
+using Game.Core.Monsters;
 using Game.Core.Skills;
 using Game.Core.Stats;
 
@@ -51,6 +52,15 @@ namespace Game.Core.Data
         /// <summary>Skills (heavy_strike, fireball...) with their tags, delivery, weapon tags and level tables.</summary>
         public SkillRegistry Skills { get; }
 
+        /// <summary>Monster level scaling: multiplier columns (life, damage...) by monster level.</summary>
+        public MonsterLevelTable MonsterLevels { get; }
+
+        /// <summary>Grants every monster gets, and grants by monster rarity.</summary>
+        public MonsterBase MonsterBase { get; }
+
+        /// <summary>Monster types (zombie, cultist...) with their grants, attack base and skills.</summary>
+        public MonsterRegistry Monsters { get; }
+
         /// <summary>Tags on mods; resonators target mods by these.</summary>
         public TagRegistry ModTags { get; }
 
@@ -70,6 +80,7 @@ namespace Game.Core.Data
                           CharacterClassRegistry characterClasses,
                           TagRegistry itemTags, ItemTagSkillTags itemTagSkillTags, InventorySettings inventory, ItemClassRegistry itemClasses,
                           ItemBaseRegistry itemBases, ContainerRegistry containers, SkillRegistry skills,
+                          MonsterLevelTable monsterLevels, MonsterBase monsterBase, MonsterRegistry monsters,
                           TagRegistry modTags, ModCategoryRegistry modCategories, ModRegistry mods,
                           DropRates dropRates, OrbSettings orbSettings)
         {
@@ -84,6 +95,9 @@ namespace Game.Core.Data
             ItemBases = itemBases;
             Containers = containers;
             Skills = skills;
+            MonsterLevels = monsterLevels;
+            MonsterBase = monsterBase;
+            Monsters = monsters;
             ModTags = modTags;
             ModCategories = modCategories;
             Mods = mods;
@@ -126,6 +140,8 @@ namespace Game.Core.Data
     /// property stats against the stats), item bases (checked against classes, item tags, stats
     /// and the inventory grid), containers (slots checked against item classes and item tags),
     /// skills (tags, weapon tags and level-table stats checked against tags, item tags and stats),
+    /// the monster level table, the monster base (grants checked against the stats and level columns),
+    /// monsters (grants, attack weapon tags and skills checked against stats, level columns, item tags and skills),
     /// mod tags, mod categories, mods (checked against all of the above), drop rates, then orb settings.
     /// The single entry point for the game, server, tools and tests.
     /// </summary>
@@ -146,6 +162,9 @@ namespace Game.Core.Data
         public const string ItemBasesFolder = "item_bases";
         public const string ContainersFolder = "containers";
         public const string SkillsFolder = "skills";
+        public const string MonsterLevelsFolder = "monster_levels";
+        public const string MonsterBaseFolder = "monster_base";
+        public const string MonstersFolder = "monsters";
         public const string ModTagsFolder = "mod_tags";
         public const string ModCategoriesFolder = "mod_categories";
         public const string ModsFolder = "mods";
@@ -172,13 +191,16 @@ namespace Game.Core.Data
                                                              inventory);
             ContainerRegistry containers = ContainerLoader.Load(Read(readFolder, ContainersFolder), itemClasses, itemTags);
             SkillRegistry skills = SkillLoader.Load(Read(readFolder, SkillsFolder), stats, tags, itemTags);
+            MonsterLevelTable monsterLevels = MonsterLevelTableLoader.Load(Read(readFolder, MonsterLevelsFolder));
+            MonsterBase monsterBase = MonsterBaseLoader.Load(Read(readFolder, MonsterBaseFolder), stats, monsterLevels);
+            MonsterRegistry monsters = MonsterLoader.Load(Read(readFolder, MonstersFolder), stats, skills, itemTags, monsterLevels);
             TagRegistry modTags = TagDataLoader.Load(Read(readFolder, ModTagsFolder), "Mod tag");
             ModCategoryRegistry modCategories = ModCategoryLoader.Load(Read(readFolder, ModCategoriesFolder));
             ModRegistry mods = ModLoader.Load(Read(readFolder, ModsFolder), modTags, modCategories, itemTags, stats);
             DropRates dropRates = DropRatesLoader.Load(Read(readFolder, DropRatesFolder));
             OrbSettings orbSettings = OrbSettingsLoader.Load(Read(readFolder, CraftingFolder));
             return new GameData(tags, stats, characterBase, characterClasses, itemTags, itemTagSkillTags, inventory, itemClasses, itemBases, containers, skills,
-                                modTags, modCategories, mods, dropRates, orbSettings);
+                                monsterLevels, monsterBase, monsters, modTags, modCategories, mods, dropRates, orbSettings);
         }
 
         /// <summary>Loads from a data folder on disk (tests, tools, server, desktop builds).</summary>

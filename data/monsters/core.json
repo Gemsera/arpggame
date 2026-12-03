@@ -1,0 +1,29 @@
+{
+  "monsters": [
+    {
+      "id": "cultist",
+      "stats": [
+        { "stat": "maximum_life", "value": 40, "scale": "life" },
+        { "stat": "evasion_rating", "value": 30, "scale": "evasion" },
+        { "stat": "fire_resistance", "value": 40 }
+      ],
+      "skills": [{ "skill": "fireball", "level": 1 }]
+    },
+    {
+      "id": "zombie",
+      "stats": [
+        { "stat": "maximum_life", "value": 60, "scale": "life" },
+        { "stat": "armour", "value": 20, "scale": "armour" },
+        { "stat": "accuracy_rating", "value": 50, "scale": "accuracy" },
+        { "stat": "cold_resistance", "value": 20 }
+      ],
+      "attack": {
+        "weapon_tags": ["melee_weapon"],
+        "damage": { "physical": [4, 7] },
+        "attack_speed": 1.2,
+        "critical_chance": 5
+      },
+      "skills": [{ "skill": "heavy_strike", "level": 1 }]
+    }
+  ]
+}

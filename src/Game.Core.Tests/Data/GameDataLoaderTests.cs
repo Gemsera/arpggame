@@ -36,6 +36,9 @@ namespace Game.Core.Tests.Data
             "{'id': 'amulet', 'accepts': ['amulet']}, {'id': 'ring_1', 'accepts': ['ring']}]}]}";
         private const string SkillsJson =
             "{'skills': [{'id': 'zap', 'tags': ['spell', 'projectile'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}]}";
+        private const string MonsterLevelsJson = "{'columns': ['life', 'damage'], 'levels': [{'level': 1, 'life': 1, 'damage': 1}]}";
+        private const string MonsterBaseJson = "{'grants': [], 'rarities': {'normal': [], 'magic': [], 'rare': [], 'unique': [{'stat': 'life', 'value': 5}]}}";
+        private const string MonstersJson = "{'monsters': [{'id': 'imp', 'stats': [{'stat': 'life', 'value': 10, 'scale': 'life'}], 'skills': [{'skill': 'zap', 'level': 1}]}]}";
         private const string ModTags = "{'tags': ['life', 'defence']}";
         private const string ModCategories = "{'categories': {'life': 2}}";
         private const string Mods =
@@ -110,8 +113,8 @@ namespace Game.Core.Tests.Data
 
             Assert.That(fake.Reads, Is.EqualTo(new[]
             {
-                "tags", "stats", "characters", "character_classes", "item_tags", "inventory", "item_classes", "item_bases", "containers", "skills", "mod_tags",
-                "mod_categories", "mods", "drop_rates", "crafting",
+                "tags", "stats", "characters", "character_classes", "item_tags", "inventory", "item_classes", "item_bases", "containers", "skills",
+                "monster_levels", "monster_base", "monsters", "mod_tags", "mod_categories", "mods", "drop_rates", "crafting",
             }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
             Assert.That(data.ItemTags.All, Is.EqualTo(new[] { "jewellery", "ring" }));
@@ -339,6 +342,46 @@ namespace Game.Core.Tests.Data
         }
 
         [Test]
+        public void MonsterErrors_StopBeforeModTags()
+        {
+            FakeFolders fake = Valid()
+                .With("monster_levels", "core.json", MonsterLevelsJson)
+                .With("monsters", "bad.json", "{'monsters': [{'id': 'imp', 'skills': [{'skill': 'nope', 'level': 1}]}]}");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Monster data"));
+            Assert.That(ex.Errors[0], Does.StartWith("monsters/bad.json").And.Contain("unknown skill 'nope'"));
+            Assert.That(fake.Reads[fake.Reads.Count - 1], Is.EqualTo("monsters"));
+        }
+
+        [Test]
+        public void Monsters_LoadWithTheirLevelTableAndBase()
+        {
+            FakeFolders fake = Valid()
+                .With("monster_levels", "core.json", MonsterLevelsJson)
+                .With("monster_base", "base.json", MonsterBaseJson)
+                .With("monsters", "core.json", MonstersJson);
+
+            GameData data = GameDataLoader.Load(fake.Read);
+
+            Assert.That(data.MonsterLevels.MaxLevel, Is.EqualTo(1));
+            Assert.That(data.MonsterBase.RarityGrants(MonsterRarity.Unique), Has.Count.EqualTo(1));
+            Assert.That(data.Monsters.Count, Is.EqualTo(1));
+            Assert.That(data.Monsters[0].Skills[0].Skill, Is.SameAs(data.Skills[0]));
+        }
+
+        [Test]
+        public void NoMonsterFiles_GiveEmptyMonsterData()
+        {
+            GameData data = GameDataLoader.Load(Valid().Read);
+
+            Assert.That(data.MonsterLevels.IsEmpty, Is.True);
+            Assert.That(data.MonsterBase.Grants, Is.Empty);
+            Assert.That(data.Monsters.Count, Is.EqualTo(0));
+        }
+
+        [Test]
         public void NoContainerFiles_GiveAnEmptyRegistry()
         {
             var fake = new FakeFolders()
@@ -450,6 +493,9 @@ namespace Game.Core.Tests.Data
             Assert.That(data.ModTags.Count, Is.EqualTo(0));
             Assert.That(data.ModCategories.Count, Is.EqualTo(0));
             Assert.That(data.Mods.Count, Is.EqualTo(0));
+            Assert.That(data.MonsterLevels.IsEmpty, Is.True);
+            Assert.That(data.MonsterBase.Grants, Is.Empty);
+            Assert.That(data.Monsters.Count, Is.EqualTo(0));
             Assert.That(data.DropRates.IsEmpty, Is.True);
             Assert.That(data.OrbSettings.IsEmpty, Is.True);
         }
@@ -494,6 +540,9 @@ namespace Game.Core.Tests.Data
                 Write(root, "item_bases/rings.json", ItemBases);
                 Write(root, "containers/core.json", ContainersJson);
                 Write(root, "skills/core.json", SkillsJson);
+                Write(root, "monster_levels/core.json", MonsterLevelsJson);
+                Write(root, "monster_base/base.json", MonsterBaseJson);
+                Write(root, "monsters/core.json", MonstersJson);
                 Write(root, "mod_tags/core.json", ModTags);
                 Write(root, "mod_categories/core.json", ModCategories);
                 Write(root, "mods/core.json", Mods);
@@ -506,6 +555,7 @@ namespace Game.Core.Tests.Data
                 Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
                 Assert.That(data.Containers.Count, Is.EqualTo(1));
                 Assert.That(data.Skills.Count, Is.EqualTo(1));
+                Assert.That(data.Monsters.Count, Is.EqualTo(1));
                 Assert.That(data.CharacterClasses.Count, Is.EqualTo(2));
             }
             finally
@@ -539,6 +589,8 @@ namespace Game.Core.Tests.Data
             Assert.That(data.ItemBases.Count, Is.GreaterThan(0));
             Assert.That(data.Containers.Count, Is.GreaterThan(0));
             Assert.That(data.Skills.Count, Is.GreaterThan(0));
+            Assert.That(data.MonsterLevels.IsEmpty, Is.False);
+            Assert.That(data.Monsters.Count, Is.GreaterThan(0));
             Assert.That(data.ModTags.Count, Is.GreaterThan(0));
             Assert.That(data.ModCategories.Count, Is.GreaterThan(0));
             Assert.That(data.Mods.Count, Is.GreaterThan(0));

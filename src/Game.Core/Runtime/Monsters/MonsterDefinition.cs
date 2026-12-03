@@ -1,0 +1,97 @@
+using System;
+using System.Collections.Generic;
+using Game.Core.Skills;
+
+namespace Game.Core.Monsters
+{
+    /// <summary>A skill a monster type uses, at a level.</summary>
+    public readonly struct MonsterSkill
+    {
+        public SkillDefinition Skill { get; }
+
+        /// <summary>1 to the skill's max level.</summary>
+        public int Level { get; }
+
+        public MonsterSkill(SkillDefinition skill, int level)
+        {
+            Skill = skill;
+            Level = level;
+        }
+
+        public override string ToString() => $"{Skill?.Id} {Level}";
+    }
+
+    /// <summary>
+    /// A monster type from data: its grants (life, defences, accuracy...; some scale with level), its attack base if
+    /// it has one, and its skills. Level and rarity belong to a spawned monster, not to the type.
+    /// </summary>
+    public sealed class MonsterDefinition
+    {
+        private readonly MonsterGrant[] _grants;
+        private readonly MonsterSkill[] _skills;
+
+        /// <summary>Runtime-only: persist and send ids, never indices.</summary>
+        public int Index { get; }
+
+        public string Id { get; }
+
+        public IReadOnlyList<MonsterGrant> Grants => _grants;
+
+        /// <summary>The attack base its attack skills use; null for a monster without attacks.</summary>
+        public MonsterAttack Attack { get; }
+
+        public IReadOnlyList<MonsterSkill> Skills => _skills;
+
+        internal MonsterDefinition(int index, string id, MonsterGrant[] grants, MonsterAttack attack, MonsterSkill[] skills)
+        {
+            Index = index;
+            Id = id;
+            _grants = grants;
+            Attack = attack;
+            _skills = skills;
+        }
+
+        public override string ToString() => Id;
+    }
+
+    /// <summary>
+    /// Immutable table of monster types in ordinal id order.
+    /// Indices are runtime-only: persist and send monster ids, never indices.
+    /// </summary>
+    public sealed class MonsterRegistry
+    {
+        private readonly MonsterDefinition[] _monsters;
+        private readonly Dictionary<string, int> _indexById;
+
+        internal MonsterRegistry(MonsterDefinition[] monsters)
+        {
+            _monsters = monsters;
+            _indexById = new Dictionary<string, int>(monsters.Length, StringComparer.Ordinal);
+            for (int i = 0; i < monsters.Length; i++)
+                _indexById.Add(monsters[i].Id, i);
+        }
+
+        public int Count => _monsters.Length;
+
+        public IReadOnlyList<MonsterDefinition> All => _monsters;
+
+        public MonsterDefinition this[int index] => _monsters[index];
+
+        public bool TryGetIndex(string id, out int index)
+        {
+            if (id == null)
+            {
+                index = -1;
+                return false;
+            }
+            return _indexById.TryGetValue(id, out index);
+        }
+
+        public int GetIndex(string id)
+        {
+            if (!TryGetIndex(id, out int index))
+                throw new KeyNotFoundException($"Unknown monster '{id}'.");
+            return index;
+        }
+    }
+}
