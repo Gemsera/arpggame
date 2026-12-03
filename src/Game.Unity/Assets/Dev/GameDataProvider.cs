@@ -30,10 +30,10 @@ namespace Game.Unity.Dev
 
     /// <summary>
     /// Loads game data once for dev scenes and hands out the same <see cref="GameData"/> until
-    /// <see cref="Reload"/>. In the Editor it reads the repo's data folder directly
-    /// (<see cref="DevDataSettings.DefaultEditorDataPath"/> from the Unity project folder), unless
-    /// <see cref="DevDataSettings"/> overrides the path. Builds will read a copy in
-    /// StreamingAssets/data; the build step that copies it comes later.
+    /// <see cref="Reload"/>. In the Editor it reads the repo's data folder directly (../../data from
+    /// the Unity project folder), unless this machine has an override (DevDataPath, set with
+    /// ARPG > Dev Data > Choose Data Folder…). Builds will read a copy in StreamingAssets/data;
+    /// the build step that copies it comes later.
     /// </summary>
     /// <remarks>
     /// Loading never throws: failures come back in <see cref="GameDataLoadResult.Errors"/> and are
@@ -66,9 +66,7 @@ namespace Game.Unity.Dev
         {
 #if UNITY_EDITOR
             string projectFolder = Directory.GetParent(Application.dataPath).FullName;
-            DevDataSettings settings = DevDataSettings.Load();
-            string overridePath = settings != null ? settings.DataPathOverride : null;
-            return DataFiles.ResolveRoot(projectFolder, DevDataSettings.DefaultEditorDataPath, overridePath);
+            return DataFiles.ResolveRoot(projectFolder, DevDataPath.DefaultPath, DevDataPath.Override);
 #else
             return DataFiles.ResolveRoot(Application.streamingAssetsPath, "data");
 #endif
@@ -89,8 +87,11 @@ namespace Game.Unity.Dev
             if (!DataFiles.LooksLikeDataRoot(root))
             {
 #if UNITY_EDITOR
-                return Fail(root, $"No game data at '{root}' (it has no stats folder). Fix the data path override in " +
-                                  $"Assets/Dev/Resources/{DevDataSettings.ResourceName}.asset, or clear it to use the repo's data folder.");
+                return Fail(root, DevDataPath.HasOverride
+                    ? $"No game data at '{root}' (it has no stats folder). Fix this machine's override with " +
+                      "ARPG > Dev Data > Choose Data Folder…, or clear it to use the repo's data folder."
+                    : $"No game data at '{root}' (it has no stats folder). If the repo layout changed, set this " +
+                      "machine's data folder with ARPG > Dev Data > Choose Data Folder….");
 #else
                 return Fail(root, $"No game data at '{root}'. Builds need data copied to StreamingAssets/data; that build step doesn't exist yet.");
 #endif
