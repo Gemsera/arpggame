@@ -79,14 +79,21 @@ namespace Game.Core.Items
         public string Id { get; }
         public ContainerStats Stats { get; }
 
+        /// <summary>
+        /// Where UIs list this container: lower first, ties by id (see <see cref="ContainerRegistry.InDisplayOrder"/>).
+        /// From "display_order" in data, default 0. Display only; it never changes <see cref="Index"/>.
+        /// </summary>
+        public int DisplayOrder { get; }
+
         /// <summary>Slots in data order; a slot's index is its position here.</summary>
         public IReadOnlyList<SlotDefinition> Slots => _slots;
 
-        internal ContainerDefinition(int index, string id, ContainerStats stats, SlotDefinition[] slots)
+        internal ContainerDefinition(int index, string id, ContainerStats stats, SlotDefinition[] slots, int displayOrder = 0)
         {
             Index = index;
             Id = id;
             Stats = stats;
+            DisplayOrder = displayOrder;
             _slots = slots;
             _slotIndexById = new Dictionary<string, int>(slots.Length, StringComparer.Ordinal);
             for (int i = 0; i < slots.Length; i++)
@@ -120,6 +127,7 @@ namespace Game.Core.Items
     public sealed class ContainerRegistry
     {
         private readonly ContainerDefinition[] _containers;
+        private readonly ContainerDefinition[] _inDisplayOrder;
         private readonly Dictionary<string, int> _indexById;
 
         internal static readonly ContainerRegistry Empty = new ContainerRegistry(Array.Empty<ContainerDefinition>());
@@ -130,11 +138,25 @@ namespace Game.Core.Items
             _indexById = new Dictionary<string, int>(containers.Length, StringComparer.Ordinal);
             for (int i = 0; i < containers.Length; i++)
                 _indexById.Add(containers[i].Id, i);
+
+            _inDisplayOrder = (ContainerDefinition[])containers.Clone();
+            Array.Sort(_inDisplayOrder, (a, b) =>
+            {
+                int byOrder = a.DisplayOrder.CompareTo(b.DisplayOrder);
+                return byOrder != 0 ? byOrder : string.CompareOrdinal(a.Id, b.Id);
+            });
         }
 
         public int Count => _containers.Length;
 
+        /// <summary>Every container in index order (ordinal id order).</summary>
         public IReadOnlyList<ContainerDefinition> All => _containers;
+
+        /// <summary>
+        /// Every container in the order UIs list them: <see cref="ContainerDefinition.DisplayOrder"/>, then id.
+        /// Indices don't change; this is only for showing.
+        /// </summary>
+        public IReadOnlyList<ContainerDefinition> InDisplayOrder => _inDisplayOrder;
 
         public ContainerDefinition this[int index] => _containers[index];
 

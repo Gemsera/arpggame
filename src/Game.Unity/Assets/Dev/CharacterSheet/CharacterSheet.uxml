@@ -48,7 +48,11 @@
                         <ui:Button name="identify" text="Identify" />
                     </ui:VisualElement>
                     <ui:VisualElement class="row">
-                        <ui:IntegerField name="craft-seed" label="Craft seed" value="1" class="field field--small" />
+                        <ui:IntegerField name="craft-seed" label="Craft seed" value="1" is-delayed="true" class="field field--small" />
+                        <ui:Button name="craft-reset" text="Reset" tooltip="Start this seed's sequence again from craft 1" />
+                        <ui:Label name="craft-info" class="hint" />
+                    </ui:VisualElement>
+                    <ui:VisualElement class="row">
                         <ui:Button name="orb-strip" text="Strip" />
                         <ui:Button name="orb-polish" text="Polish" />
                         <ui:Button name="orb-reroll" text="Reroll" />

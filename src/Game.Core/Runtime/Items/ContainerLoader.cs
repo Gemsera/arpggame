@@ -19,15 +19,16 @@ namespace Game.Core.Items
     /// held and their requirements checked, but give no character stats). "slots" is a non-empty
     /// array in display order; slot ids are unique within their container. "accepts" is a non-empty
     /// array of item class ids. "blocks" (optional) lists other slots in the same container that an
-    /// item with the given item tag blocks while it's in this slot.
-    /// Containers are in ordinal id order; a slot's index is its position in "slots".
+    /// item with the given item tag blocks while it's in this slot. "display_order" (optional, a whole
+    /// number, default 0) is where UIs list the container: lower first, ties by id.
+    /// Containers are in ordinal id order whatever their display order; a slot's index is its position in "slots".
     /// No files give an empty registry. Reports every error from every file at once.
     /// </summary>
     public static class ContainerLoader
     {
         private const string Domain = "Container";
 
-        private static readonly string[] ContainerProperties = { "id", "stats", "slots" };
+        private static readonly string[] ContainerProperties = { "id", "stats", "display_order", "slots" };
         private static readonly string[] SlotProperties = { "id", "accepts", "blocks" };
         private static readonly string[] BlockProperties = { "slot", "when_tag" };
 
@@ -65,7 +66,8 @@ namespace Game.Core.Items
             ctx.Parsed.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
             var containers = new ContainerDefinition[ctx.Parsed.Count];
             for (int i = 0; i < containers.Length; i++)
-                containers[i] = new ContainerDefinition(i, ctx.Parsed[i].Id, ctx.Parsed[i].Stats, ctx.Parsed[i].Slots);
+                containers[i] = new ContainerDefinition(i, ctx.Parsed[i].Id, ctx.Parsed[i].Stats, ctx.Parsed[i].Slots,
+                                                        ctx.Parsed[i].DisplayOrder);
             return new ContainerRegistry(containers);
         }
 
@@ -82,6 +84,7 @@ namespace Game.Core.Items
         {
             public string Id;
             public ContainerStats Stats;
+            public int DisplayOrder;
             public SlotDefinition[] Slots;
         }
 
@@ -151,10 +154,11 @@ namespace Game.Core.Items
 
             string name = $"container '{id ?? "?"}'";
             ContainerStats stats = ReadStats(obj, at, name, errors);
+            int displayOrder = ReadDisplayOrder(obj, at, name, errors);
             SlotDefinition[] slots = ReadSlots(obj, source, at, name, ctx);
 
             if (errors.Count == errorsBefore)
-                ctx.Parsed.Add(new Parsed { Id = id, Stats = stats, Slots = slots });
+                ctx.Parsed.Add(new Parsed { Id = id, Stats = stats, DisplayOrder = displayOrder, Slots = slots });
         }
 
         private static ContainerStats ReadStats(JObject obj, string at, string name, List<string> errors)
@@ -169,6 +173,20 @@ namespace Game.Core.Items
                     errors.Add($"{at}: {name}: 'stats' must be \"character\" or \"none\".");
                     return ContainerStats.None;
             }
+        }
+
+        private static int ReadDisplayOrder(JObject obj, string at, string name, List<string> errors)
+        {
+            JToken t = obj["display_order"];
+            if (t == null || t.Type == JTokenType.Null)
+                return 0;
+            // Integers too big for a long arrive as BigInteger, so check the stored type rather than casting.
+            if (!(t is JValue v && v.Value is long n && n >= int.MinValue && n <= int.MaxValue))
+            {
+                errors.Add($"{at}: {name}: 'display_order' must be a whole number.");
+                return 0;
+            }
+            return (int)n;
         }
 
         private static SlotDefinition[] ReadSlots(JObject obj, string source, string at, string name, Context ctx)

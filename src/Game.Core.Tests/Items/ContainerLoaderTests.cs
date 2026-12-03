@@ -110,6 +110,76 @@ namespace Game.Core.Tests.Items
             Assert.That(Load().Count, Is.EqualTo(0));
         }
 
+        // --- display order ---
+
+        /// <summary>A one-slot ring container with the given id and extra container text.</summary>
+        private static string Ring(string id, string extra = "")
+            => "{'id': '" + id + "', 'stats': 'none'" + extra + ", 'slots': [{'id': 's', 'accepts': ['ring']}]}";
+
+        [Test]
+        public void DisplayOrder_IsRead_AndDefaultsToZero()
+        {
+            ContainerRegistry reg = Load(F("containers/a.json",
+                Ring("bag", ", 'display_order': 5") + "," + Ring("pouch") + "," + Ring("sack", ", 'display_order': null") + "," +
+                Ring("tray", ", 'display_order': -2")));
+
+            Assert.That(reg[reg.GetIndex("bag")].DisplayOrder, Is.EqualTo(5));
+            Assert.That(reg[reg.GetIndex("pouch")].DisplayOrder, Is.EqualTo(0));
+            Assert.That(reg[reg.GetIndex("sack")].DisplayOrder, Is.EqualTo(0));
+            Assert.That(reg[reg.GetIndex("tray")].DisplayOrder, Is.EqualTo(-2));
+        }
+
+        [Test]
+        public void InDisplayOrder_SortsByDisplayOrder_ThenId_AndLeavesIndicesAlone()
+        {
+            ContainerRegistry reg = Load(F("containers/a.json",
+                Ring("equipment", ", 'display_order': 0") + "," +
+                Ring("charms", ", 'display_order': 1") + "," +
+                Ring("potions", ", 'display_order': 1") + "," +
+                Ring("bank", ", 'display_order': 9") + "," +
+                Ring("aaa", ", 'display_order': 1")));
+
+            var shown = new List<string>();
+            foreach (ContainerDefinition c in reg.InDisplayOrder)
+                shown.Add(c.Id);
+            Assert.That(shown, Is.EqualTo(new[] { "equipment", "aaa", "charms", "potions", "bank" }));
+
+            // Indices are still ordinal id order.
+            Assert.That(reg[0].Id, Is.EqualTo("aaa"));
+            Assert.That(reg[1].Id, Is.EqualTo("bank"));
+            Assert.That(reg.GetIndex("equipment"), Is.EqualTo(3));
+            Assert.That(reg.InDisplayOrder[0].Index, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void InDisplayOrder_WithoutDisplayOrders_IsIdOrder()
+        {
+            ContainerRegistry reg = Load(F("containers/a.json", Hands + "," + Charms));
+
+            Assert.That(reg.InDisplayOrder, Is.EqualTo(reg.All));
+        }
+
+        [Test]
+        public void InDisplayOrder_EmptyRegistry_IsEmpty()
+        {
+            Assert.That(Load().InDisplayOrder, Is.Empty);
+        }
+
+        [TestCase("'first'")]
+        [TestCase("1.5")]
+        [TestCase("true")]
+        [TestCase("[1]")]
+        [TestCase("3000000000")]
+        [TestCase("99999999999999999999999")]
+        public void BadDisplayOrder_Fails(string value)
+        {
+            var ex = LoadFails(F("containers/a.json", Ring("bag", ", 'display_order': " + value)));
+
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.StartWith("containers/a.json:")
+                .And.Contain("container 'bag': 'display_order' must be a whole number"));
+        }
+
         // --- registry lookups ---
 
         [Test]
@@ -343,6 +413,17 @@ namespace Game.Core.Tests.Items
             }
 
             Assert.That(problems, Is.Empty);
+        }
+
+        [Test]
+        public void RepoData_EquipmentIsListedBeforeCharms()
+        {
+            GameData data = GameDataLoader.LoadFromDisk(TestData.FindDataRoot());
+
+            var shown = new List<string>();
+            foreach (ContainerDefinition c in data.Containers.InDisplayOrder)
+                shown.Add(c.Id);
+            Assert.That(shown.IndexOf("equipment"), Is.LessThan(shown.IndexOf("charms")));
         }
 
         private static bool HasSlot(ContainerRegistry containers, int itemClassIndex)

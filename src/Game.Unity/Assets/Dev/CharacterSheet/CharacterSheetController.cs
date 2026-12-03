@@ -43,16 +43,22 @@ namespace Game.Unity.Dev
         private readonly List<Item> _loot = new List<Item>();
         private Item _selected;
         private int _shownVersion = -1;
+
+        // One crafting random, reused click after click: the same seed gives the same sequence of results,
+        // and each craft moves along it. A new one starts only when the seed changes or on Reset.
+        private GameRandom _craftRandom;
+        private int _craftRandomSeed;
+        private int _craftsWithSeed;
         private bool _viewDirty = true;
 
         // UI
         private VisualElement _errorPanel, _sheet;
-        private Label _errorText, _status;
+        private Label _errorText, _status, _craftInfo;
         private DropdownField _class, _monsterRarity;
         private IntegerField _level, _itemLevel, _lootSeed, _craftSeed;
         private Toggle _debugAttributes, _hideZeros;
         private ScrollView _slots, _stats, _lootList, _details;
-        private Button _equip, _unequip, _identify;
+        private Button _equip, _unequip, _identify, _craftReset;
         private readonly Dictionary<Orb, Button> _orbButtons = new Dictionary<Orb, Button>();
 
         // --- lifecycle ---
@@ -105,6 +111,7 @@ namespace Game.Unity.Dev
             if (previous != null)
                 WriteControls(previous.Value);
             _uiBound = true;
+            UpdateCraftInfo();
             if (_data == null)
             {
                 Load(GameDataProvider.Current, "Ready. Roll some loot.");
@@ -243,6 +250,8 @@ namespace Game.Unity.Dev
             _itemLevel = root.Q<IntegerField>("item-level");
             _lootSeed = root.Q<IntegerField>("loot-seed");
             _craftSeed = root.Q<IntegerField>("craft-seed");
+            _craftInfo = root.Q<Label>("craft-info");
+            _craftReset = root.Q<Button>("craft-reset");
             _monsterRarity = root.Q<DropdownField>("monster-rarity");
             _monsterRarity.choices = new List<string>(System.Enum.GetNames(typeof(MonsterRarity)));
             _monsterRarity.SetValueWithoutNotify(MonsterRarity.Rare.ToString());
@@ -257,6 +266,8 @@ namespace Game.Unity.Dev
             _level.RegisterValueChangedCallback(e => ChangeLevel(e.newValue));
             _debugAttributes.RegisterValueChangedCallback(_ => ApplyDebugAttributes());
             _hideZeros.RegisterValueChangedCallback(_ => _viewDirty = true);
+            _craftSeed.RegisterValueChangedCallback(e => ResetCraftRandom(e.newValue));
+            _craftReset.clicked += () => ResetCraftRandom(_craftSeed.value);
             root.Q<Button>("reload").clicked += () => GameDataProvider.Reload();
             root.Q<Button>("error-reload").clicked += () => GameDataProvider.Reload();
             root.Q<Button>("roll").clicked += RollLoot;
@@ -389,12 +400,13 @@ namespace Game.Unity.Dev
 
         /// <summary>
         /// The slot an equip goes to: the first empty, unblocked slot that accepts the item, else the first
-        /// slot that accepts it (its item is replaced). A dev-scene convenience, not a game rule.
+        /// slot that accepts it (its item is replaced), going through slots in display order.
+        /// A dev-scene convenience, not a game rule.
         /// </summary>
         private SlotRef? PickSlot(Item item)
         {
             SlotRef? firstAccepting = null;
-            foreach (SlotStatus s in _character.Slots)
+            foreach (SlotStatus s in SlotsInDisplayOrder())
             {
                 if (!s.Definition.Accepts(item.Base.ClassIndex))
                     continue;
@@ -435,17 +447,44 @@ namespace Game.Unity.Dev
                 return;
             }
 
-            int seed = Mathf.Max(0, _craftSeed.value);
-            CraftResult result = OrbCrafting.Apply(item, orb, _data.Mods, _data.OrbSettings, new GameRandom((ulong)seed));
-            _craftSeed.SetValueWithoutNotify(seed + 1);
+            if (_craftRandom == null)
+                ResetCraftRandom(_craftSeed.value);
+            CraftResult result = OrbCrafting.Apply(item, orb, _data.Mods, _data.OrbSettings, _craftRandom);
+            _craftsWithSeed++;
+            UpdateCraftInfo();
 
             string what = result.NewMod == null
                 ? $"removed {_data.Mods[result.OldMod.ModIndex].Id}"
                 : ItemText.Mod(result.NewMod, _data.Mods);
             string lost = result.LostUncraftableMod ? " A mod crafting can't roll was lost for good." : "";
-            SetStatus($"{orb} on {item.Base.Id} (craft seed {seed}): {result.Outcome}, {what}.{lost}");
+            SetStatus($"{orb} on {item.Base.Id} ({CraftInfoText()}): {result.Outcome}, {what}.{lost}");
             // An equipped item's change reaches the character through Item.Revision; the view redraws on Version.
             _viewDirty = true;
+        }
+
+        /// <summary>
+        /// Starts a new crafting sequence from a seed. To reproduce a result, set the seed it showed and
+        /// repeat the same crafts in the same order (craft 1, 2, 3...).
+        /// </summary>
+        private void ResetCraftRandom(int seed)
+        {
+            seed = Mathf.Max(0, seed);
+            _craftRandom = new GameRandom((ulong)seed);
+            _craftRandomSeed = seed;
+            _craftsWithSeed = 0;
+            UpdateCraftInfo();
+        }
+
+        /// <summary>"seed 1, craft 3": the seed in use and how many crafts it has made so far.</summary>
+        private string CraftInfoText()
+            => _craftRandom == null
+                ? $"seed {Mathf.Max(0, _craftSeed.value)}, craft 0"
+                : $"seed {_craftRandomSeed}, craft {_craftsWithSeed}";
+
+        private void UpdateCraftInfo()
+        {
+            if (_craftInfo != null)
+                _craftInfo.text = CraftInfoText();
         }
 
         // --- drawing ---
@@ -464,11 +503,21 @@ namespace Game.Unity.Dev
             DrawDetails();
         }
 
+        /// <summary>Every slot, containers in display order (see ContainerRegistry.InDisplayOrder), slots in data order.</summary>
+        private IEnumerable<SlotStatus> SlotsInDisplayOrder()
+        {
+            foreach (ContainerDefinition container in _data.Containers.InDisplayOrder)
+            {
+                for (int s = 0; s < container.Slots.Count; s++)
+                    yield return _character.GetSlot(new SlotRef(container.Index, s));
+            }
+        }
+
         private void DrawSlots()
         {
             _slots.Clear();
             ContainerDefinition shownContainer = null;
-            foreach (SlotStatus s in _character.Slots)
+            foreach (SlotStatus s in SlotsInDisplayOrder())
             {
                 if (s.Container != shownContainer)
                 {
@@ -502,13 +551,26 @@ namespace Game.Unity.Dev
         {
             _stats.Clear();
             CompiledStats compiled = _character.Stats;
-            StatStage? shownStage = null;
+
+            // Stage first (attributes, defences, offence), then id, so each stage gets one heading.
+            var shown = new List<StatDefinition>();
             foreach (StatDefinition def in _data.Stats.All)
             {
                 if (def.IsLocal)
                     continue; // item values, not character stats
                 if (_hideZeros.value && StatText.IsZero(compiled, def.Index))
                     continue;
+                shown.Add(def);
+            }
+            shown.Sort((a, b) =>
+            {
+                int byStage = a.Stage.CompareTo(b.Stage);
+                return byStage != 0 ? byStage : string.CompareOrdinal(a.Id, b.Id);
+            });
+
+            StatStage? shownStage = null;
+            foreach (StatDefinition def in shown)
+            {
                 if (def.Stage != shownStage)
                 {
                     shownStage = def.Stage;

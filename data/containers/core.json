@@ -3,6 +3,7 @@
     {
       "id": "equipment",
       "stats": "character",
+      "display_order": 0,
       "slots": [
         {
           "id": "main_hand",
@@ -36,6 +37,7 @@
     {
       "id": "charms",
       "stats": "none",
+      "display_order": 1,
       "slots": [
         { "id": "charm_1", "accepts": ["charm"] },
         { "id": "charm_2", "accepts": ["charm"] },
