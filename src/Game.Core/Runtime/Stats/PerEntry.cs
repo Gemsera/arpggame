@@ -26,18 +26,23 @@ namespace Game.Core.Stats
         }
 
         /// <summary>
-        /// Contribution for a given final value of the per stat:
+        /// Contribution for a given final value of the per stat (a compiled value):
         /// floor(perStatValue / PerAmount) × Value. Only whole steps count.
-        /// Both floats are read with <see cref="StatFormula.Widen"/> and the division gets
-        /// <see cref="StatFormula.RoundingEpsilon"/> before flooring, so float noise doesn't cost
+        /// The stored Value and PerAmount are read with <see cref="StatFormula.Widen"/> and the division
+        /// gets <see cref="StatFormula.RoundingEpsilon"/> before flooring, so float noise doesn't cost
         /// a step (1.65 per 0.05 is 33 steps, not 32).
         /// </summary>
-        public float Evaluate(float perStatValue)
+        public double Evaluate(double perStatValue)
         {
-            double steps = Math.Floor(StatFormula.Widen(perStatValue) / StatFormula.Widen(PerAmount)
-                                      + StatFormula.RoundingEpsilon);
-            return (float)(steps * StatFormula.Widen(Value));
+            double steps = Math.Floor(perStatValue / StatFormula.Widen(PerAmount) + StatFormula.RoundingEpsilon);
+            return steps * StatFormula.Widen(Value);
         }
+
+        /// <summary>
+        /// <see cref="Evaluate(double)"/> for a stored float per-stat value, read with
+        /// <see cref="StatFormula.Widen"/> first (so 1.65f counts as 1.65).
+        /// </summary>
+        public double Evaluate(float perStatValue) => Evaluate(StatFormula.Widen(perStatValue));
 
         public override string ToString() => $"#{StatIndex} {Value} per {PerAmount} #{PerStatIndex} ({Source})";
     }

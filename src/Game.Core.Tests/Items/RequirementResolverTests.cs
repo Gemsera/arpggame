@@ -280,7 +280,7 @@ namespace Game.Core.Tests.Items
         {
             StatCollection stats = Character();
             int entries = stats.EntryCount;
-            float strength = _compiler.Compile(stats).Get("strength");
+            double strength = _compiler.Compile(stats).Get("strength");
 
             RequirementResolver.Resolve(stats, 1, Equip("giver_ring", "taker_vest", "inc_str_ring", "str_vest"), _compiler);
 

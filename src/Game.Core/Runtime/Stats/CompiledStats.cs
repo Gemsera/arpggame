@@ -12,16 +12,20 @@ namespace Game.Core.Stats
     /// <para>
     /// Flat and range values are already rounded down to the stat's
     /// <see cref="StatDefinition.Decimals"/>: a stat is rounded as soon as it's computed,
-    /// before anything reads it. They're stored as float, so display them with
-    /// <see cref="StatFormula.Format"/> (round to nearest), never round them down again.
+    /// before anything reads it. Display them with <see cref="StatFormula.Format"/> (round to
+    /// nearest), never round them down again.
+    /// </para>
+    /// <para>
+    /// Values are double so large numbers stay precise; the entries they're compiled from stay float
+    /// in <see cref="StatCollection"/> and are read with <see cref="StatFormula.Widen"/>.
     /// </para>
     /// </summary>
     public sealed class CompiledStats
     {
-        private readonly float[] _values;
-        private readonly float[] _max;
-        private readonly float[] _raw;
-        private readonly float[] _rawMax;
+        private readonly double[] _values;
+        private readonly double[] _max;
+        private readonly double[] _raw;
+        private readonly double[] _rawMax;
 
         public StatRegistry Registry { get; }
 
@@ -31,26 +35,26 @@ namespace Game.Core.Stats
         public CompiledStats(StatRegistry registry)
         {
             Registry = registry ?? throw new ArgumentNullException(nameof(registry));
-            _values = new float[registry.Count];
-            _max = new float[registry.Count];
-            _raw = new float[registry.Count];
-            _rawMax = new float[registry.Count];
+            _values = new double[registry.Count];
+            _max = new double[registry.Count];
+            _raw = new double[registry.Count];
+            _rawMax = new double[registry.Count];
         }
 
         /// <summary>The stat's value; the minimum for a range stat.</summary>
-        public float this[int statIndex] => _values[statIndex];
+        public double this[int statIndex] => _values[statIndex];
 
-        public float Get(string statId) => _values[Registry.GetIndex(statId)];
+        public double Get(string statId) => _values[Registry.GetIndex(statId)];
 
         /// <summary>Minimum of a range stat; the plain value for any other kind.</summary>
-        public float Min(int statIndex) => _values[statIndex];
+        public double Min(int statIndex) => _values[statIndex];
 
         /// <summary>Maximum of a range stat; the plain value for any other kind.</summary>
-        public float Max(int statIndex)
+        public double Max(int statIndex)
             => Registry[statIndex].Kind == StatKind.Range ? _max[statIndex] : _values[statIndex];
 
         /// <summary>True if the value isn't 0. Use for flags.</summary>
-        public bool Has(int statIndex) => _values[statIndex] != 0f;
+        public bool Has(int statIndex) => _values[statIndex] != 0.0;
 
         /// <summary>
         /// Debugging only; game code must not read this. A flat or range stat's value (the min for
@@ -58,10 +62,10 @@ namespace Game.Core.Stats
         /// It isn't what the stat would be if nothing were rounded. Other kinds aren't rounded, so
         /// this equals the indexer for them.
         /// </summary>
-        public float DebugRaw(int statIndex) => IsRounded(statIndex) ? _raw[statIndex] : _values[statIndex];
+        public double DebugRaw(int statIndex) => IsRounded(statIndex) ? _raw[statIndex] : _values[statIndex];
 
         /// <summary>Debugging only; the max for a range stat, like <see cref="DebugRaw"/>.</summary>
-        public float DebugRawMax(int statIndex)
+        public double DebugRawMax(int statIndex)
         {
             StatKind kind = Registry[statIndex].Kind;
             if (kind == StatKind.Range)
@@ -69,16 +73,16 @@ namespace Game.Core.Stats
             return kind == StatKind.Flat ? _raw[statIndex] : _values[statIndex];
         }
 
-        internal float[] Values => _values;
+        internal double[] Values => _values;
 
         /// <summary>Maximums; only meaningful for range stats.</summary>
-        internal float[] MaxValues => _max;
+        internal double[] MaxValues => _max;
 
         /// <summary>Flat and range values before rounding (mins for ranges).</summary>
-        internal float[] RawValues => _raw;
+        internal double[] RawValues => _raw;
 
         /// <summary>Range maximums before rounding.</summary>
-        internal float[] RawMaxValues => _rawMax;
+        internal double[] RawMaxValues => _rawMax;
 
         private bool IsRounded(int statIndex)
         {

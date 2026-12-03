@@ -78,7 +78,7 @@ namespace Game.Core.Tests.Characters
         private Item NewItem(string baseId)
             => new Item(_data.ItemBases[_data.ItemBases.GetIndex(baseId)], 1, 6, _data.Mods, _data.ModCategories);
 
-        private static float Get(Character c, string stat) => c.Stats.Get(stat);
+        private static double Get(Character c, string stat) => c.Stats.Get(stat);
 
         // --- creating ---
 

@@ -26,7 +26,7 @@ namespace Game.Core.Stats
             StatDefinition def = stats.Registry[statIndex];
             return def.Kind == StatKind.Range
                 ? Range(def, stats.Min(statIndex), stats.Max(statIndex))
-                : Value(def, StatFormula.Widen(stats[statIndex]));
+                : Value(def, stats[statIndex]);
         }
 
         /// <summary>"id: value" for a compiled stat.</summary>
@@ -42,7 +42,7 @@ namespace Game.Core.Stats
         {
             if (stats == null)
                 throw new ArgumentNullException(nameof(stats));
-            return stats.Min(statIndex) == 0f && stats.Max(statIndex) == 0f;
+            return stats.Min(statIndex) == 0.0 && stats.Max(statIndex) == 0.0;
         }
 
         /// <summary>One value of a non-range stat, formatted for its kind.</summary>

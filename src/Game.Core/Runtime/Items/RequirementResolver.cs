@@ -48,9 +48,9 @@ namespace Game.Core.Items
         public int Required { get; }
 
         /// <summary>The character's level, or the compiled (rounded) attribute without this item.</summary>
-        public float Actual { get; }
+        public double Actual { get; }
 
-        public UnmetRequirement(RequirementKind kind, int required, float actual)
+        public UnmetRequirement(RequirementKind kind, int required, double actual)
         {
             Kind = kind;
             Required = required;
@@ -297,7 +297,7 @@ namespace Game.Core.Items
             return result.ToArray();
         }
 
-        private static void CheckAttribute(RequirementKind kind, int required, float actual, List<UnmetRequirement> result)
+        private static void CheckAttribute(RequirementKind kind, int required, double actual, List<UnmetRequirement> result)
         {
             if (required > 0 && actual < required)
                 result.Add(new UnmetRequirement(kind, required, actual));
