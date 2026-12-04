@@ -40,6 +40,11 @@ namespace Game.Core.Characters
     /// changes the character or another skill.
     /// </para>
     /// <para>
+    /// The stat machinery (entries, extra sources, lazy rebuild, <see cref="Version"/>) is a <see cref="StatOwner"/>,
+    /// shared with monsters. The character feeds it through a private <see cref="IStatContent"/>: base and class first,
+    /// then (after the extra sources) the items the requirement resolver lets count.
+    /// </para>
+    /// <para>
     /// Single-threaded: reading can trigger a rebuild, so don't use one character from several threads,
     /// not even for reads.
     /// </para>
@@ -48,26 +53,18 @@ namespace Game.Core.Characters
     {
         private readonly GameData _data;
         private readonly ContainerRegistry _containers;
-        private readonly StatCompiler _compiler;
+        private readonly StatOwner _owner;
 
         private readonly Item[][] _items;
         private readonly int[][] _seenRevisions; // each equipped item's Revision when last seen
-        private readonly List<KeyValuePair<StatSource, StatGrant[]>> _extraSources = new List<KeyValuePair<StatSource, StatGrant[]>>();
         private readonly List<CharacterSkill> _skills = new List<CharacterSkill>();
-
-        // Compiled skills by skill index, valid while _version equals _compiledSkillsVersion.
-        private readonly Dictionary<int, CompiledSkill> _compiledSkills = new Dictionary<int, CompiledSkill>();
-        private int _compiledSkillsVersion = -1;
+        private readonly CompiledSkillCache _skillCache = new CompiledSkillCache();
         private SkillCompiler _skillCompiler;
 
-        // Rebuilt state.
-        private readonly StatCollection _stats;
+        // Rebuilt state, next to the owner's.
         private readonly StatCollection _scratch;
-        private readonly CompiledStats _compiled;
         private readonly SlotStatus[][] _status;
         private readonly List<SlotStatus> _allSlots = new List<SlotStatus>();
-        private bool _dirty = true;
-        private int _version;
 
         public GameData Data => _data;
         public int ClassIndex { get; }
@@ -78,20 +75,13 @@ namespace Game.Core.Characters
         /// Goes up by one on every change, crafting an equipped item included. A view can compare it
         /// to know when to refresh.
         /// </summary>
-        public int Version
-        {
-            get
-            {
-                SyncItemRevisions();
-                return _version;
-            }
-        }
+        public int Version => _owner.Version;
 
         /// <summary>
         /// How many times the stats have been rebuilt. For tests and profiling only: game logic must
         /// not depend on it.
         /// </summary>
-        public int RebuildCount { get; private set; }
+        public int RebuildCount => _owner.RebuildCount;
 
         /// <param name="data">Loaded game data; the character keeps using it.</param>
         /// <param name="classId">A class id from data/character_classes (ranger, warrior, witch).</param>
@@ -107,10 +97,8 @@ namespace Game.Core.Characters
             ClassIndex = classIndex;
             Level = level;
             _containers = data.Containers;
-            _compiler = new StatCompiler(data.Stats);
-            _stats = new StatCollection(data.Stats);
+            _owner = new StatOwner(data.Stats, new Content(this));
             _scratch = new StatCollection(data.Stats);
-            _compiled = new CompiledStats(data.Stats);
 
             _items = new Item[_containers.Count][];
             _seenRevisions = new int[_containers.Count][];
@@ -126,20 +114,13 @@ namespace Game.Core.Characters
         // --- reading ---
 
         /// <summary>Compiled stats, rounded down per stat (see <see cref="CompiledStats"/>). Rebuilds first if needed.</summary>
-        public CompiledStats Stats
-        {
-            get
-            {
-                EnsureBuilt();
-                return _compiled;
-            }
-        }
+        public CompiledStats Stats => _owner.Stats;
 
         /// <summary>One slot's item and status. Rebuilds first if needed.</summary>
         public SlotStatus GetSlot(SlotRef slot)
         {
             CheckSlot(slot);
-            EnsureBuilt();
+            _owner.EnsureBuilt();
             return _status[slot.ContainerIndex][slot.SlotIndex];
         }
 
@@ -148,7 +129,7 @@ namespace Game.Core.Characters
         {
             get
             {
-                EnsureBuilt();
+                _owner.EnsureBuilt();
                 return _allSlots;
             }
         }
@@ -182,13 +163,9 @@ namespace Game.Core.Characters
             if (position < 0)
                 throw new KeyNotFoundException($"The character doesn't have skill '{skillId}'; give it with SetSkill first.");
 
-            EnsureBuilt(); // also notices crafted items, which can change _version
-            if (_compiledSkillsVersion != _version)
-            {
-                _compiledSkills.Clear();
-                _compiledSkillsVersion = _version;
-            }
-            if (_compiledSkills.TryGetValue(skillIndex, out CompiledSkill cached))
+            _owner.EnsureBuilt(); // also notices crafted items, which change the version
+            int version = _owner.Version;
+            if (_skillCache.TryGet(version, skillIndex, out CompiledSkill cached))
                 return cached;
 
             Item mainHand = null;
@@ -201,8 +178,8 @@ namespace Game.Core.Characters
 
             _skillCompiler ??= new SkillCompiler(_data);
             CharacterSkill skill = _skills[position];
-            CompiledSkill compiled = _skillCompiler.Compile(_stats, skill.Skill, skill.Level, mainHand, mainHandActive);
-            _compiledSkills.Add(skillIndex, compiled);
+            CompiledSkill compiled = _skillCompiler.Compile(_owner.Entries, skill.Skill, skill.Level, mainHand, mainHandActive);
+            _skillCache.Set(version, skillIndex, compiled);
             return compiled;
         }
 
@@ -275,34 +252,11 @@ namespace Game.Core.Characters
                 throw new ArgumentException($"{source.Kind} sources are reserved for the character base, class and items.", nameof(source));
             if (grants == null)
                 throw new ArgumentNullException(nameof(grants));
-
-            var copy = new StatGrant[grants.Count];
-            var check = new StatCollection(_data.Stats);
-            for (int i = 0; i < copy.Length; i++)
-            {
-                copy[i] = grants[i];
-                copy[i].ApplyTo(check, source); // throws now rather than in a later rebuild
-            }
-
-            int index = IndexOfSource(source);
-            var entry = new KeyValuePair<StatSource, StatGrant[]>(source, copy);
-            if (index >= 0)
-                _extraSources[index] = entry;
-            else
-                _extraSources.Add(entry);
-            Changed();
+            _owner.SetSource(source, grants);
         }
 
         /// <summary>Removes an extra stat source. False (and no change) if it isn't set.</summary>
-        public bool RemoveStatSource(StatSource source)
-        {
-            int index = IndexOfSource(source);
-            if (index < 0)
-                return false;
-            _extraSources.RemoveAt(index);
-            Changed();
-            return true;
-        }
+        public bool RemoveStatSource(StatSource source) => _owner.RemoveSource(source);
 
         /// <summary>
         /// Gives the character a skill at a level, or changes the level of one it has. Throws for an unknown
@@ -328,7 +282,7 @@ namespace Game.Core.Characters
             {
                 _skills.Add(new CharacterSkill(def, level));
             }
-            _version++; // skills don't touch the character's stats: no rebuild, only new compiled skills
+            _owner.BumpVersion(); // skills don't touch the character's stats: no rebuild, only new compiled skills
         }
 
         /// <summary>Takes a skill away. False (and no change) if the character doesn't have it.</summary>
@@ -338,7 +292,7 @@ namespace Game.Core.Characters
             if (position < 0)
                 return false;
             _skills.RemoveAt(position);
-            _version++;
+            _owner.BumpVersion();
             return true;
         }
 
@@ -350,14 +304,10 @@ namespace Game.Core.Characters
 
         // --- internals ---
 
-        private void Changed()
-        {
-            _dirty = true;
-            _version++;
-        }
+        private void Changed() => _owner.MarkChanged();
 
-        /// <summary>A change if any equipped item's mods changed since it was last seen (crafting).</summary>
-        private void SyncItemRevisions()
+        /// <summary>True if any equipped item's mods changed since it was last seen (crafting).</summary>
+        private bool SyncItemRevisions()
         {
             bool changed = false;
             for (int c = 0; c < _items.Length; c++)
@@ -372,29 +322,41 @@ namespace Game.Core.Characters
                     }
                 }
             }
-            if (changed)
-                Changed();
+            return changed;
         }
 
-        private void EnsureBuilt()
+        /// <summary>Fixed grants: the character base and the class.</summary>
+        private void FillOwn(StatCollection stats)
         {
-            SyncItemRevisions();
-            if (!_dirty)
-                return;
-            RebuildCount++;
+            _data.ApplyCharacterBase(stats);
+            _data.ApplyCharacterClass(stats, ClassIndex);
+        }
 
+        /// <summary>After the extra sources: the items whose requirements are met, and every slot's status.</summary>
+        private void FillItems(StatCollection stats, StatCompiler compiler)
+        {
             List<EquippedItem> equipped = EquippedItems(skip: null, skipSlot: null);
-            FillBase(_stats);
-            RequirementResult result = RequirementResolver.Resolve(_stats, Level, equipped, _compiler);
+            RequirementResult result = RequirementResolver.Resolve(stats, Level, equipped, compiler);
             for (int i = 0; i < equipped.Count; i++)
             {
                 if (result.IsActive(i))
-                    equipped[i].ApplyTo(_stats);
+                    equipped[i].ApplyTo(stats);
             }
-            _compiler.CompileInto(_stats, _compiled);
-
             BuildStatuses(equipped, result);
-            _dirty = false;
+        }
+
+        /// <summary>The character's side of its <see cref="StatOwner"/>, kept off the character's public API.</summary>
+        private sealed class Content : IStatContent
+        {
+            private readonly Character _character;
+
+            public Content(Character character) => _character = character;
+
+            public bool PollChanges() => _character.SyncItemRevisions();
+
+            public void FillOwn(StatCollection stats) => _character.FillOwn(stats);
+
+            public void FillDependent(StatCollection stats, StatCompiler compiler) => _character.FillItems(stats, compiler);
         }
 
         private void BuildStatuses(List<EquippedItem> equipped, RequirementResult result)
@@ -515,8 +477,8 @@ namespace Game.Core.Characters
             bool appliesStats = _containers[slot.ContainerIndex].Stats == ContainerStats.Character;
             after.Add(new EquippedItem(item, slot.ToStatSource(), appliesStats));
 
-            FillBase(_scratch);
-            RequirementResult result = RequirementResolver.Resolve(_scratch, Level, after, _compiler);
+            _owner.FillWithoutDependents(_scratch);
+            RequirementResult result = RequirementResolver.Resolve(_scratch, Level, after, _owner.Compiler);
             EquippedItemStatus status = result.Items[after.Count - 1];
             if (status.IsActive)
                 return Array.Empty<UnmetRequirement>();
@@ -525,19 +487,6 @@ namespace Game.Core.Characters
             for (int i = 0; i < unmet.Length; i++)
                 unmet[i] = status.Unmet[i];
             return unmet;
-        }
-
-        /// <summary>Clears a collection and adds everything except items: base, class, extra sources.</summary>
-        private void FillBase(StatCollection stats)
-        {
-            stats.Clear();
-            _data.ApplyCharacterBase(stats);
-            _data.ApplyCharacterClass(stats, ClassIndex);
-            foreach (KeyValuePair<StatSource, StatGrant[]> entry in _extraSources)
-            {
-                foreach (StatGrant grant in entry.Value)
-                    grant.ApplyTo(stats, entry.Key);
-            }
         }
 
         private bool FindSlotOf(Item item, out SlotRef slot)
@@ -564,9 +513,6 @@ namespace Game.Core.Characters
         }
 
         private int IndexOfSkill(int skillIndex) => _skills.FindIndex(s => s.Skill.Index == skillIndex);
-
-        private int IndexOfSource(StatSource source)
-            => _extraSources.FindIndex(e => e.Key == source);
 
         private void CheckSlot(SlotRef slot)
         {
