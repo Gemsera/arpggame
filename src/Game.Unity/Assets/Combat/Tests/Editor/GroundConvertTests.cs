@@ -29,7 +29,7 @@ namespace Game.Combat.Tests
         [Test]
         public void ToIntent_KeepsKindAndValue()
         {
-            var input = new PlayerMoveInput { Kind = MoveIntentKind.Target, Value = new float2(4f, -2f) };
+            var input = new PlayerInput { Kind = MoveIntentKind.Target, Value = new float2(4f, -2f) };
 
             MoveIntent intent = GroundConvert.ToIntent(input);
 
@@ -41,7 +41,7 @@ namespace Game.Combat.Tests
         public void InputToStep_MovesTheWayTheStickPoints()
         {
             // The whole client path without Play Mode: stick → intent → one step at speed 4 for half a second.
-            PlayerMoveInput input = MoveInputMath.FromStick(new float2(0f, 1f), 90f);
+            PlayerInput input = MoveInputMath.FromStick(new float2(0f, 1f), 90f);
 
             GroundVector next = GroundMotion.Step(GroundConvert.ToGround(float3.zero), GroundConvert.ToIntent(input), 4f, 0.5f);
 

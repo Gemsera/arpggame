@@ -8,10 +8,11 @@ using Unity.Transforms;
 namespace Game.Combat
 {
     /// <summary>
-    /// Moves players by their <see cref="PlayerMoveInput"/> at their <see cref="MoveSpeed"/>, on the ground plane.
-    /// Runs in the predicted simulation on both sides: the server computes the real movement, the owning client
-    /// predicts it (and re-runs it after rollbacks), both through <see cref="GroundMotion.Step"/>. Height (y) is kept.
-    /// No collision yet.
+    /// Moves players by their <see cref="PlayerInput"/> at their <see cref="MoveSpeed"/>, on the ground plane, and turns
+    /// them to face where they move. Runs in the predicted simulation on both sides: the server computes the real
+    /// movement, the owning client predicts it (and re-runs it after rollbacks), both through
+    /// <see cref="GroundMotion.Step"/>. A player using a skill doesn't move (<see cref="SkillUseSystem"/> runs first and
+    /// faces the aim). Height (y) is kept. No collision yet.
     /// </summary>
     [BurstCompile]
     [UpdateInGroup(typeof(PredictedSimulationSystemGroup))]
@@ -27,14 +28,20 @@ namespace Game.Combat
         public void OnUpdate(ref SystemState state)
         {
             float deltaTime = SystemAPI.Time.DeltaTime;
-            foreach (var (transform, input, speed) in SystemAPI
-                         .Query<RefRW<LocalTransform>, RefRO<PlayerMoveInput>, RefRO<MoveSpeed>>()
+            foreach (var (transform, input, speed, use) in SystemAPI
+                         .Query<RefRW<LocalTransform>, RefRO<PlayerInput>, RefRO<MoveSpeed>, RefRO<SkillUse>>()
                          .WithAll<Simulate, Player>())
             {
+                if (use.ValueRO.IsBusy)
+                    continue;
+
                 float3 position = transform.ValueRO.Position;
                 GroundVector next = GroundMotion.Step(
                     GroundConvert.ToGround(position), GroundConvert.ToIntent(input.ValueRO), speed.ValueRO.Value, deltaTime);
-                transform.ValueRW.Position = GroundConvert.ToFloat3(next, position.y);
+                float3 moved = GroundConvert.ToFloat3(next, position.y);
+                transform.ValueRW.Position = moved;
+                if (FacingMath.TryFace(moved.xz - position.xz, out quaternion facing))
+                    transform.ValueRW.Rotation = facing;
             }
         }
     }

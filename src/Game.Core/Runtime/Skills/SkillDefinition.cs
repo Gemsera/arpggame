@@ -77,8 +77,15 @@ namespace Game.Core.Skills
 
         public int MaxLevel => _levels.Length;
 
+        /// <summary>
+        /// When in a use the skill releases (the projectile leaves, the swing lands), as a fraction of the use time:
+        /// above 0, at most 1. 0 when data gives none, and then the combat rules' default applies (see
+        /// <see cref="SkillUseMath.ReleaseFraction"/>). Animations are authored to match it.
+        /// </summary>
+        public double ReleaseFraction { get; }
+
         internal SkillDefinition(int index, string id, TagSet tags, SkillKind kind, DeliveryShape shape, TagSet weaponTags,
-                                 StatGrant[] constantGrants, SkillLevel[] levels)
+                                 StatGrant[] constantGrants, SkillLevel[] levels, double releaseFraction = 0.0)
         {
             Index = index;
             Id = id;
@@ -88,6 +95,7 @@ namespace Game.Core.Skills
             WeaponTags = weaponTags;
             _constantGrants = constantGrants ?? Array.Empty<StatGrant>();
             _levels = levels ?? Array.Empty<SkillLevel>();
+            ReleaseFraction = releaseFraction;
         }
 
         /// <summary>The row for a level (1 to <see cref="MaxLevel"/>).</summary>

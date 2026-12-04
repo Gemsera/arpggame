@@ -10,8 +10,10 @@ namespace Game.Combat
     /// <summary>
     /// Server: each tick, every monster keeps its target, drops it (the target is gone or beyond the leash), or looks for
     /// the closest player it can notice; then it decides where to walk (<see cref="MonsterAI.ChaseIntent"/>) and writes
-    /// <see cref="MonsterMoveIntent"/>. The decisions are Game.Core's <see cref="MonsterAI"/>; this system only gathers
-    /// positions. No line of sight yet.
+    /// <see cref="MonsterMoveIntent"/>. Once it stands at its approach distance with the target in reach, it asks to use
+    /// its skill (<see cref="MonsterSkillRequest"/>), aimed at where the target is now, so moving players can dodge.
+    /// While a use is in progress it neither walks nor asks again. The decisions are Game.Core's
+    /// <see cref="MonsterAI"/>; this system only gathers positions. No line of sight yet.
     /// </summary>
     [BurstCompile]
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -37,8 +39,9 @@ namespace Game.Combat
             foreach (var (transform, entity) in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<Player>().WithEntityAccess())
                 players.Add(new PlayerPoint { Entity = entity, Position = GroundConvert.ToGround(transform.ValueRO.Position) });
 
-            foreach (var (brain, intent, transform) in SystemAPI
-                         .Query<RefRW<MonsterBrain>, RefRW<MonsterMoveIntent>, RefRO<LocalTransform>>()
+            foreach (var (brain, intent, request, transform, use, timing) in SystemAPI
+                         .Query<RefRW<MonsterBrain>, RefRW<MonsterMoveIntent>, RefRW<MonsterSkillRequest>,
+                                RefRO<LocalTransform>, RefRO<SkillUse>, RefRO<SkillTiming>>()
                          .WithAll<MonsterTag>())
             {
                 GroundVector self = GroundConvert.ToGround(transform.ValueRO.Position);
@@ -80,9 +83,24 @@ namespace Game.Combat
                     b.Target = targetSlot >= 0 ? players[targetSlot].Entity : Entity.Null;
                 }
 
-                intent.ValueRW.Value = targetSlot >= 0
-                    ? MonsterAI.ChaseIntent(self, players[targetSlot].Position, b.ApproachDistance)
-                    : MoveIntent.None;
+                request.ValueRW.Wants = false;
+                if (targetSlot < 0 || use.ValueRO.IsBusy)
+                {
+                    intent.ValueRW.Value = MoveIntent.None;
+                    continue;
+                }
+
+                GroundVector targetPosition = players[targetSlot].Position;
+                MoveIntent chase = MonsterAI.ChaseIntent(self, targetPosition, b.ApproachDistance);
+                intent.ValueRW.Value = chase;
+
+                // Standing at the approach distance with the target in reach: use the skill at where the target is now.
+                if (chase.Kind == MoveIntentKind.None && timing.ValueRO.CanUse
+                                                      && MonsterAI.InReach(self, targetPosition, b.Reach))
+                {
+                    request.ValueRW.Wants = true;
+                    request.ValueRW.Aim = GroundConvert.ToFloat2(targetPosition);
+                }
             }
 
             players.Dispose();

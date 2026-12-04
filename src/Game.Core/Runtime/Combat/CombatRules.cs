@@ -7,7 +7,8 @@ namespace Game.Core.Combat
 {
     /// <summary>
     /// The tuning numbers of hit resolution, from data: the accuracy-against-evasion curve and its limits, the armour
-    /// curve and its cap, and the resistance floor; plus the shared monster AI numbers (<see cref="MonsterAI"/>).
+    /// curve and its cap, and the resistance floor; plus the shared monster AI numbers (<see cref="MonsterAI"/>) and the
+    /// skill use defaults (<see cref="SkillUse"/>).
     /// Blittable, so pure hit code can take it by <c>in</c>.
     /// </summary>
     /// <remarks>
@@ -44,13 +45,19 @@ namespace Game.Core.Combat
         /// </summary>
         public MonsterAIRules MonsterAI { get; }
 
+        /// <summary>
+        /// Skill use defaults shared by every skill (when a skill releases if its data doesn't say). Always set when
+        /// loaded from data; empty when the rules were built in code without them.
+        /// </summary>
+        public SkillUseRules SkillUse { get; }
+
         /// <summary>True for <c>default(CombatRules)</c>: no combat file was loaded.</summary>
         public bool IsEmpty => !(AccuracyFactor > 0.0);
 
         /// <summary>Throws for out-of-range values (see each property).</summary>
         public CombatRules(double hitChanceMin, double hitChanceMax, double accuracyFactor, double evasionFactor,
                            double evasionExponent, double armourDamageFactor, double armourMaxReduction, double resistanceFloor,
-                           MonsterAIRules monsterAI = default)
+                           MonsterAIRules monsterAI = default, SkillUseRules skillUse = default)
         {
             string error = Check(hitChanceMin, hitChanceMax, accuracyFactor, evasionFactor, evasionExponent,
                                  armourDamageFactor, armourMaxReduction, resistanceFloor);
@@ -66,6 +73,7 @@ namespace Game.Core.Combat
             ArmourMaxReduction = armourMaxReduction;
             ResistanceFloor = resistanceFloor;
             MonsterAI = monsterAI;
+            SkillUse = skillUse;
         }
 
         /// <summary>Null if the values are usable, otherwise what's wrong with the first bad one.</summary>
@@ -140,12 +148,44 @@ namespace Game.Core.Combat
     }
 
     /// <summary>
+    /// Skill use defaults from the combat rules file's "skill_use" section. Blittable.
+    /// </summary>
+    /// <remarks>
+    /// A skill releases (its projectile leaves, its swing lands) at its use time × its release fraction: the skill's own
+    /// "release_fraction" from skill data, or else <see cref="ReleaseFraction"/>. The number is a placeholder.
+    /// </remarks>
+    public readonly struct SkillUseRules
+    {
+        /// <summary>The default release point as a fraction of the use time: above 0, at most 1.</summary>
+        public double ReleaseFraction { get; }
+
+        /// <summary>True for <c>default(SkillUseRules)</c>.</summary>
+        public bool IsEmpty => !(ReleaseFraction > 0.0);
+
+        /// <summary>Throws for an out-of-range value.</summary>
+        public SkillUseRules(double releaseFraction)
+        {
+            string error = Check(releaseFraction);
+            if (error != null)
+                throw new ArgumentException(error);
+            ReleaseFraction = releaseFraction;
+        }
+
+        /// <summary>Null if the value is usable, otherwise what's wrong with it.</summary>
+        internal static string Check(double releaseFraction)
+            => releaseFraction > 0.0 && releaseFraction <= 1.0
+                ? null
+                : $"Release fraction must be above 0 and at most 1; got {releaseFraction}.";
+    }
+
+    /// <summary>
     /// Loads <see cref="CombatRules"/> from the one file in the combat folder:
     /// <code>
     /// { "hit_chance": { "min": 5, "max": 100, "accuracy_factor": 1.25, "evasion_factor": 0.2, "evasion_exponent": 0.9 },
     ///   "armour": { "damage_factor": 5, "max_reduction": 90 },
     ///   "resistance": { "floor": -200 },
-    ///   "monster_ai": { "deaggro_multiplier": 2, "approach_fraction": 0.9 } }
+    ///   "monster_ai": { "deaggro_multiplier": 2, "approach_fraction": 0.9 },
+    ///   "skill_use": { "release_fraction": 0.5 } }
     /// </code>
     /// Every key is required. No file gives empty rules (<see cref="CombatRules.IsEmpty"/>); more than one is an error.
     /// Reports every error at once.
@@ -154,11 +194,12 @@ namespace Game.Core.Combat
     {
         private const string Domain = "Combat rules";
 
-        private static readonly string[] RootProperties = { "hit_chance", "armour", "resistance", "monster_ai" };
+        private static readonly string[] RootProperties = { "hit_chance", "armour", "resistance", "monster_ai", "skill_use" };
         private static readonly string[] HitChanceProperties = { "min", "max", "accuracy_factor", "evasion_factor", "evasion_exponent" };
         private static readonly string[] ArmourProperties = { "damage_factor", "max_reduction" };
         private static readonly string[] ResistanceProperties = { "floor" };
         private static readonly string[] MonsterAIProperties = { "deaggro_multiplier", "approach_fraction" };
+        private static readonly string[] SkillUseProperties = { "release_fraction" };
 
         public static CombatRules Load(IEnumerable<DataFile> files)
         {
@@ -193,7 +234,7 @@ namespace Game.Core.Combat
                 return default;
             if (!(root is JObject obj))
             {
-                errors.Add($"{DataJson.At(source, root)}: root must be an object with 'hit_chance', 'armour', 'resistance' and 'monster_ai'.");
+                errors.Add($"{DataJson.At(source, root)}: root must be an object with 'hit_chance', 'armour', 'resistance', 'monster_ai' and 'skill_use'.");
                 return default;
             }
             CheckProperties(obj, RootProperties, source, errors);
@@ -202,6 +243,7 @@ namespace Game.Core.Combat
             JObject armour = Section(obj, "armour", ArmourProperties, source, errors);
             JObject resistance = Section(obj, "resistance", ResistanceProperties, source, errors);
             JObject monsterAI = Section(obj, "monster_ai", MonsterAIProperties, source, errors);
+            JObject skillUse = Section(obj, "skill_use", SkillUseProperties, source, errors);
 
             double min = Number(hit, "hit_chance", "min", source, errors);
             double max = Number(hit, "hit_chance", "max", source, errors);
@@ -213,6 +255,7 @@ namespace Game.Core.Combat
             double floor = Number(resistance, "resistance", "floor", source, errors);
             double deaggro = Number(monsterAI, "monster_ai", "deaggro_multiplier", source, errors);
             double approach = Number(monsterAI, "monster_ai", "approach_fraction", source, errors);
+            double release = Number(skillUse, "skill_use", "release_fraction", source, errors);
             if (errors.Count > 0)
                 return default;
 
@@ -222,11 +265,14 @@ namespace Game.Core.Combat
             string aiError = MonsterAIRules.Check(deaggro, approach);
             if (aiError != null)
                 errors.Add($"{DataJson.At(source, monsterAI)}: {aiError}");
-            if (error != null || aiError != null)
+            string skillUseError = SkillUseRules.Check(release);
+            if (skillUseError != null)
+                errors.Add($"{DataJson.At(source, skillUse)}: {skillUseError}");
+            if (error != null || aiError != null || skillUseError != null)
                 return default;
 
             return new CombatRules(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor,
-                                   new MonsterAIRules(deaggro, approach));
+                                   new MonsterAIRules(deaggro, approach), new SkillUseRules(release));
         }
 
         private static JObject Section(JObject root, string name, string[] allowed, string source, List<string> errors)

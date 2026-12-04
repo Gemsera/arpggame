@@ -12,16 +12,26 @@ namespace Game.Core.Tests.Combat
         private const string Valid =
             "{'hit_chance': {'min': 5, 'max': 100, 'accuracy_factor': 1.25, 'evasion_factor': 0.2, 'evasion_exponent': 0.9}," +
             " 'armour': {'damage_factor': 5, 'max_reduction': 90}, 'resistance': {'floor': -200}," +
-            " 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}}";
+            " 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}, 'skill_use': {'release_fraction': 0.5}}";
 
         /// <summary>
-        /// Adds a valid monster_ai section to an object that has none, so cases about the other sections fail only for
-        /// their own reason (a missing section stops the loader before the range checks).
+        /// Adds valid monster_ai and skill_use sections to an object that lacks them, so cases about the other sections
+        /// fail only for their own reason (a missing section stops the loader before the range checks).
         /// </summary>
-        private static string AddMonsterAI(string json) =>
-            json.StartsWith('{') && !json.Contains("monster_ai")
-                ? json.Substring(0, json.LastIndexOf('}')) + ", 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}}"
-                : json;
+        private static string AddNewSections(string json)
+        {
+            if (!json.StartsWith('{'))
+                return json;
+            if (!json.Contains("monster_ai"))
+                json = json.Substring(0, json.LastIndexOf('}')) + ", 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}}";
+            if (!json.Contains("skill_use"))
+                json = json.Substring(0, json.LastIndexOf('}')) + ", 'skill_use': {'release_fraction': 0.5}}";
+            return json;
+        }
+
+        /// <summary>The valid file with its skill_use section replaced.</summary>
+        private static string WithSkillUse(string skillUse) =>
+            Valid.Replace("'skill_use': {'release_fraction': 0.5}", "'skill_use': " + skillUse);
 
         /// <summary>The valid file with its monster_ai section replaced.</summary>
         private static string WithMonsterAI(string monsterAI) =>
@@ -52,6 +62,8 @@ namespace Game.Core.Tests.Combat
             Assert.That(r.MonsterAI.IsEmpty, Is.False);
             Assert.That(r.MonsterAI.DeaggroMultiplier, Is.EqualTo(2.0));
             Assert.That(r.MonsterAI.ApproachFraction, Is.EqualTo(0.9));
+            Assert.That(r.SkillUse.IsEmpty, Is.False);
+            Assert.That(r.SkillUse.ReleaseFraction, Is.EqualTo(0.5));
         }
 
         [Test]
@@ -88,7 +100,7 @@ namespace Game.Core.Tests.Combat
         [TestCase("[]", "root must be an object")]
         public void BadData_IsReported(string json, string expected)
         {
-            var e = Assert.Throws<DataLoadException>(() => Load(AddMonsterAI(json)));
+            var e = Assert.Throws<DataLoadException>(() => Load(AddNewSections(json)));
 
             Assert.That(e!.Message, Does.StartWith("Combat rules data"));
             Assert.That(e.Errors, Has.Some.Contains(expected), string.Join("\n", e.Errors));
@@ -97,9 +109,9 @@ namespace Game.Core.Tests.Combat
         [Test]
         public void EveryMissingNumber_IsReportedAtOnce()
         {
-            var e = Assert.Throws<DataLoadException>(() => Load("{'hit_chance': {}, 'armour': {}, 'resistance': {}, 'monster_ai': {}}"));
+            var e = Assert.Throws<DataLoadException>(() => Load("{'hit_chance': {}, 'armour': {}, 'resistance': {}, 'monster_ai': {}, 'skill_use': {}}"));
 
-            Assert.That(e!.Errors, Has.Count.EqualTo(10));
+            Assert.That(e!.Errors, Has.Count.EqualTo(11));
         }
 
         // --- monster_ai ---
@@ -167,6 +179,51 @@ namespace Game.Core.Tests.Combat
             Assert.That(new CombatRules(5, 100, 1.25, 0.2, 0.9, 5, 90, -200).MonsterAI.IsEmpty, Is.True);
         }
 
+        // --- skill_use ---
+
+        [Test]
+        public void MissingSkillUse_IsReported()
+        {
+            string json = Valid.Replace(", 'skill_use': {'release_fraction': 0.5}", "");
+
+            var e = Assert.Throws<DataLoadException>(() => Load(json));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1));
+            Assert.That(e.Errors[0], Does.Contain("'skill_use' must be an object"));
+        }
+
+        [TestCase("{'release_fraction': 0}", "Release fraction must be above 0 and at most 1")]
+        [TestCase("{'release_fraction': -0.5}", "Release fraction must be above 0 and at most 1")]
+        [TestCase("{'release_fraction': 1.2}", "Release fraction must be above 0 and at most 1")]
+        [TestCase("{'release_fraction': '0.5'}", "'skill_use.release_fraction' must be a number")]
+        [TestCase("{}", "'skill_use.release_fraction' must be a number")]
+        [TestCase("{'release_fraction': 0.5, 'windup': 1}", "unknown property 'windup'")]
+        [TestCase("[]", "'skill_use' must be an object")]
+        public void BadSkillUse_IsReported(string skillUse, string expected)
+        {
+            var e = Assert.Throws<DataLoadException>(() => Load(WithSkillUse(skillUse)));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1), string.Join("\n", e.Errors));
+            Assert.That(e.Errors[0], Does.Contain(expected));
+        }
+
+        [Test]
+        public void ReleaseFractionOfOne_IsAllowed()
+        {
+            Assert.That(Load(WithSkillUse("{'release_fraction': 1}")).SkillUse.ReleaseFraction, Is.EqualTo(1.0));
+        }
+
+        [Test]
+        public void SkillUseRules_Constructor_ChecksItsValue()
+        {
+            Assert.That(new SkillUseRules(0.5).IsEmpty, Is.False);
+            Assert.That(default(SkillUseRules).IsEmpty, Is.True);
+            Assert.Throws<ArgumentException>(() => _ = new SkillUseRules(0));
+            Assert.Throws<ArgumentException>(() => _ = new SkillUseRules(1.5));
+            Assert.Throws<ArgumentException>(() => _ = new SkillUseRules(double.NaN));
+            Assert.That(new CombatRules(5, 100, 1.25, 0.2, 0.9, 5, 90, -200).SkillUse.IsEmpty, Is.True);
+        }
+
         [Test]
         public void Constructor_ChecksItsValues()
         {
@@ -184,6 +241,7 @@ namespace Game.Core.Tests.Combat
 
             Assert.That(data.CombatRules.IsEmpty, Is.False);
             Assert.That(data.CombatRules.MonsterAI.IsEmpty, Is.False);
+            Assert.That(data.CombatRules.SkillUse.IsEmpty, Is.False);
         }
     }
 }

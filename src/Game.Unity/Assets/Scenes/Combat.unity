@@ -184,6 +184,7 @@ GameObject:
   - component: {fileID: 974141884}
   - component: {fileID: 974141887}
   - component: {fileID: 974141888}
+  - component: {fileID: 974141889}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -325,6 +326,21 @@ MonoBehaviour:
   yaw: 0
   distance: 20
   lookAtHeight: 1
+--- !u!114 &974141889
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 974141883}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: df8c62d7d8e3baf4a96e7e26b59ffafa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Combat::Game.Combat.CombatDebugOptions
+  logSkillReleases: 1
+  drawMeleeArcs: 1
+  meleeArcSeconds: 0.3
 --- !u!1 &1703051704
 GameObject:
   m_ObjectHideFlags: 0

@@ -6,7 +6,7 @@ namespace Game.Combat
 {
     /// <summary>
     /// A singleton baked from <see cref="PlayerSpawnerAuthoring"/> in the combat subscene: the player prefab, where
-    /// players appear, and the character every new player gets until class choice exists.
+    /// players appear, and the character and skill every new player gets until class choice exists.
     /// </summary>
     public struct PlayerSpawner : IComponentData
     {
@@ -21,5 +21,11 @@ namespace Game.Combat
 
         /// <summary>The level new characters get; below 1 is an error and becomes 1.</summary>
         public int Level;
+
+        /// <summary>The skill id new characters get; empty means no skill (a warning).</summary>
+        public FixedString64Bytes DefaultSkillId;
+
+        /// <summary>The level of that skill.</summary>
+        public int SkillLevel;
     }
 }

@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using Game.Core.Characters;
 using Game.Core.Combat;
 using Game.Core.Data;
 using Game.Core.Movement;
+using Game.Core.Skills;
 using Unity.Collections;
 using Unity.Entities;
 using UnityEngine;
@@ -16,8 +18,9 @@ namespace Game.Combat
     /// Unity 6.6 deprecates managed components, so they live here, in a managed system. Every frame it:
     /// <list type="number">
     /// <item>drops the characters of players that were destroyed (their <see cref="PlayerCharacterLink"/> is left);</item>
-    /// <item>makes a character for each new player (the spawner's default class and level);</item>
-    /// <item>writes <see cref="MoveSpeed"/> from movement_speed for every character whose Version changed.</item>
+    /// <item>makes a character for each new player (the spawner's default class, level and skill);</item>
+    /// <item>for every character whose Version changed, writes <see cref="MoveSpeed"/> from movement_speed and
+    /// <see cref="SkillTiming"/> from its first skill, compiled.</item>
     /// </list>
     /// </summary>
     /// <remarks>
@@ -57,7 +60,7 @@ namespace Game.Combat
                     _indicesData = data;
                 }
                 AddNewPlayers(data, ecb);
-                SyncChanged();
+                SyncChanged(data.CombatRules.SkillUse);
             }
 
             ecb.Playback(EntityManager);
@@ -112,12 +115,31 @@ namespace Game.Combat
                 }
 
                 var character = new Character(data, data.CharacterClasses[classIndex].Id, level);
+                GiveDefaultSkill(character, spawner);
                 _roster.Add(player, character);
                 _justSpawned.Add(player);
             }
         }
 
-        private void SyncChanged()
+        private static void GiveDefaultSkill(Character character, in PlayerSpawner spawner)
+        {
+            string skillId = spawner.DefaultSkillId.ToString();
+            if (string.IsNullOrWhiteSpace(skillId))
+            {
+                Debug.LogWarning("[Combat] Server: the Player Spawner has no Default Skill Id; the player has no skill.");
+                return;
+            }
+            try
+            {
+                character.SetSkill(skillId, spawner.SkillLevel);
+            }
+            catch (ArgumentException e) // unknown skill, or a level it doesn't have
+            {
+                Debug.LogError($"[Combat] Server: the player gets no skill: {FirstLine(e.Message)}");
+            }
+        }
+
+        private void SyncChanged(in SkillUseRules skillUse)
         {
             _roster.CollectChanged(_changed);
             foreach (KeyValuePair<Entity, Character> pair in _changed)
@@ -126,17 +148,31 @@ namespace Game.Combat
                 if (!EntityManager.HasComponent<MoveSpeed>(player))
                     continue; // destroyed this frame; dropped next frame
 
-                float speed = GroundMotion.SpeedFrom(pair.Value.Stats, _indices);
+                Character character = pair.Value;
+                float speed = GroundMotion.SpeedFrom(character.Stats, _indices);
                 EntityManager.SetComponentData(player, new MoveSpeed { Value = speed });
+
+                CompiledSkill skill = character.Skills.Count > 0 ? character.GetCompiledSkill(character.Skills[0].Skill.Id) : null;
+                EntityManager.SetComponentData(player, SkillTiming.From(skill, skillUse));
+                if (skill != null && !skill.Usable)
+                    Debug.LogWarning($"[Combat] Server: the player's {skill.Skill.Id} can't be used ({skill.UnusableReason}).");
 
                 if (_justSpawned.Remove(player))
                 {
                     int networkId = EntityManager.GetComponentData<PlayerCharacterLink>(player).NetworkId;
                     Debug.Log($"[Combat] Server: spawned player for NetworkId {networkId} " +
-                              $"(class {pair.Value.ClassId}, level {pair.Value.Level}, " +
-                              $"speed {speed.ToString("0.00", CultureInfo.InvariantCulture)}).");
+                              $"(class {character.ClassId}, level {character.Level}, " +
+                              $"speed {speed.ToString("0.00", CultureInfo.InvariantCulture)}, " +
+                              $"skill {(skill != null ? $"{skill.Skill.Id} {skill.Level}" : "none")}).");
                 }
             }
+        }
+
+        // ArgumentException messages end with "(Parameter 'x')" on a second line; the first line says it all.
+        private static string FirstLine(string message)
+        {
+            int newline = message.IndexOfAny(new[] { '\r', '\n' });
+            return newline < 0 ? message : message.Substring(0, newline);
         }
     }
 }

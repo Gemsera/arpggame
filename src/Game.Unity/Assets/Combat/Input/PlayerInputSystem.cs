@@ -1,24 +1,36 @@
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.NetCode;
+using Unity.Transforms;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace Game.Combat
 {
     /// <summary>
-    /// Client: reads the Input System's Player/Move action (the project-wide actions: WASD, arrows, a gamepad stick)
-    /// and writes it as a camera-relative <see cref="PlayerMoveInput"/> on the local player's ghost. The only place
-    /// raw input is read for movement; netcode sends the intent to the server.
+    /// Client: reads the Input System's project-wide actions and writes them as intents on the local player's ghost
+    /// (<see cref="PlayerInput"/>). Player/Move (WASD, arrows, a stick) becomes a camera-relative direction. Holding
+    /// Player/Attack (left mouse button, a gamepad button) asks to use the skill, aimed at the ground point under the
+    /// mouse; without a mouse, or when the mouse ray misses the ground, the aim is a little ahead of where the player
+    /// faces. The only place raw input is read; netcode sends the intents to the server.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     [UpdateInGroup(typeof(GhostInputSystemGroup))]
     public sealed partial class PlayerInputSystem : SystemBase
     {
         public const string MoveActionPath = "Player/Move";
+        public const string AttackActionPath = "Player/Attack";
+
+        /// <summary>How far ahead of the player the fallback aim point is, in world units.</summary>
+        public const float FallbackAimDistance = 5f;
+
+        /// <summary>The ground plane's height, where mouse aiming meets the ground.</summary>
+        public const float GroundHeight = 0f;
 
         private InputAction _move;
-        private bool _reportedMissing;
+        private InputAction _attack;
+        private bool _reportedMissingMove;
+        private bool _reportedMissingAttack;
 
         protected override void OnCreate()
         {
@@ -28,38 +40,62 @@ namespace Game.Combat
 
         protected override void OnUpdate()
         {
-            InputAction move = FindMoveAction();
+            InputAction move = FindAction(ref _move, MoveActionPath, ref _reportedMissingMove, "the player can't move");
+            InputAction attack = FindAction(ref _attack, AttackActionPath, ref _reportedMissingAttack, "the player can't use skills");
+
             float2 stick = move != null ? (float2)move.ReadValue<Vector2>() : float2.zero;
+            bool useSkill = attack != null && attack.IsPressed();
 
             FollowCameraRig rig = FollowCameraRig.Active;
             float yaw = rig != null ? rig.Yaw : 0f;
-            PlayerMoveInput input = MoveInputMath.FromStick(stick, yaw);
+            Camera camera = rig != null ? rig.GetComponent<Camera>() : null;
+            if (camera == null)
+                camera = Camera.main;
 
-            foreach (RefRW<PlayerMoveInput> playerInput in SystemAPI.Query<RefRW<PlayerMoveInput>>().WithAll<GhostOwnerIsLocal, Player>())
+            PlayerInput input = MoveInputMath.FromStick(stick, yaw);
+            input.UseSkill = useSkill;
+
+            foreach (var (playerInput, transform) in SystemAPI.Query<RefRW<PlayerInput>, RefRO<LocalTransform>>()
+                         .WithAll<GhostOwnerIsLocal, Player>())
+            {
+                input.AimPoint = AimPoint(camera, transform.ValueRO);
                 playerInput.ValueRW = input;
+            }
         }
 
-        private InputAction FindMoveAction()
+        private static float2 AimPoint(Camera camera, in LocalTransform player)
         {
-            if (_move != null)
-                return _move;
+            Mouse mouse = Mouse.current;
+            if (camera != null && mouse != null)
+            {
+                Ray ray = camera.ScreenPointToRay(mouse.position.ReadValue());
+                if (GroundPick.TryIntersect(ray.origin, ray.direction, GroundHeight, out float3 point))
+                    return point.xz;
+            }
+            return player.Position.xz + FacingMath.Forward(player.Rotation) * FallbackAimDistance;
+        }
+
+        private static InputAction FindAction(ref InputAction cached, string path, ref bool reported, string consequence)
+        {
+            if (cached != null)
+                return cached;
 
             InputActionAsset actions = InputSystem.actions;
-            _move = actions != null ? actions.FindAction(MoveActionPath) : null;
-            if (_move == null)
+            cached = actions != null ? actions.FindAction(path) : null;
+            if (cached == null)
             {
-                if (!_reportedMissing)
+                if (!reported)
                 {
-                    Debug.LogError($"[Combat] No '{MoveActionPath}' action in the project-wide input actions " +
-                                   "(Project Settings > Input System Package); the player can't move.");
-                    _reportedMissing = true;
+                    Debug.LogError($"[Combat] No '{path}' action in the project-wide input actions " +
+                                   $"(Project Settings > Input System Package); {consequence}.");
+                    reported = true;
                 }
                 return null;
             }
 
-            if (!_move.enabled)
-                _move.Enable();
-            return _move;
+            if (!cached.enabled)
+                cached.Enable();
+            return cached;
         }
     }
 }

@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Game.Combat
 {
     /// <summary>
-    /// Goes on the player prefab, next to the Ghost Authoring Component. Bakes the player tag, the movement input
-    /// and the movement speed (0 until the server sets it from the character's stats).
+    /// Goes on the player prefab, next to the Ghost Authoring Component. Bakes the player tag, the input, the movement
+    /// speed and the skill timing (0 and none until the server sets them from the character), and an idle skill use.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PlayerAuthoring : MonoBehaviour
@@ -16,8 +16,10 @@ namespace Game.Combat
             {
                 Entity entity = GetEntity(TransformUsageFlags.Dynamic);
                 AddComponent<Player>(entity);
-                AddComponent<PlayerMoveInput>(entity);
+                AddComponent<PlayerInput>(entity);
                 AddComponent(entity, new MoveSpeed { Value = 0f });
+                AddComponent(entity, SkillTiming.None);
+                AddComponent(entity, new SkillUse());
             }
         }
     }

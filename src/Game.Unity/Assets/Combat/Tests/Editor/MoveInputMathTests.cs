@@ -9,7 +9,7 @@ namespace Game.Combat.Tests
     {
         private const float Tolerance = 1e-5f;
 
-        private static void AssertDirection(PlayerMoveInput input, float x, float z)
+        private static void AssertDirection(PlayerInput input, float x, float z)
         {
             Assert.That(input.Kind, Is.EqualTo(MoveIntentKind.Direction));
             Assert.That(input.Value.x, Is.EqualTo(x).Within(Tolerance), "x");
@@ -40,7 +40,7 @@ namespace Game.Combat.Tests
         [Test]
         public void Diagonal_IsClampedToLengthOne()
         {
-            PlayerMoveInput input = MoveInputMath.FromStick(new float2(1, 1), 0f);
+            PlayerInput input = MoveInputMath.FromStick(new float2(1, 1), 0f);
 
             Assert.That(math.length(input.Value), Is.EqualTo(1f).Within(Tolerance));
         }
@@ -48,7 +48,7 @@ namespace Game.Combat.Tests
         [Test]
         public void PartialStick_KeepsItsLength()
         {
-            PlayerMoveInput input = MoveInputMath.FromStick(new float2(0, 0.5f), 0f);
+            PlayerInput input = MoveInputMath.FromStick(new float2(0, 0.5f), 0f);
 
             AssertDirection(input, 0, 0.5f);
         }
@@ -56,7 +56,7 @@ namespace Game.Combat.Tests
         [Test]
         public void Released_GivesNoIntent()
         {
-            PlayerMoveInput input = MoveInputMath.FromStick(float2.zero, 30f);
+            PlayerInput input = MoveInputMath.FromStick(float2.zero, 30f);
 
             Assert.That(input.Kind, Is.EqualTo(MoveIntentKind.None));
             Assert.That(input.Value, Is.EqualTo(float2.zero));

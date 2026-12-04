@@ -5,8 +5,8 @@ using UnityEngine;
 namespace Game.Combat
 {
     /// <summary>
-    /// Put one in the combat subscene. Players appear at this GameObject's position. The class and level settings
-    /// stand in for class choice, which comes later.
+    /// Put one in the combat subscene. Players appear at this GameObject's position. The class, level and skill
+    /// settings stand in for class choice and class starting skills, which come later.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PlayerSpawnerAuthoring : MonoBehaviour
@@ -20,6 +20,12 @@ namespace Game.Combat
         [Tooltip("Level of new characters.")]
         [Min(1)] public int level = 1;
 
+        [Tooltip("Skill id from data/skills that new characters get, e.g. fireball. Empty: no skill. An unknown id or level logs an error.")]
+        public string defaultSkillId = "fireball";
+
+        [Tooltip("Level of that skill.")]
+        [Min(1)] public int skillLevel = 1;
+
         private sealed class Baker : Baker<PlayerSpawnerAuthoring>
         {
             public override void Bake(PlayerSpawnerAuthoring authoring)
@@ -29,6 +35,8 @@ namespace Game.Combat
 
                 var classId = new FixedString64Bytes();
                 classId.CopyFromTruncated(authoring.defaultClassId?.Trim() ?? "");
+                var skillId = new FixedString64Bytes();
+                skillId.CopyFromTruncated(authoring.defaultSkillId?.Trim() ?? "");
 
                 AddComponent(entity, new PlayerSpawner
                 {
@@ -38,6 +46,8 @@ namespace Game.Combat
                     Position = transform.position,
                     DefaultClassId = classId,
                     Level = authoring.level,
+                    DefaultSkillId = skillId,
+                    SkillLevel = authoring.skillLevel,
                 });
             }
         }

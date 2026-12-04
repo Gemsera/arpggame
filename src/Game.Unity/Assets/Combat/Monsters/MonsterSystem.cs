@@ -4,6 +4,7 @@ using Game.Core.Combat;
 using Game.Core.Data;
 using Game.Core.Monsters;
 using Game.Core.Movement;
+using Game.Core.Skills;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -21,7 +22,8 @@ namespace Game.Combat
     /// <item>drops the monsters of entities that were destroyed (their <see cref="MonsterLink"/> is left);</item>
     /// <item>spawns each spawn point once, when the game data is there;</item>
     /// <item>for every monster that's new or whose Version changed, writes <see cref="MoveSpeed"/> from movement_speed
-    /// and the <see cref="MonsterBrain"/> numbers (aggro radius, leash, approach distance, reach), keeping its target.</item>
+    /// and the <see cref="MonsterBrain"/> numbers (aggro radius, leash, approach distance, reach), keeping its target,
+    /// and <see cref="SkillTiming"/> from its first skill, compiled.</item>
     /// </list>
     /// </summary>
     /// <remarks>
@@ -45,6 +47,7 @@ namespace Game.Combat
         private GameData _indicesData;
         private CombatStatIndices _indices;
         private bool _reportedNoData;
+        private readonly HashSet<string> _reportedUnusable = new HashSet<string>();
 
         /// <summary>A monster entity's Game.Core monster; false if it has none.</summary>
         public bool TryGetMonster(Entity entity, out Monster monster) => _roster.TryGet(entity, out monster);
@@ -68,7 +71,7 @@ namespace Game.Combat
             }
 
             SpawnPending(data);
-            SyncChanged(data.CombatRules.MonsterAI);
+            SyncChanged(data.CombatRules.MonsterAI, data.CombatRules.SkillUse);
         }
 
         private void DropDestroyedMonsters()
@@ -162,7 +165,7 @@ namespace Game.Combat
                       $"at spawn point '{pointName}'.");
         }
 
-        private void SyncChanged(in MonsterAIRules rules)
+        private void SyncChanged(in MonsterAIRules rules, in SkillUseRules skillUse)
         {
             _roster.CollectChanged(_changed);
             foreach (KeyValuePair<Entity, Monster> pair in _changed)
@@ -183,6 +186,11 @@ namespace Game.Combat
                 brain.ApproachDistance = ToFloat(MonsterAI.ApproachDistance(reach, rules));
                 brain.Reach = ToFloat(reach);
                 EntityManager.SetComponentData(entity, brain);
+
+                CompiledSkill skill = definition.Skills.Count > 0 ? monster.GetCompiledSkill(definition.Skills[0].Skill.Id) : null;
+                EntityManager.SetComponentData(entity, SkillTiming.From(skill, skillUse));
+                if (skill != null && !skill.Usable && _reportedUnusable.Add(definition.Id + "/" + skill.Skill.Id))
+                    Debug.LogWarning($"[Combat] Server: {definition.Id}'s {skill.Skill.Id} can't be used ({skill.UnusableReason}).");
             }
         }
 

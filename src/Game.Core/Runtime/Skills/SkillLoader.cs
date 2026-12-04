@@ -23,7 +23,9 @@ namespace Game.Core.Skills
     /// required for them) are item tags; the weapon needs at least one. "stats" (optional) are constant
     /// stats; "levels" is the level table, numbered 1, 2, 3... in order, each row with its own "stats".
     /// Stats use the usual grant shapes; local stats are refused, skill stats are allowed, and a stat
-    /// may appear only once across the constant stats and any one row.
+    /// may appear only once across the constant stats and any one row. "release_fraction" (optional, above 0, at most 1)
+    /// is when in a use the skill releases (the projectile leaves, the swing lands), as a fraction of the use time;
+    /// without it the combat rules' default ("skill_use.release_fraction") applies.
     /// Skills are in ordinal id order. No files give an empty registry. Reports every error from every file at once.
     /// </summary>
     public static class SkillLoader
@@ -32,7 +34,7 @@ namespace Game.Core.Skills
         public const string AttackTag = "attack";
         public const string SpellTag = "spell";
 
-        private static readonly string[] SkillProperties = { "id", "tags", "delivery", "weapon_tags", "stats", "levels" };
+        private static readonly string[] SkillProperties = { "id", "tags", "delivery", "weapon_tags", "stats", "levels", "release_fraction" };
         private static readonly string[] LevelProperties = { "level", "stats" };
         private static readonly string[] MeleeProperties = { "type", "range", "arc_degrees" };
         private static readonly string[] ProjectileProperties = { "type", "speed", "radius", "max_distance" };
@@ -73,7 +75,7 @@ namespace Game.Core.Skills
             for (int i = 0; i < skills.Length; i++)
             {
                 Parsed p = ctx.Parsed[i];
-                skills[i] = new SkillDefinition(i, p.Id, p.Tags, p.Kind, p.Shape, p.WeaponTags, p.Constant, p.Levels);
+                skills[i] = new SkillDefinition(i, p.Id, p.Tags, p.Kind, p.Shape, p.WeaponTags, p.Constant, p.Levels, p.ReleaseFraction);
             }
             return new SkillRegistry(skills);
         }
@@ -97,6 +99,7 @@ namespace Game.Core.Skills
             public TagSet WeaponTags;
             public StatGrant[] Constant;
             public SkillLevel[] Levels;
+            public double ReleaseFraction;
         }
 
         private static void ReadFile(DataFile file, Context ctx)
@@ -170,15 +173,30 @@ namespace Game.Core.Skills
             StatGrant[] constant = ReadGrants(obj["stats"], required: false, source, at, $"{name}: 'stats'", ctx);
             CheckNoRepeats(constant, null, at, name, ctx.Stats, errors);
             SkillLevel[] levels = ReadLevels(obj, source, at, name, constant, ctx);
+            double releaseFraction = ReadReleaseFraction(obj["release_fraction"], at, name, errors);
 
             if (errors.Count == errorsBefore)
             {
                 ctx.Parsed.Add(new Parsed
                 {
                     Id = id, Tags = tags, Kind = kind.Value, Shape = shape, WeaponTags = weaponTags,
-                    Constant = constant, Levels = levels,
+                    Constant = constant, Levels = levels, ReleaseFraction = releaseFraction,
                 });
             }
+        }
+
+        /// <summary>Optional; 0 when absent (the combat rules' default applies), otherwise a number above 0, at most 1.</summary>
+        private static double ReadReleaseFraction(JToken t, string at, string name, List<string> errors)
+        {
+            if (t == null || t.Type == JTokenType.Null)
+                return 0.0;
+            double value = t.Type == JTokenType.Integer || t.Type == JTokenType.Float ? (double)t : double.NaN;
+            if (!(value > 0.0 && value <= 1.0))
+            {
+                errors.Add($"{at}: {name}: 'release_fraction' must be a number above 0 and at most 1 (leave it out to use the default).");
+                return 0.0;
+            }
+            return value;
         }
 
         /// <summary>A non-empty array of tag ids from a registry, without repeats.</summary>
