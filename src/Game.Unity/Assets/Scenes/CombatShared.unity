@@ -198,7 +198,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c404467117a664449bd3052b55910ca9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Combat::Game.Combat.MonsterSpawnPointAuthoring
-  monsterPrefab: {fileID: 8816513714517922973, guid: a2907eb1ff9481c48a273ac737783773, type: 3}
+  monsterPrefab: {fileID: 8816513714517922973, guid: c2443cccde38518429cb50b2478276b1, type: 3}
   monsterId: zombie
   count: 3
   level: 1

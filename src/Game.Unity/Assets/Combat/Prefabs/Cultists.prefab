@@ -15,7 +15,7 @@ GameObject:
   - component: {fileID: 502635063288731112}
   - component: {fileID: 5600668691942311997}
   m_Layer: 0
-  m_Name: Monster
+  m_Name: Cultists
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
