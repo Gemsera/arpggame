@@ -1,15 +1,18 @@
 {
-  "name": "Game.Unity.Combat",
+  "name": "Game.Combat",
   "rootNamespace": "Game.Combat",
   "references": [
     "Game.Core",
     "Game.Unity.Data",
     "Unity.Entities",
+    "Unity.Entities.Hybrid",
+    "Unity.Transforms",
     "Unity.NetCode",
     "Unity.Collections",
     "Unity.Mathematics",
     "Unity.Burst",
-    "Unity.Networking.Transport"
+    "Unity.Networking.Transport",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],

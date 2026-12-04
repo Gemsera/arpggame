@@ -3,9 +3,13 @@ using UnityEngine;
 using UnityEngine.Scripting;
 
 // Entities' source generators write "Unity.Entities..." without "global::". Inside any namespace under "Game", C# would
-// resolve "Unity" to a "Game.Unity" namespace if one existed in any referenced assembly, and the generated code would
-// fail. So no namespace in this project may start with Game.Unity: Unity-side code uses Game.Combat, Game.DataLoading
-// and Game.Dev.
+// resolve "Unity" to a "Game.Unity" namespace if one existed in the compilation or any referenced assembly, and the
+// generated code would fail. So:
+// - no namespace in this project may start with Game.Unity: Unity-side code uses Game.Combat, Game.DataLoading
+//   and Game.Dev;
+// - no assembly with netcode types (ghost components, inputs, RPCs) may have a name starting with Game.Unity, because
+//   Netcode's generator puts its code in the namespace "<assembly name>.Generated". That's why the combat assembly is
+//   Game.Combat (and its tests Game.Combat.Tests).
 namespace Game.Combat
 {
     /// <summary>
