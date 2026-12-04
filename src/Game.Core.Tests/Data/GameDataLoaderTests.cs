@@ -54,6 +54,10 @@ namespace Game.Core.Tests.Data
 
         private const string OrbsJson = "{'temper': {'success': 50, 'fail': 35, 'drop': 15}}";
 
+        private const string CombatJson =
+            "{'hit_chance': {'min': 5, 'max': 100, 'accuracy_factor': 1.25, 'evasion_factor': 0.2, 'evasion_exponent': 0.9}," +
+            " 'armour': {'damage_factor': 5, 'max_reduction': 90}, 'resistance': {'floor': -200}}";
+
         private const string ItemBases =
             "{'bases': [{'id': 'coral_ring', 'class': 'ring', 'tags': ['ring', 'jewellery'], 'drop_level': 1, " +
             "'implicits': [{'stat': 'life', 'value': 20}]}]}";
@@ -102,7 +106,8 @@ namespace Game.Core.Tests.Data
                 .With("mod_categories", "core.json", ModCategories)
                 .With("mods", "core.json", Mods)
                 .With("drop_rates", "drops.json", DropRatesJson)
-                .With("crafting", "orbs.json", OrbsJson);
+                .With("crafting", "orbs.json", OrbsJson)
+                .With("combat", "core.json", CombatJson);
 
         [Test]
         public void LoadsDomainsInOrder_AndResolvesRequires()
@@ -114,7 +119,7 @@ namespace Game.Core.Tests.Data
             Assert.That(fake.Reads, Is.EqualTo(new[]
             {
                 "tags", "stats", "characters", "character_classes", "item_tags", "inventory", "item_classes", "item_bases", "containers", "skills",
-                "monster_levels", "monster_base", "monsters", "mod_tags", "mod_categories", "mods", "drop_rates", "crafting",
+                "monster_levels", "monster_base", "monsters", "mod_tags", "mod_categories", "mods", "drop_rates", "crafting", "combat",
             }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
             Assert.That(data.ItemTags.All, Is.EqualTo(new[] { "jewellery", "ring" }));
@@ -141,6 +146,7 @@ namespace Game.Core.Tests.Data
             Assert.That(mod.Tiers[0].Rolls[0].StatIndex, Is.EqualTo(data.Stats.GetIndex("life")));
             Assert.That(data.DropRates.For(MonsterRarity.Unique).Items, Is.EqualTo(5f));
             Assert.That(data.OrbSettings.Temper.Success, Is.EqualTo(50));
+            Assert.That(data.CombatRules.ResistanceFloor, Is.EqualTo(-200.0));
             StatDefinition def = data.Stats[data.Stats.GetIndex("projectile_damage_inc")];
             Assert.That(def.Requires, Is.EqualTo(data.Tags.ToSet("projectile")));
             Assert.That(data.CharacterBase, Has.Count.EqualTo(3));
@@ -479,6 +485,17 @@ namespace Game.Core.Tests.Data
         }
 
         [Test]
+        public void CombatRulesErrors_AreReported()
+        {
+            FakeFolders fake = Valid().With("combat", "extra.json", CombatJson);
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex.Message, Does.StartWith("Combat rules data"));
+            Assert.That(fake.Reads[fake.Reads.Count - 1], Is.EqualTo("combat"));
+        }
+
+        [Test]
         public void EmptyFolders_GiveEmptyData()
         {
             GameData data = GameDataLoader.Load(new FakeFolders().Read);
@@ -498,6 +515,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.Monsters.Count, Is.EqualTo(0));
             Assert.That(data.DropRates.IsEmpty, Is.True);
             Assert.That(data.OrbSettings.IsEmpty, Is.True);
+            Assert.That(data.CombatRules.IsEmpty, Is.True);
         }
 
         [Test]
@@ -548,6 +566,7 @@ namespace Game.Core.Tests.Data
                 Write(root, "mods/core.json", Mods);
                 Write(root, "drop_rates/drops.json", DropRatesJson);
                 Write(root, "crafting/orbs.json", OrbsJson);
+                Write(root, "combat/core.json", CombatJson);
 
                 GameData data = GameDataLoader.LoadFromDisk(root);
 
@@ -556,6 +575,7 @@ namespace Game.Core.Tests.Data
                 Assert.That(data.Containers.Count, Is.EqualTo(1));
                 Assert.That(data.Skills.Count, Is.EqualTo(1));
                 Assert.That(data.Monsters.Count, Is.EqualTo(1));
+                Assert.That(data.CombatRules.IsEmpty, Is.False);
                 Assert.That(data.CharacterClasses.Count, Is.EqualTo(2));
             }
             finally
@@ -596,6 +616,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.Mods.Count, Is.GreaterThan(0));
             Assert.That(data.DropRates.IsEmpty, Is.False);
             Assert.That(data.OrbSettings.IsEmpty, Is.False);
+            Assert.That(data.CombatRules.IsEmpty, Is.False);
 
             var stats = new StatCollection(data.Stats);
             data.ApplyCharacterBase(stats);

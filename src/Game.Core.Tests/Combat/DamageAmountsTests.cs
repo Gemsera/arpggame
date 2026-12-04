@@ -27,15 +27,55 @@ namespace Game.Core.Tests.Combat
         }
 
         [Test]
-        public void NegativeAndNaN_AreStoredAsZero()
+        public void BadValues_AreStoredAsGiven_AndIsValidSaysSo()
         {
             var d = new DamageAmounts(-5, double.NaN, 3, double.NegativeInfinity, 0);
 
-            Assert.That(d.Physical, Is.EqualTo(0.0));
-            Assert.That(d.Fire, Is.EqualTo(0.0));
-            Assert.That(d.Lightning, Is.EqualTo(0.0));
+            Assert.That(d.Physical, Is.EqualTo(-5.0));
+            Assert.That(d.Fire, Is.NaN);
+            Assert.That(d.Lightning, Is.EqualTo(double.NegativeInfinity));
+            Assert.That(d.IsValid, Is.False);
+        }
+
+        [TestCase(-1.0)]
+        [TestCase(double.NaN)]
+        [TestCase(double.PositiveInfinity)]
+        [TestCase(double.NegativeInfinity)]
+        public void IsValid_IsFalse_ForAnyBadType(double bad)
+        {
+            foreach (DamageType type in DamageTypes.All)
+                Assert.That(DamageAmounts.Zero.With(type, bad).IsValid, Is.False, type.ToString());
+        }
+
+        [Test]
+        public void IsValid_IsTrue_ForZeroAndPositive()
+        {
+            Assert.That(DamageAmounts.Zero.IsValid, Is.True);
+            Assert.That(new DamageAmounts(1, 0, 2.5, 0, 1e300).IsValid, Is.True);
+        }
+
+        [Test]
+        public void TotalMainTypeAndIsZero_ReadBadValuesAsZero()
+        {
+            var d = new DamageAmounts(-50, double.NaN, 3, -1, 0);
+
             Assert.That(d.Total, Is.EqualTo(3.0));
-            Assert.That(d.With(DamageType.Cold, -1).Cold, Is.EqualTo(0.0));
+            Assert.That(d.MainType, Is.EqualTo(DamageType.Cold));
+            Assert.That(new DamageAmounts(-1, double.NaN, 0, 0, 0).IsZero, Is.True);
+            Assert.That(new DamageAmounts(-1, double.NaN, 0, 0, 0).MainType, Is.EqualTo(DamageType.Physical));
+        }
+
+        [Test]
+        public void Cleaned_TurnsBadValuesIntoZero()
+        {
+            DamageAmounts c = new DamageAmounts(-5, double.NaN, 3, -1, 2).Cleaned();
+
+            Assert.That(c.Physical, Is.EqualTo(0.0));
+            Assert.That(c.Fire, Is.EqualTo(0.0));
+            Assert.That(c.Cold, Is.EqualTo(3.0));
+            Assert.That(c.Lightning, Is.EqualTo(0.0));
+            Assert.That(c.Chaos, Is.EqualTo(2.0));
+            Assert.That(c.IsValid, Is.True);
         }
 
         [Test]

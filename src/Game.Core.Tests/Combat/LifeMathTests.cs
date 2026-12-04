@@ -1,3 +1,4 @@
+using System;
 using System.Runtime.CompilerServices;
 using Game.Core.Combat;
 using Game.Core.Skills;
@@ -25,13 +26,10 @@ namespace Game.Core.Tests.Combat
             Assert.That(s.Fraction, Is.EqualTo(1.0));
         }
 
-        [TestCase(-5.0)]
-        [TestCase(double.NaN)]
-        [TestCase(double.PositiveInfinity)]
-        [TestCase(0.0)]
-        public void Create_BadOrZeroMaximum_IsZero(double maximum)
+        [Test]
+        public void Create_ZeroMaximum_IsAnEmptyLivingPool()
         {
-            LifeState s = LifeMath.Create(maximum);
+            LifeState s = LifeMath.Create(0);
 
             Assert.That(s.Maximum, Is.EqualTo(0.0));
             Assert.That(s.Current, Is.EqualTo(0.0));
@@ -47,8 +45,6 @@ namespace Game.Core.Tests.Combat
             Assert.That(a.IsDead, Is.False);
 
             Assert.That(LifeMath.FromValues(100, 150, false).Current, Is.EqualTo(100.0));
-            Assert.That(LifeMath.FromValues(100, -3, false).Current, Is.EqualTo(0.0));
-            Assert.That(LifeMath.FromValues(100, double.NaN, false).Current, Is.EqualTo(0.0));
             LifeState dead = LifeMath.FromValues(100, 40, true);
             Assert.That(dead.IsDead, Is.True);
             Assert.That(dead.Current, Is.EqualTo(0.0));
@@ -155,17 +151,6 @@ namespace Game.Core.Tests.Combat
         }
 
         [Test]
-        public void TakeDamage_InfiniteDamage_Kills()
-        {
-            LifeState s = LifeMath.Create(100);
-
-            LifeDamageResult r = LifeMath.TakeDamage(ref s, Physical(double.PositiveInfinity), Ailment.None);
-
-            Assert.That(r.Died, Is.True);
-            Assert.That(r.Taken, Is.EqualTo(100.0));
-        }
-
-        [Test]
         public void Death_HappensExactlyOnce()
         {
             LifeState s = LifeMath.Create(10);
@@ -236,8 +221,6 @@ namespace Game.Core.Tests.Combat
 
             Assert.That(s.Current, Is.EqualTo(0.0));
             Assert.That(s.IsDead, Is.False);
-            LifeMath.SetMaximum(ref s, -4);
-            Assert.That(s.Maximum, Is.EqualTo(0.0));
         }
 
         [Test]
@@ -262,6 +245,66 @@ namespace Game.Core.Tests.Combat
 
             Assert.That(s.Current, Is.LessThanOrEqualTo(s.Maximum));
         }
+
+        // --- bad input: throws in DEBUG builds, clamped in release builds ---
+
+        private static readonly double[] BadMaximums = { -5.0, double.NaN, double.PositiveInfinity, double.NegativeInfinity };
+        private static readonly double[] BadDamage = { -1.0, double.NaN, double.PositiveInfinity, double.NegativeInfinity };
+
+#if DEBUG
+        [TestCaseSource(nameof(BadMaximums))]
+        public void Debug_BadMaximum_Throws(double maximum)
+        {
+            LifeState s = LifeMath.Create(100);
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => LifeMath.Create(maximum));
+            Assert.Throws<ArgumentOutOfRangeException>(() => LifeMath.FromValues(maximum, 1, false));
+            Assert.Throws<ArgumentOutOfRangeException>(() => LifeMath.SetMaximum(ref s, maximum));
+            Assert.That(s.Maximum, Is.EqualTo(100.0)); // unchanged
+        }
+
+        [TestCaseSource(nameof(BadMaximums))]
+        public void Debug_BadCurrent_Throws(double current)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => LifeMath.FromValues(100, current, false));
+        }
+
+        [TestCaseSource(nameof(BadDamage))]
+        public void Debug_InvalidDamage_Throws_AndChangesNothing(double bad)
+        {
+            LifeState s = LifeMath.Create(100);
+
+            foreach (DamageType type in DamageTypes.All)
+            {
+                DamageAmounts damage = Physical(10).With(type, bad);
+                var e = Assert.Throws<ArgumentException>(() => LifeMath.TakeDamage(ref s, damage, Ailment.None));
+                Assert.That(e!.Message, Does.Contain("Damage must be finite and 0 or more for every type."));
+            }
+            Assert.That(s.Current, Is.EqualTo(100.0));
+        }
+#else
+        [TestCaseSource(nameof(BadMaximums))]
+        public void Release_BadMaximum_CountsAsZero(double maximum)
+        {
+            LifeState s = LifeMath.Create(maximum);
+            Assert.That(s.Maximum, Is.EqualTo(0.0));
+            Assert.That(s.IsDead, Is.False);
+
+            LifeState t = LifeMath.Create(100);
+            LifeMath.SetMaximum(ref t, maximum);
+            Assert.That(t.Maximum, Is.EqualTo(0.0));
+            Assert.That(LifeMath.FromValues(100, maximum, false).Current, Is.EqualTo(0.0));
+        }
+
+        [Test]
+        public void Release_InvalidDamage_IsReadAsZero_InfiniteKills()
+        {
+            LifeState s = LifeMath.Create(100);
+
+            Assert.That(LifeMath.TakeDamage(ref s, new DamageAmounts(-50, double.NaN, 10, 0, 0), Ailment.None).Taken, Is.EqualTo(10.0));
+            Assert.That(LifeMath.TakeDamage(ref s, Physical(double.PositiveInfinity), Ailment.None).Died, Is.True);
+        }
+#endif
 
         // --- structs ---
 
@@ -303,6 +346,52 @@ namespace Game.Core.Tests.Combat
             Assert.That(kill.Death.Overkill, Is.EqualTo(40.0).Within(Tol));
             Assert.That(pool.IsDead, Is.True);
             Assert.That(pool.TakeDamage(Physical(1)).WasAlreadyDead, Is.True);
+        }
+
+        [TestCaseSource(nameof(BadMaximums))]
+        public void LifePool_BadMaximum_Throws_InEveryBuild(double maximum)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => _ = new LifePool(maximum));
+
+            var pool = new LifePool(100);
+            pool.TakeDamage(Physical(40));
+            var e = Assert.Throws<ArgumentOutOfRangeException>(() => pool.SetMaximum(maximum));
+            Assert.That(e!.Message, Does.Contain("Maximum life must be finite and 0 or more."));
+            Assert.That(pool.Maximum, Is.EqualTo(100.0));
+            Assert.That(pool.Current, Is.EqualTo(60.0));
+        }
+
+        [TestCaseSource(nameof(BadDamage))]
+        public void LifePool_InvalidDamage_Throws_InEveryBuild_AndChangesNothing(double bad)
+        {
+            var pool = new LifePool(100);
+
+            foreach (DamageType type in DamageTypes.All)
+            {
+                DamageAmounts damage = Physical(10).With(type, bad);
+                var e = Assert.Throws<ArgumentException>(() => pool.TakeDamage(damage));
+                Assert.That(e!.Message, Does.Contain("Damage must be finite and 0 or more for every type"));
+            }
+            Assert.That(pool.Current, Is.EqualTo(100.0));
+            Assert.That(pool.IsDead, Is.False);
+        }
+
+        [Test]
+        public void LifePool_InvalidDamage_Throws_EvenWhenDead()
+        {
+            var pool = new LifePool(1);
+            pool.TakeDamage(Physical(5));
+
+            Assert.Throws<ArgumentException>(() => pool.TakeDamage(Physical(-1)));
+        }
+
+        [Test]
+        public void LifePool_ZeroMaximum_IsAllowed()
+        {
+            var pool = new LifePool(0);
+            pool.SetMaximum(0);
+
+            Assert.That(pool.Maximum, Is.EqualTo(0.0));
         }
 
         [Test]

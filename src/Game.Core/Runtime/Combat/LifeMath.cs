@@ -1,3 +1,6 @@
+using System;
+using System.Diagnostics;
+
 namespace Game.Core.Combat
 {
     /// <summary>
@@ -29,10 +32,15 @@ namespace Game.Core.Combat
     }
 
     /// <summary>
-    /// Life pool rules as pure functions over <see cref="LifeState"/>: numbers in, numbers out, no allocations, no
-    /// exceptions (bad inputs are clamped instead), so they can run inside ECS systems and Burst-compiled jobs.
-    /// <see cref="LifePool"/> wraps them for ordinary code.
+    /// Life pool rules as pure functions over <see cref="LifeState"/>: numbers in, numbers out, no allocations, so they
+    /// can run inside ECS systems and Burst-compiled jobs. <see cref="LifePool"/> wraps them for ordinary code.
     /// </summary>
+    /// <remarks>
+    /// Bad inputs (NaN, infinite or negative maximums, invalid damage) throw in DEBUG builds, which the Unity editor and
+    /// development builds are, so they're caught during development; the checks are compiled out of release builds,
+    /// where bad inputs are clamped instead (damage and maximums below 0 or NaN count as 0). The messages are constant
+    /// strings, which Burst accepts.
+    /// </remarks>
     public static class LifeMath
     {
         /// <summary>
@@ -44,6 +52,7 @@ namespace Game.Core.Combat
         /// <summary>A full, living pool. A maximum below 0 (or NaN) counts as 0.</summary>
         public static LifeState Create(double maximum)
         {
+            CheckMaximum(maximum);
             double max = Clean(maximum);
             return new LifeState(max, max, false);
         }
@@ -54,6 +63,8 @@ namespace Game.Core.Combat
         /// </summary>
         public static LifeState FromValues(double maximum, double current, bool isDead)
         {
+            CheckMaximum(maximum);
+            CheckCurrent(current);
             double max = Clean(maximum);
             if (isDead)
                 return new LifeState(max, 0.0, true);
@@ -68,6 +79,7 @@ namespace Game.Core.Combat
         /// </summary>
         public static LifeDamageResult TakeDamage(ref LifeState state, in DamageAmounts damage, Ailment ailment)
         {
+            CheckDamage(damage);
             if (state.IsDead)
                 return new LifeDamageResult(0.0, false, true, default);
 
@@ -95,6 +107,7 @@ namespace Game.Core.Combat
         /// </summary>
         public static void SetMaximum(ref LifeState state, double maximum)
         {
+            CheckMaximum(maximum);
             double max = Clean(maximum);
             if (state.IsDead)
             {
@@ -108,5 +121,28 @@ namespace Game.Core.Combat
         }
 
         private static double Clean(double value) => value > 0.0 && value < double.PositiveInfinity ? value : 0.0;
+
+        // --- DEBUG-only checks: compiled out of release builds (constant messages for Burst) ---
+
+        [Conditional("DEBUG")]
+        private static void CheckMaximum(double maximum)
+        {
+            if (!(maximum >= 0.0) || double.IsInfinity(maximum))
+                throw new ArgumentOutOfRangeException(nameof(maximum), "Maximum life must be finite and 0 or more.");
+        }
+
+        [Conditional("DEBUG")]
+        private static void CheckCurrent(double current)
+        {
+            if (!(current >= 0.0) || double.IsInfinity(current))
+                throw new ArgumentOutOfRangeException(nameof(current), "Current life must be finite and 0 or more.");
+        }
+
+        [Conditional("DEBUG")]
+        private static void CheckDamage(in DamageAmounts damage)
+        {
+            if (!damage.IsValid)
+                throw new ArgumentException("Damage must be finite and 0 or more for every type.", nameof(damage));
+        }
     }
 }

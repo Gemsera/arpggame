@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Game.Core.Characters;
+using Game.Core.Combat;
 using Game.Core.Crafting;
 using Game.Core.Items;
 using Game.Core.Loot;
@@ -76,13 +77,16 @@ namespace Game.Core.Data
         /// <summary>Tuning numbers for action orbs (temper odds).</summary>
         public OrbSettings OrbSettings { get; }
 
+        /// <summary>Hit resolution tuning: hit chance curve and limits, armour curve and cap, resistance floor.</summary>
+        public CombatRules CombatRules { get; }
+
         internal GameData(TagRegistry tags, StatRegistry stats, IReadOnlyList<StatGrant> characterBase,
                           CharacterClassRegistry characterClasses,
                           TagRegistry itemTags, ItemTagSkillTags itemTagSkillTags, InventorySettings inventory, ItemClassRegistry itemClasses,
                           ItemBaseRegistry itemBases, ContainerRegistry containers, SkillRegistry skills,
                           MonsterLevelTable monsterLevels, MonsterBase monsterBase, MonsterRegistry monsters,
                           TagRegistry modTags, ModCategoryRegistry modCategories, ModRegistry mods,
-                          DropRates dropRates, OrbSettings orbSettings)
+                          DropRates dropRates, OrbSettings orbSettings, CombatRules combatRules)
         {
             Tags = tags;
             Stats = stats;
@@ -103,6 +107,7 @@ namespace Game.Core.Data
             Mods = mods;
             DropRates = dropRates;
             OrbSettings = orbSettings;
+            CombatRules = combatRules;
         }
 
         /// <summary>Adds the character base grants to a collection under <see cref="CharacterBaseSource"/>.</summary>
@@ -142,7 +147,7 @@ namespace Game.Core.Data
     /// skills (tags, weapon tags and level-table stats checked against tags, item tags and stats),
     /// the monster level table, the monster base (grants checked against the stats and level columns),
     /// monsters (grants, attack weapon tags and skills checked against stats, level columns, item tags and skills),
-    /// mod tags, mod categories, mods (checked against all of the above), drop rates, then orb settings.
+    /// mod tags, mod categories, mods (checked against all of the above), drop rates, orb settings, then combat rules.
     /// The single entry point for the game, server, tools and tests.
     /// </summary>
     /// <remarks>
@@ -170,6 +175,7 @@ namespace Game.Core.Data
         public const string ModsFolder = "mods";
         public const string DropRatesFolder = "drop_rates";
         public const string CraftingFolder = "crafting";
+        public const string CombatFolder = "combat";
 
         /// <summary>
         /// Loads using a function that returns the files in one domain folder
@@ -199,8 +205,9 @@ namespace Game.Core.Data
             ModRegistry mods = ModLoader.Load(Read(readFolder, ModsFolder), modTags, modCategories, itemTags, stats);
             DropRates dropRates = DropRatesLoader.Load(Read(readFolder, DropRatesFolder));
             OrbSettings orbSettings = OrbSettingsLoader.Load(Read(readFolder, CraftingFolder));
+            CombatRules combatRules = CombatRulesLoader.Load(Read(readFolder, CombatFolder));
             return new GameData(tags, stats, characterBase, characterClasses, itemTags, itemTagSkillTags, inventory, itemClasses, itemBases, containers, skills,
-                                monsterLevels, monsterBase, monsters, modTags, modCategories, mods, dropRates, orbSettings);
+                                monsterLevels, monsterBase, monsters, modTags, modCategories, mods, dropRates, orbSettings, combatRules);
         }
 
         /// <summary>Loads from a data folder on disk (tests, tools, server, desktop builds).</summary>

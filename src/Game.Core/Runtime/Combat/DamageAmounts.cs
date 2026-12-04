@@ -7,7 +7,10 @@ namespace Game.Core.Combat
     /// doubles, no array), so ECS components and Burst-compiled code can hold and pass it as is.
     /// </summary>
     /// <remarks>
-    /// Negative and NaN amounts are stored as 0: damage is never healing, and a bad number never spreads into life.
+    /// A plain carrier: it stores what it's given, so code at the edges can check it (<see cref="IsValid"/>;
+    /// <see cref="LifePool"/> throws for invalid damage). <see cref="Total"/>, <see cref="MainType"/> and
+    /// <see cref="IsZero"/> read negative and NaN amounts as 0, so damage is never healing and a bad number never
+    /// spreads into life even where nothing checks it.
     /// </remarks>
     public readonly struct DamageAmounts
     {
@@ -19,11 +22,11 @@ namespace Game.Core.Combat
 
         public DamageAmounts(double physical, double fire, double cold, double lightning, double chaos)
         {
-            Physical = Clean(physical);
-            Fire = Clean(fire);
-            Cold = Clean(cold);
-            Lightning = Clean(lightning);
-            Chaos = Clean(chaos);
+            Physical = physical;
+            Fire = fire;
+            Cold = cold;
+            Lightning = lightning;
+            Chaos = chaos;
         }
 
         /// <summary>No damage.</summary>
@@ -32,7 +35,7 @@ namespace Game.Core.Combat
         /// <summary>Only one type of damage.</summary>
         public static DamageAmounts Of(DamageType type, double amount) => Zero.With(type, amount);
 
-        /// <summary>The amount of one type.</summary>
+        /// <summary>The amount of one type, as stored.</summary>
         public double Get(DamageType type)
         {
             switch (type)
@@ -60,32 +63,43 @@ namespace Game.Core.Combat
             }
         }
 
-        /// <summary>All types together.</summary>
-        public double Total => Physical + Fire + Cold + Lightning + Chaos;
+        /// <summary>
+        /// True if every type is finite and 0 or more. Infinite damage is invalid here even though
+        /// <see cref="LifeMath"/> would kill with it: nothing legitimate produces it.
+        /// </summary>
+        public bool IsValid => Ok(Physical) && Ok(Fire) && Ok(Cold) && Ok(Lightning) && Ok(Chaos);
+
+        /// <summary>A copy with negative and NaN amounts as 0.</summary>
+        public DamageAmounts Cleaned() => new DamageAmounts(Clean(Physical), Clean(Fire), Clean(Cold), Clean(Lightning), Clean(Chaos));
+
+        /// <summary>All types together; negative and NaN amounts count as 0.</summary>
+        public double Total => Clean(Physical) + Clean(Fire) + Clean(Cold) + Clean(Lightning) + Clean(Chaos);
 
         /// <summary>True if no type has any damage.</summary>
         public bool IsZero => Total <= 0.0;
 
         /// <summary>
         /// The type with the most damage. A tie goes to the first type in <see cref="DamageType"/> order (physical
-        /// before fire...); no damage at all gives physical.
+        /// before fire...); no damage at all gives physical. Negative and NaN amounts count as 0.
         /// </summary>
         public DamageType MainType
         {
             get
             {
                 DamageType main = DamageType.Physical;
-                double best = Physical;
-                if (Fire > best) { main = DamageType.Fire; best = Fire; }
-                if (Cold > best) { main = DamageType.Cold; best = Cold; }
-                if (Lightning > best) { main = DamageType.Lightning; best = Lightning; }
-                if (Chaos > best) { main = DamageType.Chaos; }
+                double best = Clean(Physical);
+                if (Clean(Fire) > best) { main = DamageType.Fire; best = Clean(Fire); }
+                if (Clean(Cold) > best) { main = DamageType.Cold; best = Clean(Cold); }
+                if (Clean(Lightning) > best) { main = DamageType.Lightning; best = Clean(Lightning); }
+                if (Clean(Chaos) > best) { main = DamageType.Chaos; }
                 return main;
             }
         }
 
         // NaN fails the comparison, so it becomes 0 too.
         private static double Clean(double value) => value > 0.0 ? value : 0.0;
+
+        private static bool Ok(double value) => value >= 0.0 && value < double.PositiveInfinity;
 
         public override string ToString()
             => $"physical {Physical}, fire {Fire}, cold {Cold}, lightning {Lightning}, chaos {Chaos}";

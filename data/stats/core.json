@@ -67,6 +67,13 @@
     { "id": "cold_resistance", "kind": "flat", "stage": "defences" },
     { "id": "lightning_resistance", "kind": "flat", "stage": "defences" },
     { "id": "chaos_resistance", "kind": "flat", "stage": "defences" },
+    { "id": "max_fire_resistance", "kind": "flat", "stage": "defences" },
+    { "id": "max_cold_resistance", "kind": "flat", "stage": "defences" },
+    { "id": "max_lightning_resistance", "kind": "flat", "stage": "defences" },
+    { "id": "max_chaos_resistance", "kind": "flat", "stage": "defences" },
+    { "id": "plate_count", "kind": "flat", "stage": "defences" },
+    { "id": "plate_absorb_percent", "kind": "flat", "stage": "defences" },
+    { "id": "plate_regrow_seconds", "kind": "flat", "stage": "defences", "decimals": 2 },
 
     { "id": "accuracy_rating", "kind": "flat", "stage": "offence" },
     {

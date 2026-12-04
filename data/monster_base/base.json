@@ -1,5 +1,11 @@
 {
-  "grants": [{ "stat": "critical_multiplier", "value": 150 }],
+  "grants": [
+    { "stat": "critical_multiplier", "value": 150 },
+    { "stat": "max_fire_resistance", "value": 75 },
+    { "stat": "max_cold_resistance", "value": 75 },
+    { "stat": "max_lightning_resistance", "value": 75 },
+    { "stat": "max_chaos_resistance", "value": 75 }
+  ],
   "rarities": {
     "normal": [],
     "magic": [{ "stat": "maximum_life_more_percent", "value": 50 }],

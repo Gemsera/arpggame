@@ -181,7 +181,12 @@ namespace Game.Core.Monsters
             _lifeVersion = version;
         }
 
-        private double ReadMaximumLife() => _maximumLife >= 0 ? _owner.Stats[_maximumLife] : 0.0;
+        /// <summary>The compiled maximum life; 0 if the stat is missing or went below 0 (a big enough curse).</summary>
+        private double ReadMaximumLife()
+        {
+            double max = _maximumLife >= 0 ? _owner.Stats[_maximumLife] : 0.0;
+            return max > 0.0 ? max : 0.0;
+        }
 
         private void FillOwn(StatCollection stats)
         {

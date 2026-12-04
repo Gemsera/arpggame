@@ -8,51 +8,39 @@ namespace Game.Core.Data
     /// unlike System.Random. The server uses it for loot and crafting so results can be
     /// reproduced from a seed. Not thread-safe; use one instance per roll or per thread.
     /// </summary>
+    /// <remarks>
+    /// A class around a <see cref="RandomState"/>, which holds the algorithm. Pure combat code takes the struct by
+    /// <c>ref</c>; <see cref="State"/> hands this instance's state to such code and back.
+    /// </remarks>
     public sealed class GameRandom
     {
-        private const ulong Multiplier = 6364136223846793005UL;
-
-        private ulong _state;
-        private readonly ulong _increment;
+        private RandomState _state;
 
         /// <param name="seed">Starting seed.</param>
         /// <param name="stream">Selects one of 2^63 independent sequences for the same seed.</param>
         public GameRandom(ulong seed, ulong stream = 54)
         {
-            _increment = (stream << 1) | 1;
-            _state = 0;
-            NextUInt();
-            _state += seed;
-            NextUInt();
+            _state = RandomState.Create(seed, stream);
         }
+
+        /// <summary>
+        /// This instance's state, by reference: pass it to code that takes <c>ref RandomState</c>, and the numbers it
+        /// draws advance this instance too.
+        /// </summary>
+        public ref RandomState State => ref _state;
 
         /// <summary>A uniformly random 32-bit value.</summary>
-        public uint NextUInt()
-        {
-            ulong old = _state;
-            _state = unchecked(old * Multiplier + _increment);
-            uint xorShifted = (uint)(((old >> 18) ^ old) >> 27);
-            int rotation = (int)(old >> 59);
-            return (xorShifted >> rotation) | (xorShifted << ((-rotation) & 31));
-        }
+        public uint NextUInt() => _state.NextUInt();
 
         /// <summary>A uniformly random 64-bit value.</summary>
-        public ulong NextULong() => ((ulong)NextUInt() << 32) | NextUInt();
+        public ulong NextULong() => _state.NextULong();
 
         /// <summary>A uniform integer in [0, maxExclusive), without modulo bias.</summary>
         public int NextInt(int maxExclusive)
         {
             if (maxExclusive <= 0)
                 throw new ArgumentOutOfRangeException(nameof(maxExclusive), maxExclusive, "Must be greater than 0.");
-
-            uint bound = (uint)maxExclusive;
-            uint threshold = (0u - bound) % bound;
-            while (true)
-            {
-                uint r = NextUInt();
-                if (r >= threshold)
-                    return (int)(r % bound);
-            }
+            return _state.NextInt(maxExclusive);
         }
 
         /// <summary>A uniform integer in [minInclusive, maxInclusive].</summary>
@@ -70,19 +58,14 @@ namespace Game.Core.Data
         {
             if (maxExclusive <= 0)
                 throw new ArgumentOutOfRangeException(nameof(maxExclusive), maxExclusive, "Must be greater than 0.");
-
-            ulong bound = (ulong)maxExclusive;
-            ulong threshold = (0UL - bound) % bound;
-            while (true)
-            {
-                ulong r = NextULong();
-                if (r >= threshold)
-                    return (long)(r % bound);
-            }
+            return _state.NextLong(maxExclusive);
         }
 
         /// <summary>A uniform float in [0, 1).</summary>
-        public float NextFloat() => (NextUInt() >> 8) * (1f / 16777216f);
+        public float NextFloat() => _state.NextFloat();
+
+        /// <summary>A uniform double in [0, 1), from 53 random bits.</summary>
+        public double NextDouble() => _state.NextDouble();
 
         /// <summary>
         /// Picks an index with probability weight / total. Zero weights are never picked.

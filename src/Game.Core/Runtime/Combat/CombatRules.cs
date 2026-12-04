@@ -1,0 +1,211 @@
+using System;
+using System.Collections.Generic;
+using Game.Core.Data;
+using Newtonsoft.Json.Linq;
+
+namespace Game.Core.Combat
+{
+    /// <summary>
+    /// The tuning numbers of hit resolution, from data: the accuracy-against-evasion curve and its limits, the armour
+    /// curve and its cap, and the resistance floor. Blittable, so pure hit code can take it by <c>in</c>.
+    /// </summary>
+    /// <remarks>
+    /// Hit chance (percent) = accuracy × <see cref="AccuracyFactor"/> × 100 / (accuracy + (evasion ×
+    /// <see cref="EvasionFactor"/>) ^ <see cref="EvasionExponent"/>), clamped to <see cref="HitChanceMin"/> ..
+    /// <see cref="HitChanceMax"/>. Armour's physical reduction (percent) = armour × 100 / (armour +
+    /// <see cref="ArmourDamageFactor"/> × hit), capped at <see cref="ArmourMaxReduction"/>. A resistance is clamped
+    /// between <see cref="ResistanceFloor"/> and its own maximum stat. The shapes are PoE's; the numbers are placeholders.
+    /// </remarks>
+    public readonly struct CombatRules
+    {
+        /// <summary>Lowest hit chance in percent, 0 to <see cref="HitChanceMax"/>.</summary>
+        public double HitChanceMin { get; }
+
+        /// <summary>Highest hit chance in percent, <see cref="HitChanceMin"/> to 100.</summary>
+        public double HitChanceMax { get; }
+
+        public double AccuracyFactor { get; }
+        public double EvasionFactor { get; }
+        public double EvasionExponent { get; }
+
+        /// <summary>How much a bigger hit weakens armour: the 5 in armour / (armour + 5 × hit).</summary>
+        public double ArmourDamageFactor { get; }
+
+        /// <summary>The most armour can reduce physical damage, in percent, 0 to 100.</summary>
+        public double ArmourMaxReduction { get; }
+
+        /// <summary>The lowest any resistance can go, in percent; 0 or below.</summary>
+        public double ResistanceFloor { get; }
+
+        /// <summary>True for <c>default(CombatRules)</c>: no combat file was loaded.</summary>
+        public bool IsEmpty => !(AccuracyFactor > 0.0);
+
+        /// <summary>Throws for out-of-range values (see each property).</summary>
+        public CombatRules(double hitChanceMin, double hitChanceMax, double accuracyFactor, double evasionFactor,
+                           double evasionExponent, double armourDamageFactor, double armourMaxReduction, double resistanceFloor)
+        {
+            string error = Check(hitChanceMin, hitChanceMax, accuracyFactor, evasionFactor, evasionExponent,
+                                 armourDamageFactor, armourMaxReduction, resistanceFloor);
+            if (error != null)
+                throw new ArgumentException(error);
+
+            HitChanceMin = hitChanceMin;
+            HitChanceMax = hitChanceMax;
+            AccuracyFactor = accuracyFactor;
+            EvasionFactor = evasionFactor;
+            EvasionExponent = evasionExponent;
+            ArmourDamageFactor = armourDamageFactor;
+            ArmourMaxReduction = armourMaxReduction;
+            ResistanceFloor = resistanceFloor;
+        }
+
+        /// <summary>Null if the values are usable, otherwise what's wrong with the first bad one.</summary>
+        internal static string Check(double hitChanceMin, double hitChanceMax, double accuracyFactor, double evasionFactor,
+                                     double evasionExponent, double armourDamageFactor, double armourMaxReduction,
+                                     double resistanceFloor)
+        {
+            if (!InRange(hitChanceMin, 0.0, 100.0))
+                return $"Hit chance min must be 0 to 100; got {hitChanceMin}.";
+            if (!InRange(hitChanceMax, hitChanceMin, 100.0))
+                return $"Hit chance max must be between the min ({hitChanceMin}) and 100; got {hitChanceMax}.";
+            if (!Positive(accuracyFactor))
+                return $"Accuracy factor must be a finite number greater than 0; got {accuracyFactor}.";
+            if (!Positive(evasionFactor))
+                return $"Evasion factor must be a finite number greater than 0; got {evasionFactor}.";
+            if (!Positive(evasionExponent))
+                return $"Evasion exponent must be a finite number greater than 0; got {evasionExponent}.";
+            if (!Positive(armourDamageFactor))
+                return $"Armour damage factor must be a finite number greater than 0; got {armourDamageFactor}.";
+            if (!InRange(armourMaxReduction, 0.0, 100.0))
+                return $"Armour max reduction must be 0 to 100; got {armourMaxReduction}.";
+            if (!(resistanceFloor <= 0.0) || double.IsInfinity(resistanceFloor))
+                return $"Resistance floor must be a finite number 0 or below; got {resistanceFloor}.";
+            return null;
+        }
+
+        private static bool InRange(double v, double min, double max) => v >= min && v <= max;
+
+        private static bool Positive(double v) => v > 0.0 && !double.IsInfinity(v);
+    }
+
+    /// <summary>
+    /// Loads <see cref="CombatRules"/> from the one file in the combat folder:
+    /// <code>
+    /// { "hit_chance": { "min": 5, "max": 100, "accuracy_factor": 1.25, "evasion_factor": 0.2, "evasion_exponent": 0.9 },
+    ///   "armour": { "damage_factor": 5, "max_reduction": 90 },
+    ///   "resistance": { "floor": -200 } }
+    /// </code>
+    /// Every key is required. No file gives empty rules (<see cref="CombatRules.IsEmpty"/>); more than one is an error.
+    /// Reports every error at once.
+    /// </summary>
+    public static class CombatRulesLoader
+    {
+        private const string Domain = "Combat rules";
+
+        private static readonly string[] RootProperties = { "hit_chance", "armour", "resistance" };
+        private static readonly string[] HitChanceProperties = { "min", "max", "accuracy_factor", "evasion_factor", "evasion_exponent" };
+        private static readonly string[] ArmourProperties = { "damage_factor", "max_reduction" };
+        private static readonly string[] ResistanceProperties = { "floor" };
+
+        public static CombatRules Load(IEnumerable<DataFile> files)
+        {
+            if (files == null)
+                throw new ArgumentNullException(nameof(files));
+
+            var list = new List<DataFile>(files);
+            if (list.Count == 0)
+                return default;
+
+            var errors = new List<string>();
+            if (list.Count > 1)
+            {
+                list.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
+                var paths = new List<string>();
+                foreach (DataFile f in list)
+                    paths.Add(f.Path);
+                errors.Add($"Expected one combat rules file, found {list.Count}: {string.Join(", ", paths)}.");
+                throw new DataLoadException(Domain, errors);
+            }
+
+            CombatRules rules = ReadFile(list[0], errors);
+            if (errors.Count > 0)
+                throw new DataLoadException(Domain, errors);
+            return rules;
+        }
+
+        private static CombatRules ReadFile(DataFile file, List<string> errors)
+        {
+            string source = file.Path;
+            if (!DataJson.TryParse(file.Text, source, errors, out JToken root))
+                return default;
+            if (!(root is JObject obj))
+            {
+                errors.Add($"{DataJson.At(source, root)}: root must be an object with 'hit_chance', 'armour' and 'resistance'.");
+                return default;
+            }
+            CheckProperties(obj, RootProperties, source, errors);
+
+            JObject hit = Section(obj, "hit_chance", HitChanceProperties, source, errors);
+            JObject armour = Section(obj, "armour", ArmourProperties, source, errors);
+            JObject resistance = Section(obj, "resistance", ResistanceProperties, source, errors);
+
+            double min = Number(hit, "hit_chance", "min", source, errors);
+            double max = Number(hit, "hit_chance", "max", source, errors);
+            double accuracy = Number(hit, "hit_chance", "accuracy_factor", source, errors);
+            double evasion = Number(hit, "hit_chance", "evasion_factor", source, errors);
+            double exponent = Number(hit, "hit_chance", "evasion_exponent", source, errors);
+            double damageFactor = Number(armour, "armour", "damage_factor", source, errors);
+            double maxReduction = Number(armour, "armour", "max_reduction", source, errors);
+            double floor = Number(resistance, "resistance", "floor", source, errors);
+            if (errors.Count > 0)
+                return default;
+
+            string error = CombatRules.Check(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor);
+            if (error != null)
+            {
+                errors.Add($"{DataJson.At(source, obj)}: {error}");
+                return default;
+            }
+            return new CombatRules(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor);
+        }
+
+        private static JObject Section(JObject root, string name, string[] allowed, string source, List<string> errors)
+        {
+            if (!(root[name] is JObject section))
+            {
+                errors.Add($"{DataJson.At(source, root)}: '{name}' must be an object with {string.Join(", ", allowed)}.");
+                return null;
+            }
+            CheckProperties(section, allowed, source, errors);
+            return section;
+        }
+
+        private static double Number(JObject section, string sectionName, string field, string source, List<string> errors)
+        {
+            if (section == null)
+                return 0.0; // the missing section is already reported
+            JToken t = section[field];
+            if (t == null || (t.Type != JTokenType.Integer && t.Type != JTokenType.Float))
+            {
+                errors.Add($"{DataJson.At(source, section)}: '{sectionName}.{field}' must be a number.");
+                return 0.0;
+            }
+            double value = (double)t;
+            if (double.IsNaN(value) || double.IsInfinity(value))
+            {
+                errors.Add($"{DataJson.At(source, t)}: '{sectionName}.{field}' must be finite.");
+                return 0.0;
+            }
+            return value;
+        }
+
+        private static void CheckProperties(JObject obj, string[] allowed, string source, List<string> errors)
+        {
+            foreach (JProperty p in obj.Properties())
+            {
+                if (Array.IndexOf(allowed, p.Name) < 0)
+                    errors.Add($"{DataJson.At(source, p)}: unknown property '{p.Name}'.");
+            }
+        }
+    }
+}

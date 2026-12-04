@@ -8,6 +8,15 @@
     { "stat": "maximum_mana", "value": 40 },
     { "stat": "critical_multiplier", "value": 150 },
 
+    { "stat": "max_fire_resistance", "value": 75 },
+    { "stat": "max_cold_resistance", "value": 75 },
+    { "stat": "max_lightning_resistance", "value": 75 },
+    { "stat": "max_chaos_resistance", "value": 75 },
+
+    { "stat": "plate_count", "value": 3 },
+    { "stat": "plate_absorb_percent", "value": 50 },
+    { "stat": "plate_regrow_seconds", "value": 2 },
+
     {
       "stat": "maximum_life",
       "value": 1,
