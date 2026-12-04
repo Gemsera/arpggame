@@ -276,6 +276,127 @@ namespace Game.Core.Tests.Stats
             Assert.That(_owner.RebuildCount, Is.EqualTo(1));
         }
 
+        // --- internals: EnsureBuilt, Entries, FillWithoutDependents, Compiler ---
+
+        private double Compiled(StatCollection entries, string stat) => new StatCompiler(_registry).Compile(entries).Get(stat);
+
+        [Test]
+        public void EnsureBuilt_RebuildsWhenDirty_AndOnlyThen()
+        {
+            _owner.EnsureBuilt();
+            _owner.EnsureBuilt();
+            Assert.That(_owner.RebuildCount, Is.EqualTo(1));
+            Assert.That(_content.Calls, Is.EqualTo(new[] { "poll", "own", "dependent", "poll" }));
+
+            _owner.MarkChanged();
+            _owner.EnsureBuilt();
+            Assert.That(_owner.RebuildCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void EnsureBuilt_Polls()
+        {
+            _owner.EnsureBuilt();
+            _content.ChangeOnNextPoll = true;
+
+            _owner.EnsureBuilt();
+
+            Assert.That(_owner.RebuildCount, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void Entries_AreTheRebuiltEntries_OwnSourcesAndDependent()
+        {
+            _owner.SetSource(BuffA, Strength(5f));
+
+            StatCollection entries = _owner.Entries;
+
+            Assert.That(_owner.RebuildCount, Is.EqualTo(1));
+            Assert.That(entries.Registry, Is.SameAs(_registry));
+            Assert.That(entries.EntryCount, Is.EqualTo(3)); // own strength, the buff's strength, dependent life
+            Assert.That(Compiled(entries, "strength"), Is.EqualTo(15.0));
+            Assert.That(Compiled(entries, "maximum_life"), Is.EqualTo(15.0));
+        }
+
+        [Test]
+        public void Entries_AreTheSameCollection_RefilledOnRebuild()
+        {
+            StatCollection first = _owner.Entries;
+
+            _owner.SetSource(BuffA, Strength(5f));
+            StatCollection second = _owner.Entries;
+
+            Assert.That(second, Is.SameAs(first));
+            Assert.That(_owner.RebuildCount, Is.EqualTo(2));
+            Assert.That(Compiled(second, "strength"), Is.EqualTo(15.0));
+        }
+
+        [Test]
+        public void Entries_RefuseSkillStats()
+        {
+            Assert.That(_owner.Entries.AllowsSkillStats, Is.False);
+        }
+
+        [Test]
+        public void FillWithoutDependents_AddsOwnGrantsAndSources_ButNotTheDependentFill()
+        {
+            _owner.SetSource(BuffA, Strength(5f));
+            var target = new StatCollection(_registry);
+
+            _owner.FillWithoutDependents(target);
+
+            Assert.That(target.EntryCount, Is.EqualTo(2));
+            Assert.That(Compiled(target, "strength"), Is.EqualTo(15.0));
+            Assert.That(Compiled(target, "maximum_life"), Is.EqualTo(0.0));
+            Assert.That(_content.Calls, Is.EqualTo(new[] { "own" })); // no poll, no dependent fill
+        }
+
+        [Test]
+        public void FillWithoutDependents_ClearsTheTargetFirst()
+        {
+            var target = new StatCollection(_registry);
+            target.Add(S("maximum_life"), 999f, BuffB);
+
+            _owner.FillWithoutDependents(target);
+
+            Assert.That(target.EntryCount, Is.EqualTo(1));
+            Assert.That(Compiled(target, "maximum_life"), Is.EqualTo(0.0));
+        }
+
+        [Test]
+        public void FillWithoutDependents_DoesntTouchTheOwner()
+        {
+            _owner.SetSource(BuffA, Strength(5f));
+            StatCollection entries = _owner.Entries;
+            int version = _owner.Version;
+            int entryCount = entries.EntryCount;
+
+            _owner.FillWithoutDependents(new StatCollection(_registry));
+
+            Assert.That(_owner.Version, Is.EqualTo(version));
+            Assert.That(entries.EntryCount, Is.EqualTo(entryCount));
+            Assert.That(_owner.Entries, Is.SameAs(entries));
+            Assert.That(_owner.RebuildCount, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void FillWithoutDependents_BadTarget_Throws()
+        {
+            StatRegistry other = TestData.Load(Folders()).Stats;
+
+            Assert.Throws<ArgumentNullException>(() => _owner.FillWithoutDependents(null!));
+            Assert.Throws<ArgumentException>(() => _owner.FillWithoutDependents(new StatCollection(other)));
+        }
+
+        [Test]
+        public void Compiler_UsesTheOwnersRegistry()
+        {
+            var entries = new StatCollection(_registry);
+            entries.Add(S("strength"), 7f, BuffA);
+
+            Assert.That(_owner.Compiler.Compile(entries).Get("strength"), Is.EqualTo(7.0));
+        }
+
         // --- arguments ---
 
         [Test]

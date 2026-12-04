@@ -78,10 +78,9 @@ namespace Game.Core.Characters
         public int Version => _owner.Version;
 
         /// <summary>
-        /// How many times the stats have been rebuilt. For tests and profiling only: game logic must
-        /// not depend on it.
+        /// How many times the stats have been rebuilt. For tests only (internal, visible to Game.Core.Tests).
         /// </summary>
-        public int RebuildCount => _owner.RebuildCount;
+        internal int RebuildCount => _owner.RebuildCount;
 
         /// <param name="data">Loaded game data; the character keeps using it.</param>
         /// <param name="classId">A class id from data/character_classes (ranger, warrior, witch).</param>

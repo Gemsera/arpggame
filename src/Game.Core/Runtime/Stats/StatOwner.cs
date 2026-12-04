@@ -67,8 +67,8 @@ namespace Game.Core.Stats
             }
         }
 
-        /// <summary>How many times the stats have been rebuilt. For tests and profiling only.</summary>
-        public int RebuildCount { get; private set; }
+        /// <summary>How many times the stats have been rebuilt. For tests only.</summary>
+        internal int RebuildCount { get; private set; }
 
         /// <summary>How many extra sources are set.</summary>
         public int SourceCount => _sources.Count;
