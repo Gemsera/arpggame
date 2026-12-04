@@ -1,0 +1,84 @@
+using System;
+using Game.Core.Skills;
+using Game.Core.Stats;
+
+namespace Game.Core.Combat
+{
+    /// <summary>
+    /// The stat indices hit resolution reads, looked up by id once per registry so that building
+    /// <see cref="DefenderDefences"/> needs no string lookups. A stat the registry doesn't have is -1 and reads as 0.
+    /// Blittable.
+    /// </summary>
+    public readonly struct CombatStatIndices
+    {
+        public const string EvasionStat = "evasion_rating";
+        public const string ArmourStat = "armour";
+
+        public int Evasion { get; }
+        public int Armour { get; }
+
+        private readonly int _fireRes, _coldRes, _lightningRes, _chaosRes;
+        private readonly int _fireMax, _coldMax, _lightningMax, _chaosMax;
+
+        private CombatStatIndices(StatRegistry stats)
+        {
+            Evasion = Find(stats, EvasionStat);
+            Armour = Find(stats, ArmourStat);
+            _fireRes = Find(stats, ResistanceStatId(DamageType.Fire));
+            _coldRes = Find(stats, ResistanceStatId(DamageType.Cold));
+            _lightningRes = Find(stats, ResistanceStatId(DamageType.Lightning));
+            _chaosRes = Find(stats, ResistanceStatId(DamageType.Chaos));
+            _fireMax = Find(stats, MaxResistanceStatId(DamageType.Fire));
+            _coldMax = Find(stats, MaxResistanceStatId(DamageType.Cold));
+            _lightningMax = Find(stats, MaxResistanceStatId(DamageType.Lightning));
+            _chaosMax = Find(stats, MaxResistanceStatId(DamageType.Chaos));
+        }
+
+        /// <summary>Looks up every index in a registry.</summary>
+        public static CombatStatIndices Create(StatRegistry stats)
+        {
+            if (stats == null)
+                throw new ArgumentNullException(nameof(stats));
+            return new CombatStatIndices(stats);
+        }
+
+        /// <summary>"fire_resistance"...; physical has no resistance (armour covers it), so it gives null.</summary>
+        public static string ResistanceStatId(DamageType type)
+            => type == DamageType.Physical ? null : $"{Name(type)}_resistance";
+
+        /// <summary>"max_fire_resistance"...; null for physical.</summary>
+        public static string MaxResistanceStatId(DamageType type)
+            => type == DamageType.Physical ? null : $"max_{Name(type)}_resistance";
+
+        /// <summary>The resistance stat's index for a type; -1 for physical or a missing stat.</summary>
+        public int Resistance(DamageType type)
+        {
+            switch (type)
+            {
+                case DamageType.Fire: return _fireRes;
+                case DamageType.Cold: return _coldRes;
+                case DamageType.Lightning: return _lightningRes;
+                case DamageType.Chaos: return _chaosRes;
+                default: return -1;
+            }
+        }
+
+        /// <summary>The maximum-resistance stat's index for a type; -1 for physical or a missing stat.</summary>
+        public int MaxResistance(DamageType type)
+        {
+            switch (type)
+            {
+                case DamageType.Fire: return _fireMax;
+                case DamageType.Cold: return _coldMax;
+                case DamageType.Lightning: return _lightningMax;
+                case DamageType.Chaos: return _chaosMax;
+                default: return -1;
+            }
+        }
+
+        private static int Find(StatRegistry stats, string id)
+            => id != null && stats.TryGetIndex(id, out int index) ? index : -1;
+
+        private static string Name(DamageType type) => type.ToString().ToLowerInvariant();
+    }
+}
