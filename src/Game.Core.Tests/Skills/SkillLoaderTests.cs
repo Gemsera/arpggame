@@ -30,19 +30,16 @@ namespace Game.Core.Tests.Skills
             "{'id': 'base_cast_time', 'kind': 'flat', 'stage': 'offence', 'decimals': 2, 'skill': true}" +
             "]}")) });
 
-        private const string Strike =
-            "{'id': 'heavy_strike', 'tags': ['attack', 'melee', 'physical'], 'delivery': 'melee', 'weapon_tags': ['melee_weapon']," +
-            " 'levels': [" +
-            "{'level': 1, 'stats': [{'stat': 'damage_effectiveness', 'value': 150}]}," +
-            "{'level': 2, 'stats': [{'stat': 'damage_effectiveness', 'value': 155}]}]}";
+        private static readonly string Strike = TestSkills.Attack("heavy_strike", levels: TestSkills.Levels(
+            "{'stat': 'damage_effectiveness', 'value': 150}",
+            "{'stat': 'damage_effectiveness', 'value': 155}"));
 
-        private const string Fireball =
-            "{'id': 'fireball', 'tags': ['spell', 'projectile', 'fire'], 'delivery': 'projectile'," +
-            " 'stats': [{'stat': 'base_cast_time', 'value': 0.75}, {'stat': 'damage_effectiveness', 'value': 240}]," +
-            " 'levels': [" +
-            "{'level': 1, 'stats': [{'stat': 'skill_fire_damage', 'min': 9, 'max': 14}]}," +
-            "{'level': 2, 'stats': [{'stat': 'skill_fire_damage', 'min': 11, 'max': 17}, {'stat': 'fire_damage', 'min': 1, 'max': 2}]}," +
-            "{'level': 3, 'stats': [{'stat': 'skill_fire_damage', 'min': 14, 'max': 21}]}]}";
+        private static readonly string Fireball = TestSkills.Spell("fireball", tags: "'spell', 'projectile', 'fire'",
+            stats: "{'stat': 'base_cast_time', 'value': 0.75}, {'stat': 'damage_effectiveness', 'value': 240}",
+            levels: TestSkills.Levels(
+                "{'stat': 'skill_fire_damage', 'min': 9, 'max': 14}",
+                "{'stat': 'skill_fire_damage', 'min': 11, 'max': 17}, {'stat': 'fire_damage', 'min': 1, 'max': 2}",
+                "{'stat': 'skill_fire_damage', 'min': 14, 'max': 21}"));
 
         private static SkillRegistry Load(params DataFile[] files) => SkillLoader.Load(files, Stats, SkillTags, ItemTags);
 
@@ -149,8 +146,7 @@ namespace Game.Core.Tests.Skills
         [Test]
         public void WeaponTags_AreAnyOf()
         {
-            SkillDefinition skill = Load(F("skills/a.json",
-                "{'id': 'chop', 'tags': ['attack'], 'delivery': 'melee', 'weapon_tags': ['axe', 'bow'], 'levels': [{'level': 1, 'stats': []}]}"))[0];
+            SkillDefinition skill = Load(F("skills/a.json", TestSkills.Attack("chop", tags: "'attack'", weaponTags: "'axe', 'bow'")))[0];
 
             Assert.That(skill.CanUseWeapon(ItemTags.ToSet("axe")), Is.True);
             Assert.That(skill.CanUseWeapon(ItemTags.ToSet("bow")), Is.True);
@@ -166,44 +162,32 @@ namespace Game.Core.Tests.Skills
         // --- errors ---
 
         /// <summary>A valid spell with the given extra text; replace parts to break it.</summary>
-        private static string Spell(string tags = "'spell'", string extra = "", string levels = "[{'level': 1, 'stats': []}]")
-            => "{'id': 'zap', 'tags': [" + tags + "], 'delivery': 'projectile'" + extra + ", 'levels': " + levels + "}";
+        private static string Spell(string tags = "'spell'", string extra = "", string levels = TestSkills.OneEmptyLevel)
+            => TestSkills.Skill("zap", tags, TestSkills.Projectile, levels: levels, extra: extra);
 
-        [TestCase("{'id': 'zap', 'tags': ['spell'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}], 'gem': 1}",
-                  "unknown property 'gem'")]
-        [TestCase("{'tags': ['spell'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}", "missing 'id'")]
-        [TestCase("{'id': 'Zap', 'tags': ['spell'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}",
-                  "invalid skill id 'Zap'")]
-        [TestCase("{'id': 'zap', 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': missing 'tags'")]
-        [TestCase("{'id': 'zap', 'tags': [], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': 'tags' must be a non-empty array of skill tags")]
-        [TestCase("{'id': 'zap', 'tags': ['spell', 'arcane'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': unknown skill tag 'arcane' in 'tags'")]
-        [TestCase("{'id': 'zap', 'tags': ['spell', 'spell'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': skill tag 'spell' is listed twice in 'tags'")]
-        [TestCase("{'id': 'zap', 'tags': ['spell', 'attack'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': 'tags' must include exactly one of 'attack' and 'spell'")]
-        [TestCase("{'id': 'zap', 'tags': ['projectile'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': 'tags' must include exactly one of 'attack' and 'spell'")]
-        [TestCase("{'id': 'zap', 'tags': ['spell'], 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': 'delivery' must be \"melee\" or \"projectile\"")]
-        [TestCase("{'id': 'zap', 'tags': ['spell'], 'delivery': 'beam', 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': 'delivery' must be \"melee\" or \"projectile\"")]
-        [TestCase("{'id': 'zap', 'tags': ['spell'], 'delivery': 'projectile', 'weapon_tags': ['axe'], 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': 'weapon_tags' are for attacks")]
-        [TestCase("{'id': 'zap', 'tags': ['attack'], 'delivery': 'melee', 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': missing 'weapon_tags'")]
-        [TestCase("{'id': 'zap', 'tags': ['attack'], 'delivery': 'melee', 'weapon_tags': [], 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': 'weapon_tags' must be a non-empty array of item tags")]
-        [TestCase("{'id': 'zap', 'tags': ['attack'], 'delivery': 'melee', 'weapon_tags': ['dagger'], 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': unknown item tag 'dagger' in 'weapon_tags'")]
-        [TestCase("{'id': 'zap', 'tags': ['spell'], 'delivery': 'projectile', 'stats': {}, 'levels': [{'level': 1, 'stats': []}]}",
-                  "skill 'zap': 'stats' must be an array of grants")]
-        [TestCase("{'id': 'zap', 'tags': ['spell'], 'delivery': 'projectile'}",
-                  "skill 'zap': 'levels' must be a non-empty array of level rows")]
-        [TestCase("{'id': 'zap', 'tags': ['spell'], 'delivery': 'projectile', 'levels': []}",
-                  "skill 'zap': 'levels' must be a non-empty array of level rows")]
+        private static readonly object[] BadSkills =
+        {
+            new object[] { TestSkills.Skill("zap", "'spell'", TestSkills.Projectile, extra: ", 'gem': 1"), "unknown property 'gem'" },
+            new object[] { TestSkills.Skill(null, "'spell'", TestSkills.Projectile), "missing 'id'" },
+            new object[] { TestSkills.Skill("Zap", "'spell'", TestSkills.Projectile), "invalid skill id 'Zap'" },
+            new object[] { TestSkills.Skill("zap", null, TestSkills.Projectile), "skill 'zap': missing 'tags'" },
+            new object[] { TestSkills.Skill("zap", "", TestSkills.Projectile), "skill 'zap': 'tags' must be a non-empty array of skill tags" },
+            new object[] { TestSkills.Skill("zap", "'spell', 'arcane'", TestSkills.Projectile), "skill 'zap': unknown skill tag 'arcane' in 'tags'" },
+            new object[] { TestSkills.Skill("zap", "'spell', 'spell'", TestSkills.Projectile), "skill 'zap': skill tag 'spell' is listed twice in 'tags'" },
+            new object[] { TestSkills.Skill("zap", "'spell', 'attack'", TestSkills.Projectile), "skill 'zap': 'tags' must include exactly one of 'attack' and 'spell'" },
+            new object[] { TestSkills.Skill("zap", "'projectile'", TestSkills.Projectile), "skill 'zap': 'tags' must include exactly one of 'attack' and 'spell'" },
+            new object[] { TestSkills.Skill("zap", "'spell'", null), "skill 'zap': 'delivery' must be an object" },
+            new object[] { TestSkills.Skill("zap", "'spell'", "'beam'"), "skill 'zap': 'delivery' must be an object" },
+            new object[] { TestSkills.Skill("zap", "'spell'", TestSkills.Projectile, weaponTags: "'axe'"), "skill 'zap': 'weapon_tags' are for attacks" },
+            new object[] { TestSkills.Skill("zap", "'attack'", TestSkills.Melee), "skill 'zap': missing 'weapon_tags'" },
+            new object[] { TestSkills.Skill("zap", "'attack'", TestSkills.Melee, weaponTags: ""), "skill 'zap': 'weapon_tags' must be a non-empty array of item tags" },
+            new object[] { TestSkills.Skill("zap", "'attack'", TestSkills.Melee, weaponTags: "'dagger'"), "skill 'zap': unknown item tag 'dagger' in 'weapon_tags'" },
+            new object[] { TestSkills.Skill("zap", "'spell'", TestSkills.Projectile, extra: ", 'stats': {}"), "skill 'zap': 'stats' must be an array of grants" },
+            new object[] { TestSkills.Skill("zap", "'spell'", TestSkills.Projectile, levels: null), "skill 'zap': 'levels' must be a non-empty array of level rows" },
+            new object[] { TestSkills.Skill("zap", "'spell'", TestSkills.Projectile, levels: "[]"), "skill 'zap': 'levels' must be a non-empty array of level rows" },
+        };
+
+        [TestCaseSource(nameof(BadSkills))]
         public void BadSkill_Fails(string entry, string expected)
         {
             var ex = LoadFails(F("skills/a.json", entry));
@@ -294,8 +278,8 @@ namespace Game.Core.Tests.Skills
         public void ReportsEveryErrorFromEveryFile()
         {
             var ex = LoadFails(
-                F("skills/a.json", "{'id': 'zap', 'tags': ['spell'], 'delivery': 'beam', 'levels': [{'level': 2, 'stats': []}]}"),
-                F("skills/b.json", "{'id': 'chop', 'tags': ['attack'], 'delivery': 'melee', 'levels': [{'level': 1, 'stats': []}]}"));
+                F("skills/a.json", TestSkills.Skill("zap", "'spell'", "'beam'", levels: "[{'level': 2, 'stats': []}]")),
+                F("skills/b.json", TestSkills.Skill("chop", "'attack'", TestSkills.Melee)));
 
             Assert.That(ex.Message, Does.StartWith("Skill data"));
             Assert.That(ex.Errors, Has.Count.EqualTo(3));

@@ -56,7 +56,12 @@ namespace Game.Core.Skills
         public TagSet Tags { get; }
 
         public SkillKind Kind { get; }
-        public SkillDelivery Delivery { get; }
+
+        /// <summary>Melee or projectile; the same as <see cref="Shape"/>'s type.</summary>
+        public SkillDelivery Delivery => Shape.Type;
+
+        /// <summary>How the skill reaches its targets: melee range and arc, or projectile speed, radius and distance.</summary>
+        public DeliveryShape Shape { get; }
 
         /// <summary>
         /// Attacks only: item tags (data/item_tags) of weapons that can use the skill; the main-hand weapon
@@ -72,14 +77,14 @@ namespace Game.Core.Skills
 
         public int MaxLevel => _levels.Length;
 
-        internal SkillDefinition(int index, string id, TagSet tags, SkillKind kind, SkillDelivery delivery, TagSet weaponTags,
+        internal SkillDefinition(int index, string id, TagSet tags, SkillKind kind, DeliveryShape shape, TagSet weaponTags,
                                  StatGrant[] constantGrants, SkillLevel[] levels)
         {
             Index = index;
             Id = id;
             Tags = tags;
             Kind = kind;
-            Delivery = delivery;
+            Shape = shape;
             WeaponTags = weaponTags;
             _constantGrants = constantGrants ?? Array.Empty<StatGrant>();
             _levels = levels ?? Array.Empty<SkillLevel>();

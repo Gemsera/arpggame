@@ -14,8 +14,8 @@ namespace Game.Core.Tests.Skills
         {
             ["tags"] = "{'tags': ['spell', 'projectile', 'fire']}",
             ["stats"] = "{'stats': [{'id': 'base_cast_time', 'kind': 'flat', 'stage': 'offence', 'decimals': 2, 'skill': true}]}",
-            ["skills"] = "{'skills': [{'id': 'bolt', 'tags': ['spell', 'projectile', 'fire'], 'delivery': 'projectile'," +
-                         " 'stats': [{'stat': 'base_cast_time', 'value': 1}], 'levels': [{'level': 1, 'stats': []}]}]}",
+            ["skills"] = TestSkills.File(
+                TestSkills.Spell("bolt", tags: "'spell', 'projectile', 'fire'", stats: "{'stat': 'base_cast_time', 'value': 1}")),
         };
 
         private GameData _data;

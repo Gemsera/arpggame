@@ -54,19 +54,17 @@ namespace Game.Core.Tests.Characters
             ["mods"] = "{'mods': [{'id': 'local_physical', 'sources': ['forge'], 'spawn': [{'tag': 'axe', 'weight': 1000}]," +
                        " 'tiers': [{'level': 1, 'grants': [{'stat': 'local_physical_damage', 'min': [5, 5], 'max': [10, 10]}]}]}]}",
             ["crafting"] = "{'temper': {'success': 1, 'fail': 0, 'drop': 0}}",
-            ["skills"] = "{'skills': [" +
-                "{'id': 'strike', 'tags': ['attack', 'melee', 'physical'], 'delivery': 'melee', 'weapon_tags': ['melee_weapon'], 'levels': [" +
-                "  {'level': 1, 'stats': [{'stat': 'damage_effectiveness', 'value': 150}]}," +
-                "  {'level': 2, 'stats': [{'stat': 'damage_effectiveness', 'value': 200}]}]}," +
-                "{'id': 'big_strike', 'tags': ['attack', 'melee', 'physical'], 'delivery': 'melee', 'weapon_tags': ['melee_weapon'], 'levels': [" +
-                "  {'level': 1, 'stats': [{'stat': 'damage_effectiveness', 'value': 200}]}]}," +
-                "{'id': 'fireball', 'tags': ['spell', 'projectile', 'fire'], 'delivery': 'projectile'," +
-                "  'stats': [{'stat': 'base_cast_time', 'value': 0.75}, {'stat': 'base_critical_chance', 'value': 6}]," +
-                "  'levels': [" +
-                "  {'level': 1, 'stats': [{'stat': 'skill_fire_damage', 'min': 10, 'max': 20}]}," +
-                "  {'level': 2, 'stats': [{'stat': 'skill_fire_damage', 'min': 20, 'max': 40}]}," +
-                "  {'level': 3, 'stats': [{'stat': 'skill_fire_damage', 'min': 30, 'max': 60}]}]}" +
-                "]}",
+            ["skills"] = TestSkills.File(
+                TestSkills.Attack("strike", levels: TestSkills.Levels(
+                    "{'stat': 'damage_effectiveness', 'value': 150}",
+                    "{'stat': 'damage_effectiveness', 'value': 200}")),
+                TestSkills.Attack("big_strike", levels: TestSkills.Levels("{'stat': 'damage_effectiveness', 'value': 200}")),
+                TestSkills.Spell("fireball", tags: "'spell', 'projectile', 'fire'",
+                    stats: "{'stat': 'base_cast_time', 'value': 0.75}, {'stat': 'base_critical_chance', 'value': 6}",
+                    levels: TestSkills.Levels(
+                        "{'stat': 'skill_fire_damage', 'min': 10, 'max': 20}",
+                        "{'stat': 'skill_fire_damage', 'min': 20, 'max': 40}",
+                        "{'stat': 'skill_fire_damage', 'min': 30, 'max': 60}"))),
         };
 
         private GameData _data;

@@ -10,13 +10,16 @@ namespace Game.Core.Skills
     /// Loads skills from files shaped like
     /// <code>
     /// { "skills": [
-    ///     { "id": "heavy_strike", "tags": ["attack", "melee", "physical"], "delivery": "melee",
+    ///     { "id": "heavy_strike", "tags": ["attack", "melee", "physical"],
+    ///       "delivery": { "type": "melee", "range": 1.8, "arc_degrees": 100 },
     ///       "weapon_tags": ["melee_weapon"],
     ///       "stats": [],
     ///       "levels": [ { "level": 1, "stats": [ { "stat": "damage_effectiveness", "value": 150 } ] } ] } ] }
     /// </code>
     /// "tags" are skill tags (data/tags) and must include exactly one of "attack" and "spell", which makes
-    /// the skill an attack or a spell. "delivery" is "melee" or "projectile". "weapon_tags" (attacks only,
+    /// the skill an attack or a spell. "delivery" is an object with a "type" and that type's numbers (world units and
+    /// seconds, each finite and above 0): melee has "range" and "arc_degrees" (at most 360); projectile has "speed",
+    /// "radius" and "max_distance". The other type's numbers are refused. "weapon_tags" (attacks only,
     /// required for them) are item tags; the weapon needs at least one. "stats" (optional) are constant
     /// stats; "levels" is the level table, numbered 1, 2, 3... in order, each row with its own "stats".
     /// Stats use the usual grant shapes; local stats are refused, skill stats are allowed, and a stat
@@ -31,6 +34,8 @@ namespace Game.Core.Skills
 
         private static readonly string[] SkillProperties = { "id", "tags", "delivery", "weapon_tags", "stats", "levels" };
         private static readonly string[] LevelProperties = { "level", "stats" };
+        private static readonly string[] MeleeProperties = { "type", "range", "arc_degrees" };
+        private static readonly string[] ProjectileProperties = { "type", "speed", "radius", "max_distance" };
 
         public static SkillRegistry Load(IEnumerable<DataFile> files, StatRegistry stats, TagRegistry skillTags, TagRegistry itemTags)
         {
@@ -68,7 +73,7 @@ namespace Game.Core.Skills
             for (int i = 0; i < skills.Length; i++)
             {
                 Parsed p = ctx.Parsed[i];
-                skills[i] = new SkillDefinition(i, p.Id, p.Tags, p.Kind, p.Delivery, p.WeaponTags, p.Constant, p.Levels);
+                skills[i] = new SkillDefinition(i, p.Id, p.Tags, p.Kind, p.Shape, p.WeaponTags, p.Constant, p.Levels);
             }
             return new SkillRegistry(skills);
         }
@@ -88,7 +93,7 @@ namespace Game.Core.Skills
             public string Id;
             public TagSet Tags;
             public SkillKind Kind;
-            public SkillDelivery Delivery;
+            public DeliveryShape Shape;
             public TagSet WeaponTags;
             public StatGrant[] Constant;
             public SkillLevel[] Levels;
@@ -152,7 +157,7 @@ namespace Game.Core.Skills
             string name = $"skill '{id ?? "?"}'";
             TagSet tags = ReadTags(obj, "tags", ctx.SkillTags, "skill tag", required: true, at, name, errors);
             SkillKind? kind = ReadKind(tags, !tags.IsEmpty, ctx.SkillTags, at, name, errors);
-            SkillDelivery delivery = ReadDelivery(obj, at, name, errors);
+            DeliveryShape shape = ReadDelivery(obj, source, at, name, errors);
 
             // Weapon tags are checked only once the kind is known; otherwise the tags error says it all.
             TagSet weaponTags = TagSet.Empty;
@@ -170,7 +175,7 @@ namespace Game.Core.Skills
             {
                 ctx.Parsed.Add(new Parsed
                 {
-                    Id = id, Tags = tags, Kind = kind.Value, Delivery = delivery, WeaponTags = weaponTags,
+                    Id = id, Tags = tags, Kind = kind.Value, Shape = shape, WeaponTags = weaponTags,
                     Constant = constant, Levels = levels,
                 });
             }
@@ -225,17 +230,72 @@ namespace Game.Core.Skills
             return null;
         }
 
-        private static SkillDelivery ReadDelivery(JObject obj, string at, string name, List<string> errors)
+        /// <summary>The delivery object: a type and exactly that type's numbers. A default shape (and errors) if it's bad.</summary>
+        private static DeliveryShape ReadDelivery(JObject obj, string source, string at, string name, List<string> errors)
         {
-            JToken t = obj["delivery"];
-            switch (t != null && t.Type == JTokenType.String ? (string)t : null)
+            if (!(obj["delivery"] is JObject delivery))
             {
-                case "melee": return SkillDelivery.Melee;
-                case "projectile": return SkillDelivery.Projectile;
-                default:
-                    errors.Add($"{at}: {name}: 'delivery' must be \"melee\" or \"projectile\".");
-                    return SkillDelivery.Melee;
+                errors.Add($"{at}: {name}: 'delivery' must be an object with a 'type' (\"melee\" or \"projectile\") and that type's numbers.");
+                return default;
             }
+
+            JToken typeToken = delivery["type"];
+            string type = typeToken != null && typeToken.Type == JTokenType.String ? (string)typeToken : null;
+            bool melee = type == "melee";
+            if (!melee && type != "projectile")
+            {
+                errors.Add($"{at}: {name}: 'delivery.type' must be \"melee\" or \"projectile\".");
+                return default;
+            }
+
+            string[] allowed = melee ? MeleeProperties : ProjectileProperties;
+            string[] other = melee ? ProjectileProperties : MeleeProperties;
+            int errorsBefore = errors.Count;
+            foreach (JProperty p in delivery.Properties())
+            {
+                if (Array.IndexOf(allowed, p.Name) >= 0)
+                    continue;
+                errors.Add(Array.IndexOf(other, p.Name) >= 0
+                    ? $"{DataJson.At(source, p)}: {name}: '{p.Name}' is for {(melee ? "projectile" : "melee")} delivery, not {type}."
+                    : $"{DataJson.At(source, p)}: unknown property '{p.Name}'.");
+            }
+
+            if (melee)
+            {
+                double range = DeliveryNumber(delivery, "range", at, name, errors);
+                double arc = DeliveryNumber(delivery, "arc_degrees", at, name, errors);
+                if (errors.Count > errorsBefore)
+                    return default;
+                if (!(arc <= 360.0))
+                {
+                    errors.Add($"{at}: {name}: 'delivery.arc_degrees' must be at most 360.");
+                    return default;
+                }
+                return DeliveryShape.Melee(range, arc);
+            }
+
+            double speed = DeliveryNumber(delivery, "speed", at, name, errors);
+            double radius = DeliveryNumber(delivery, "radius", at, name, errors);
+            double maxDistance = DeliveryNumber(delivery, "max_distance", at, name, errors);
+            return errors.Count > errorsBefore ? default : DeliveryShape.Projectile(speed, radius, maxDistance);
+        }
+
+        /// <summary>A required delivery number, finite and above 0; 0 (and an error) otherwise.</summary>
+        private static double DeliveryNumber(JObject delivery, string field, string at, string name, List<string> errors)
+        {
+            JToken t = delivery[field];
+            if (t == null || t.Type == JTokenType.Null)
+            {
+                errors.Add($"{at}: {name}: 'delivery' is missing '{field}'.");
+                return 0.0;
+            }
+            double value = t.Type == JTokenType.Integer || t.Type == JTokenType.Float ? (double)t : double.NaN;
+            if (!(value > 0.0) || double.IsInfinity(value))
+            {
+                errors.Add($"{at}: {name}: 'delivery.{field}' must be a finite number greater than 0.");
+                return 0.0;
+            }
+            return value;
         }
 
         private static SkillLevel[] ReadLevels(JObject obj, string source, string at, string name, StatGrant[] constant,

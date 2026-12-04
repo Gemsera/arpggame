@@ -34,8 +34,8 @@ namespace Game.Core.Tests.Data
         private const string ContainersJson =
             "{'containers': [{'id': 'equipment', 'stats': 'character', 'slots': [" +
             "{'id': 'amulet', 'accepts': ['amulet']}, {'id': 'ring_1', 'accepts': ['ring']}]}]}";
-        private const string SkillsJson =
-            "{'skills': [{'id': 'zap', 'tags': ['spell', 'projectile'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}]}";
+        private static readonly string SkillsJson =
+            TestSkills.File(TestSkills.Spell("zap"));
         private const string MonsterLevelsJson = "{'columns': ['life', 'damage'], 'levels': [{'level': 1, 'life': 1, 'damage': 1}]}";
         private const string MonsterBaseJson = "{'grants': [], 'rarities': {'normal': [], 'magic': [], 'rare': [], 'unique': [{'stat': 'life', 'value': 5}]}}";
         private const string MonstersJson = "{'monsters': [{'id': 'imp', 'stats': [{'stat': 'life', 'value': 10, 'scale': 'life'}], 'skills': [{'skill': 'zap', 'level': 1}]}]}";
@@ -338,7 +338,7 @@ namespace Game.Core.Tests.Data
         public void SkillErrors_StopBeforeModTags()
         {
             FakeFolders fake = Valid()
-                .With("skills", "bad.json", "{'skills': [{'id': 'bolt', 'tags': ['projectile'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}]}");
+                .With("skills", "bad.json", TestSkills.File(TestSkills.Spell("bolt", tags: "'projectile'")));
 
             var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
 

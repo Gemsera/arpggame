@@ -57,6 +57,12 @@ namespace Game.Core.Skills
         /// <summary>True for spells: they can't be evaded.</summary>
         public bool AlwaysHits { get; }
 
+        /// <summary>
+        /// How the skill reaches its targets in the world. The skill's shape from data for now; stats that change range,
+        /// arc or projectile speed will change it here, so the world always reads it from the compiled skill.
+        /// </summary>
+        public DeliveryShape Shape { get; }
+
         /// <summary>The compiled skill stats (everything the skill's collection compiled to); null when unusable.</summary>
         public CompiledStats Stats { get; }
 
@@ -77,6 +83,7 @@ namespace Game.Core.Skills
             UsesPerSecond = usesPerSecond;
             Accuracy = accuracy;
             AlwaysHits = alwaysHits;
+            Shape = skill.Shape;
             Stats = stats;
         }
 

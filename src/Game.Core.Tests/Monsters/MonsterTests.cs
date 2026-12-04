@@ -36,14 +36,11 @@ namespace Game.Core.Tests.Monsters
                 "{'id': 'base_cast_time', 'kind': 'flat', 'stage': 'offence', 'decimals': 2, 'skill': true}" +
                 "]}",
             ["item_tags"] = "{'tags': ['melee_weapon']}",
-            ["skills"] = "{'skills': [" +
-                "{'id': 'strike', 'tags': ['attack', 'melee', 'physical'], 'delivery': 'melee', 'weapon_tags': ['melee_weapon']," +
-                "  'stats': [{'stat': 'damage_effectiveness', 'value': 150}], 'levels': [{'level': 1, 'stats': []}]}," +
-                "{'id': 'bolt', 'tags': ['spell', 'projectile', 'fire'], 'delivery': 'projectile'," +
-                "  'stats': [{'stat': 'base_cast_time', 'value': 1}]," +
-                "  'levels': [{'level': 1, 'stats': [{'stat': 'skill_fire_damage', 'min': 10, 'max': 20}]}]}," +
-                "{'id': 'unused', 'tags': ['spell'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}" +
-                "]}",
+            ["skills"] = TestSkills.File(
+                TestSkills.Attack("strike", stats: "{'stat': 'damage_effectiveness', 'value': 150}"),
+                TestSkills.Spell("bolt", tags: "'spell', 'projectile', 'fire'", stats: "{'stat': 'base_cast_time', 'value': 1}",
+                    levels: TestSkills.Levels("{'stat': 'skill_fire_damage', 'min': 10, 'max': 20}")),
+                TestSkills.Spell("unused", tags: "'spell'")),
             ["monster_levels"] = "{'columns': ['life', 'damage', 'armour'], 'levels': [" +
                 "{'level': 1, 'life': 1, 'damage': 1, 'armour': 1}," +
                 "{'level': 2, 'life': 1.5, 'damage': 1.25, 'armour': 1.1}," +

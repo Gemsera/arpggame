@@ -39,12 +39,10 @@ namespace Game.Core.Tests.Monsters
                 "{'id': 'damage_effectiveness', 'kind': 'flat', 'stage': 'offence', 'skill': true}" +
                 "]}",
             ["item_tags"] = "{'tags': ['melee_weapon', 'bow']}",
-            ["skills"] = "{'skills': [" +
-                "{'id': 'strike', 'tags': ['attack', 'melee', 'physical'], 'delivery': 'melee', 'weapon_tags': ['melee_weapon'], 'levels': [" +
-                "  {'level': 1, 'stats': []}, {'level': 2, 'stats': []}, {'level': 3, 'stats': []}]}," +
-                "{'id': 'shot', 'tags': ['attack', 'projectile'], 'delivery': 'projectile', 'weapon_tags': ['bow'], 'levels': [{'level': 1, 'stats': []}]}," +
-                "{'id': 'bolt', 'tags': ['spell', 'projectile', 'fire'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}" +
-                "]}",
+            ["skills"] = TestSkills.File(
+                TestSkills.Attack("strike", levels: TestSkills.Levels("", "", "")),
+                TestSkills.Attack("shot", tags: "'attack', 'projectile'", weaponTags: "'bow'", delivery: TestSkills.Projectile),
+                TestSkills.Spell("bolt", tags: "'spell', 'projectile', 'fire'")),
         };
 
         private const string LevelsJson =

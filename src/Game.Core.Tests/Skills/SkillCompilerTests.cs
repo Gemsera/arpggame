@@ -65,19 +65,18 @@ namespace Game.Core.Tests.Skills
                      "'local_physical_damage': [10, 20], 'local_fire_damage': [4, 8], 'local_attack_speed': 1.5, 'local_critical_chance': 5"),
                 Base("short_bow", "bow", "'bow'",
                      "'local_physical_damage': [5, 10], 'local_attack_speed': 1.2, 'local_critical_chance': 5")) + "]}",
-            ["skills"] = "{'skills': [" +
-                "{'id': 'strike', 'tags': ['attack', 'melee', 'physical'], 'delivery': 'melee', 'weapon_tags': ['melee_weapon'], 'levels': [" +
-                "  {'level': 1, 'stats': [{'stat': 'damage_effectiveness', 'value': 150}]}," +
-                "  {'level': 2, 'stats': [{'stat': 'damage_effectiveness', 'value': 200}]}]}," +
-                "{'id': 'plain_strike', 'tags': ['attack', 'melee'], 'delivery': 'melee', 'weapon_tags': ['melee_weapon'], 'levels': [{'level': 1, 'stats': []}]}," +
-                "{'id': 'shot', 'tags': ['attack', 'projectile'], 'delivery': 'projectile', 'weapon_tags': ['bow'], 'levels': [{'level': 1, 'stats': []}]}," +
-                "{'id': 'fireball', 'tags': ['spell', 'projectile', 'fire'], 'delivery': 'projectile'," +
-                "  'stats': [{'stat': 'base_cast_time', 'value': 0.75}, {'stat': 'base_critical_chance', 'value': 6}, {'stat': 'damage_effectiveness', 'value': 200}]," +
-                "  'levels': [" +
-                "  {'level': 1, 'stats': [{'stat': 'skill_fire_damage', 'min': 10, 'max': 20}]}," +
-                "  {'level': 2, 'stats': [{'stat': 'skill_fire_damage', 'min': 10, 'max': 20}, " + addedFireGrant + "]}]}," +
-                "{'id': 'broken_spell', 'tags': ['spell'], 'delivery': 'projectile', 'levels': [{'level': 1, 'stats': []}]}" +
-                "]}",
+            ["skills"] = TestSkills.File(
+                TestSkills.Attack("strike", levels: TestSkills.Levels(
+                    "{'stat': 'damage_effectiveness', 'value': 150}",
+                    "{'stat': 'damage_effectiveness', 'value': 200}")),
+                TestSkills.Attack("plain_strike", tags: "'attack', 'melee'"),
+                TestSkills.Attack("shot", tags: "'attack', 'projectile'", weaponTags: "'bow'", delivery: TestSkills.Projectile),
+                TestSkills.Spell("fireball", tags: "'spell', 'projectile', 'fire'",
+                    stats: "{'stat': 'base_cast_time', 'value': 0.75}, {'stat': 'base_critical_chance', 'value': 6}, {'stat': 'damage_effectiveness', 'value': 200}",
+                    levels: TestSkills.Levels(
+                        "{'stat': 'skill_fire_damage', 'min': 10, 'max': 20}",
+                        "{'stat': 'skill_fire_damage', 'min': 10, 'max': 20}, " + addedFireGrant)),
+                TestSkills.Spell("broken_spell", tags: "'spell'")),
         };
 
         private GameData _data;
