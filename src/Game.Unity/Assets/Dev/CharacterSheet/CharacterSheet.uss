@@ -138,6 +138,11 @@
     margin-left: 4px;
 }
 
+/* A stat with a description in data: hover it to read the description. */
+.stat--described {
+    color: rgb(180, 205, 235);
+}
+
 .hint {
     color: rgb(150, 150, 150);
     -unity-font-style: italic;

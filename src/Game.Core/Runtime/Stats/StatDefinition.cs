@@ -94,9 +94,15 @@ namespace Game.Core.Stats
         /// </summary>
         public bool IsSkillStat { get; }
 
+        /// <summary>
+        /// Text documenting the stat for people (what 0 means, what it's for), or null. Shown by the dev sheet on hover
+        /// and later by a data editor; game rules never read it.
+        /// </summary>
+        public string Description { get; }
+
         internal StatDefinition(int index, string id, StatKind kind, StatStage stage, int[] targetIndices, TagSet requires,
                                 bool isLocal = false, int globalTargetIndex = NoTarget, int decimals = 0,
-                                bool isSkillStat = false, int? displayDecimals = null)
+                                bool isSkillStat = false, int? displayDecimals = null, string description = null)
         {
             Index = index;
             Id = id;
@@ -109,6 +115,7 @@ namespace Game.Core.Stats
             Decimals = decimals;
             IsSkillStat = isSkillStat;
             DisplayDecimals = displayDecimals ?? decimals;
+            Description = description;
         }
 
         public override string ToString() => Id;

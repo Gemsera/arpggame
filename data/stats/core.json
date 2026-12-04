@@ -56,7 +56,12 @@
       "stage": "defences",
       "target": "evasion_rating"
     },
-    { "id": "plate_strength", "kind": "flat", "stage": "defences" },
+    {
+      "id": "plate_strength",
+      "kind": "flat",
+      "stage": "defences",
+      "description": "The most one plate can absorb from a single hit."
+    },
     {
       "id": "plate_strength_increased_percent",
       "kind": "increased",
@@ -71,9 +76,25 @@
     { "id": "max_cold_resistance", "kind": "flat", "stage": "defences" },
     { "id": "max_lightning_resistance", "kind": "flat", "stage": "defences" },
     { "id": "max_chaos_resistance", "kind": "flat", "stage": "defences" },
-    { "id": "plate_count", "kind": "flat", "stage": "defences" },
-    { "id": "plate_absorb_percent", "kind": "flat", "stage": "defences" },
-    { "id": "plate_regrow_seconds", "kind": "flat", "stage": "defences", "decimals": 2 },
+    {
+      "id": "plate_count",
+      "kind": "flat",
+      "stage": "defences",
+      "description": "How many plates the character has. Rounded down to a whole number of plates."
+    },
+    {
+      "id": "plate_absorb_percent",
+      "kind": "flat",
+      "stage": "defences",
+      "description": "Share of each hit (after armour and resistances) the front plate absorbs, up to plate_strength, before it breaks. 0 to 100."
+    },
+    {
+      "id": "plate_regrow_seconds",
+      "kind": "flat",
+      "stage": "defences",
+      "decimals": 2,
+      "description": "Seconds for one broken plate to regrow; plates regrow one at a time. 0 means plates never regrow."
+    },
 
     { "id": "accuracy_rating", "kind": "flat", "stage": "offence" },
     {

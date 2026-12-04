@@ -29,6 +29,8 @@ namespace Game.Core.Stats
         public bool IsSkillStat { get; }
         /// <summary>Decimals shown when the value is displayed, or null (the stat's decimals).</summary>
         public int? DisplayDecimals { get; }
+        /// <summary>Text documenting the stat for people, or null. The game ignores it.</summary>
+        public string Description { get; }
         /// <summary>Where the record came from (file path), for error messages.</summary>
         public string Source { get; }
 
@@ -45,7 +47,7 @@ namespace Game.Core.Stats
         private StatRecord(string id, string kind, string stage, IReadOnlyList<string> targets,
                            IReadOnlyList<string> requires, string source,
                            bool isLocal = false, string globalTarget = null, int? decimals = null, bool isSkillStat = false,
-                           int? displayDecimals = null)
+                           int? displayDecimals = null, string description = null)
         {
             Id = id;
             Kind = kind;
@@ -58,18 +60,19 @@ namespace Game.Core.Stats
             Decimals = decimals;
             IsSkillStat = isSkillStat;
             DisplayDecimals = displayDecimals;
+            Description = description;
         }
 
         /// <summary>
         /// A record with any number of targets (e.g. increased elemental damage), optionally
-        /// local, with a global target, with decimals and display decimals, or a skill stat.
+        /// local, with a global target, with decimals and display decimals, a skill stat, or with a description.
         /// </summary>
         public static StatRecord WithTargets(string id, string kind, string stage, IReadOnlyList<string> targets,
                                              IReadOnlyList<string> requires, string source,
                                              bool isLocal = false, string globalTarget = null, int? decimals = null,
-                                             bool isSkillStat = false, int? displayDecimals = null)
+                                             bool isSkillStat = false, int? displayDecimals = null, string description = null)
             => new StatRecord(id, kind, stage, targets, requires, source, isLocal, globalTarget, decimals, isSkillStat,
-                              displayDecimals);
+                              displayDecimals, description);
 
         private static IReadOnlyList<string> ToList(string target)
             => string.IsNullOrEmpty(target) ? null : new[] { target };
@@ -185,7 +188,8 @@ namespace Game.Core.Stats
             var stats = new StatDefinition[ordered.Count];
             for (int i = 0; i < ordered.Count; i++)
                 stats[i] = new StatDefinition(i, ordered[i].Id, kinds[i].Value, stages[i].Value, targets[i], requires[i],
-                                              locals[i], globalTargets[i], decimals[i], skills[i], displayDecimals[i]);
+                                              locals[i], globalTargets[i], decimals[i], skills[i], displayDecimals[i],
+                                              ordered[i].Description);
             return new StatRegistry(stats);
         }
 

@@ -54,6 +54,7 @@ namespace Game.Unity.Dev
         // UI
         private VisualElement _errorPanel, _sheet;
         private Label _errorText, _status, _craftInfo;
+        private string _statusBeforeHover; // the status a stat hover replaced, restored when the pointer leaves
         private DropdownField _class, _monsterRarity;
         private IntegerField _level, _itemLevel, _lootSeed, _craftSeed;
         private Toggle _debugAttributes, _hideZeros;
@@ -549,6 +550,12 @@ namespace Game.Unity.Dev
 
         private void DrawStats()
         {
+            // The hovered line may be about to go; a removed element gets no pointer-leave, so restore now.
+            if (_statusBeforeHover != null)
+            {
+                _status.text = _statusBeforeHover;
+                _statusBeforeHover = null;
+            }
             _stats.Clear();
             CompiledStats compiled = _character.Stats;
 
@@ -576,8 +583,36 @@ namespace Game.Unity.Dev
                     shownStage = def.Stage;
                     _stats.Add(Heading(def.Stage.ToString()));
                 }
-                _stats.Add(Line(StatText.Line(compiled, def.Index), "stat"));
+                _stats.Add(StatLine(compiled, def));
             }
+        }
+
+        /// <summary>
+        /// One stat's line. A stat with a description gets a marker class, a tooltip, and shows the description in the
+        /// status line while hovered (runtime panels don't always draw tooltips).
+        /// </summary>
+        private Label StatLine(CompiledStats compiled, StatDefinition def)
+        {
+            Label label = Line(StatText.Line(compiled, def.Index), "stat");
+            if (def.Description == null)
+                return label;
+
+            label.AddToClassList("stat--described");
+            label.tooltip = def.Description;
+            string hover = $"{def.Id}: {def.Description}";
+            label.RegisterCallback<PointerEnterEvent>(_ =>
+            {
+                _statusBeforeHover ??= _status.text;
+                _status.text = hover;
+            });
+            label.RegisterCallback<PointerLeaveEvent>(_ =>
+            {
+                if (_statusBeforeHover == null)
+                    return;
+                _status.text = _statusBeforeHover;
+                _statusBeforeHover = null;
+            });
+            return label;
         }
 
         private void DrawLoot()
@@ -672,7 +707,11 @@ namespace Game.Unity.Dev
             return string.Join("; ", parts);
         }
 
-        private void SetStatus(string text) => _status.text = text;
+        private void SetStatus(string text)
+        {
+            _statusBeforeHover = null; // a real status replaces whatever a hover was showing
+            _status.text = text;
+        }
 
         private static Label Heading(string text)
         {

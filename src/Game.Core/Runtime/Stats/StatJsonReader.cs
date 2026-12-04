@@ -26,6 +26,8 @@ namespace Game.Core.Stats
     /// values are rounded down. "display_decimals" (a whole number, 0 to "decimals", default "decimals") is how
     /// many decimals displays show. "skill" (true or false, default false) marks a stat only skill data
     /// may grant, e.g. <c>{ "id": "damage_effectiveness", "kind": "flat", "stage": "offence", "skill": true }</c>.
+    /// "description" (optional, a non-empty string) documents the stat for people: the dev sheet shows it on hover,
+    /// and a data editor can later. The game ignores it.
     /// Each record's Source is "file:line", so builder errors point at the entry.
     /// </remarks>
     public static class StatJsonReader
@@ -110,6 +112,7 @@ namespace Game.Core.Stats
                     case "decimals":
                     case "skill":
                     case "display_decimals":
+                    case "description":
                         break;
                     default:
                         errors.Add($"{DataJson.At(source, p)}: unknown property '{p.Name}'.");
@@ -127,10 +130,13 @@ namespace Game.Core.Stats
             int? decimals = GetInt(obj, "decimals", at, errors);
             bool isSkillStat = GetBool(obj, "skill", at, errors);
             int? displayDecimals = GetInt(obj, "display_decimals", at, errors);
+            string description = GetString(obj, "description", false, at, errors);
+            if (description != null && description.Trim().Length == 0)
+                errors.Add($"{at}: 'description' must not be empty; leave it out instead.");
 
             return errors.Count == errorsBefore
                 ? StatRecord.WithTargets(id, kind, stage, targets, requires, at, isLocal, globalTarget, decimals, isSkillStat,
-                                         displayDecimals)
+                                         displayDecimals, description)
                 : null;
         }
 
