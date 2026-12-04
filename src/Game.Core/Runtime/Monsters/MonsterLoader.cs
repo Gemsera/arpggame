@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Game.Core.Combat;
 using Game.Core.Data;
 using Game.Core.Skills;
 using Game.Core.Stats;
@@ -16,7 +17,7 @@ namespace Game.Core.Monsters
     ///       "attack": { "weapon_tags": ["melee_weapon"], "damage": { "physical": [4, 7] },
     ///                   "attack_speed": 1.2, "critical_chance": 5 },
     ///       "skills": [ { "skill": "heavy_strike", "level": 1 } ],
-    ///       "aggro_radius": 12 } ] }
+    ///       "aggro_radius": 12, "gib_set": "flesh" } ] }
     /// </code>
     /// "stats" (optional) are grants; each may "scale" by a level table column. Local and skill stats are refused.
     /// "attack" (optional) is the base its attack skills use instead of a weapon: "weapon_tags" are the item tags it
@@ -25,7 +26,9 @@ namespace Game.Core.Monsters
     /// table's damage column. "skills" (optional) are skills at a level the skill has, each once; an attack skill
     /// needs an "attack" with one of the skill's weapon tags. "aggro_radius" (optional, world units, finite and above 0)
     /// is how close a player must come before the monster notices them; without it the monster never does (a training
-    /// dummy). How close it attacks from is its skill's reach, not a monster number.
+    /// dummy). How close it attacks from is its skill's reach, not a monster number. "gib_set" (optional) names one of
+    /// data/death_effects' gib sets, which picks the material burst it dies with; without it the monster uses the
+    /// default gib set (-1 when there's no death effect table).
     /// Monsters need a level table (data/monster_levels). Monsters are in ordinal id order. No files give an empty
     /// registry. Reports every error from every file at once.
     /// </summary>
@@ -33,12 +36,17 @@ namespace Game.Core.Monsters
     {
         private const string Domain = "Monster";
 
-        private static readonly string[] MonsterProperties = { "id", "stats", "attack", "skills", "aggro_radius" };
+        private static readonly string[] MonsterProperties = { "id", "stats", "attack", "skills", "aggro_radius", "gib_set" };
         private static readonly string[] AttackProperties = { "weapon_tags", "damage", "attack_speed", "critical_chance" };
         private static readonly string[] SkillProperties = { "skill", "level" };
 
+        /// <summary>Loads without death effects: a monster may not name a gib set, and gets -1.</summary>
         public static MonsterRegistry Load(IEnumerable<DataFile> files, StatRegistry stats, SkillRegistry skills,
                                            TagRegistry itemTags, MonsterLevelTable levels)
+            => Load(files, stats, skills, itemTags, levels, DeathEffectTable.Empty);
+
+        public static MonsterRegistry Load(IEnumerable<DataFile> files, StatRegistry stats, SkillRegistry skills,
+                                           TagRegistry itemTags, MonsterLevelTable levels, DeathEffectTable deathEffects)
         {
             if (files == null)
                 throw new ArgumentNullException(nameof(files));
@@ -50,6 +58,8 @@ namespace Game.Core.Monsters
                 throw new ArgumentNullException(nameof(itemTags));
             if (levels == null)
                 throw new ArgumentNullException(nameof(levels));
+            if (deathEffects == null)
+                throw new ArgumentNullException(nameof(deathEffects));
 
             // Sorted so "first defined in" for duplicates doesn't depend on input order.
             var sorted = new List<DataFile>(files);
@@ -61,6 +71,7 @@ namespace Game.Core.Monsters
                 Skills = skills,
                 ItemTags = itemTags,
                 Levels = levels,
+                DeathEffects = deathEffects,
                 Errors = new List<string>(),
                 Parsed = new List<Parsed>(),
                 FirstSource = new Dictionary<string, string>(StringComparer.Ordinal),
@@ -80,7 +91,7 @@ namespace Game.Core.Monsters
             for (int i = 0; i < monsters.Length; i++)
             {
                 Parsed p = ctx.Parsed[i];
-                monsters[i] = new MonsterDefinition(i, p.Id, p.Grants, p.Attack, p.Skills, p.AggroRadius);
+                monsters[i] = new MonsterDefinition(i, p.Id, p.Grants, p.Attack, p.Skills, p.AggroRadius, p.GibSet);
             }
             return new MonsterRegistry(monsters);
         }
@@ -91,6 +102,7 @@ namespace Game.Core.Monsters
             public SkillRegistry Skills;
             public TagRegistry ItemTags;
             public MonsterLevelTable Levels;
+            public DeathEffectTable DeathEffects;
             public List<string> Errors;
             public List<Parsed> Parsed;
             public Dictionary<string, string> FirstSource;
@@ -103,6 +115,7 @@ namespace Game.Core.Monsters
             public MonsterAttack Attack;
             public MonsterSkill[] Skills;
             public double AggroRadius;
+            public int GibSet;
         }
 
         private static void ReadFile(DataFile file, Context ctx)
@@ -172,9 +185,34 @@ namespace Game.Core.Monsters
 
             MonsterSkill[] skills = ReadSkills(obj["skills"], source, at, name, hasAttack, attack, ctx);
             double aggroRadius = ReadAggroRadius(obj["aggro_radius"], at, name, errors);
+            int gibSet = ReadGibSet(obj["gib_set"], at, name, ctx.DeathEffects, errors);
 
             if (errors.Count == errorsBefore)
-                ctx.Parsed.Add(new Parsed { Id = id, Grants = grants, Attack = attack, Skills = skills, AggroRadius = aggroRadius });
+                ctx.Parsed.Add(new Parsed { Id = id, Grants = grants, Attack = attack, Skills = skills, AggroRadius = aggroRadius, GibSet = gibSet });
+        }
+
+        /// <summary>Optional; the table's default when absent. Must name one of the table's gib sets.</summary>
+        private static int ReadGibSet(JToken t, string at, string name, DeathEffectTable table, List<string> errors)
+        {
+            if (t == null || t.Type == JTokenType.Null)
+                return table.DefaultGibSet;
+            if (t.Type != JTokenType.String)
+            {
+                errors.Add($"{at}: {name}: 'gib_set' must be a gib set id.");
+                return -1;
+            }
+            string id = (string)t;
+            if (table.IsEmpty)
+            {
+                errors.Add($"{at}: {name}: 'gib_set' is '{id}', but there's no death effect table (data/death_effects).");
+                return -1;
+            }
+            if (!table.TryGetGibSet(id, out int index))
+            {
+                errors.Add($"{at}: {name}: unknown gib set '{id}' (gib sets: {string.Join(", ", table.GibSets)}).");
+                return -1;
+            }
+            return index;
         }
 
         /// <summary>Optional; 0 when absent (never notices anyone), otherwise a finite number above 0.</summary>

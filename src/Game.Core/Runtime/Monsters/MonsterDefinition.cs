@@ -49,16 +49,23 @@ namespace Game.Core.Monsters
         /// <summary>True if the monster ever notices players.</summary>
         public bool Aggroes => AggroRadius > 0.0;
 
+        /// <summary>
+        /// Its gib set's index in <see cref="Game.Core.Combat.DeathEffectTable.GibSets"/> (flesh, bone...), which picks the
+        /// material burst it dies with; the table's default when data names none; -1 when there's no death effect table.
+        /// </summary>
+        public int GibSet { get; }
+
         public IReadOnlyList<MonsterSkill> Skills => _skills;
 
         internal MonsterDefinition(int index, string id, MonsterGrant[] grants, MonsterAttack attack, MonsterSkill[] skills,
-                                   double aggroRadius = 0.0)
+                                   double aggroRadius = 0.0, int gibSet = -1)
         {
             Index = index;
             Id = id;
             _grants = grants;
             Attack = attack;
             AggroRadius = aggroRadius;
+            GibSet = gibSet;
             _skills = skills;
         }
 

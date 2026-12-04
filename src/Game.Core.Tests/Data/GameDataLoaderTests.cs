@@ -39,6 +39,8 @@ namespace Game.Core.Tests.Data
         private const string MonsterLevelsJson = "{'columns': ['life', 'damage'], 'levels': [{'level': 1, 'life': 1, 'damage': 1}]}";
         private const string MonsterBaseJson = "{'grants': [], 'rarities': {'normal': [], 'magic': [], 'rare': [], 'unique': [{'stat': 'life', 'value': 5}]}}";
         private const string MonstersJson = "{'monsters': [{'id': 'imp', 'stats': [{'stat': 'life', 'value': 10, 'scale': 'life'}], 'skills': [{'skill': 'zap', 'level': 1}]}]}";
+        private const string DeathEffectsJson =
+            "{'gib_sets': ['flesh'], 'default_gib_set': 'flesh', 'bursts': [{'effect': 'burst_generic'}], 'overlays': [{'effect': 'none'}]}";
         private const string ModTags = "{'tags': ['life', 'defence']}";
         private const string ModCategories = "{'categories': {'life': 2}}";
         private const string Mods =
@@ -119,7 +121,7 @@ namespace Game.Core.Tests.Data
             Assert.That(fake.Reads, Is.EqualTo(new[]
             {
                 "tags", "stats", "characters", "character_classes", "item_tags", "inventory", "item_classes", "item_bases", "containers", "skills",
-                "monster_levels", "monster_base", "monsters", "mod_tags", "mod_categories", "mods", "drop_rates", "crafting", "combat",
+                "monster_levels", "monster_base", "death_effects", "monsters", "mod_tags", "mod_categories", "mods", "drop_rates", "crafting", "combat",
             }));
             Assert.That(data.Tags.Count, Is.EqualTo(2));
             Assert.That(data.ItemTags.All, Is.EqualTo(new[] { "jewellery", "ring" }));
@@ -512,6 +514,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.Mods.Count, Is.EqualTo(0));
             Assert.That(data.MonsterLevels.IsEmpty, Is.True);
             Assert.That(data.MonsterBase.Grants, Is.Empty);
+            Assert.That(data.DeathEffects.IsEmpty, Is.True);
             Assert.That(data.Monsters.Count, Is.EqualTo(0));
             Assert.That(data.DropRates.IsEmpty, Is.True);
             Assert.That(data.OrbSettings.IsEmpty, Is.True);
@@ -560,6 +563,7 @@ namespace Game.Core.Tests.Data
                 Write(root, "skills/core.json", SkillsJson);
                 Write(root, "monster_levels/core.json", MonsterLevelsJson);
                 Write(root, "monster_base/base.json", MonsterBaseJson);
+                Write(root, "death_effects/core.json", DeathEffectsJson);
                 Write(root, "monsters/core.json", MonstersJson);
                 Write(root, "mod_tags/core.json", ModTags);
                 Write(root, "mod_categories/core.json", ModCategories);
@@ -575,6 +579,7 @@ namespace Game.Core.Tests.Data
                 Assert.That(data.Containers.Count, Is.EqualTo(1));
                 Assert.That(data.Skills.Count, Is.EqualTo(1));
                 Assert.That(data.Monsters.Count, Is.EqualTo(1));
+                Assert.That(data.Monsters[0].GibSet, Is.EqualTo(data.DeathEffects.DefaultGibSet));
                 Assert.That(data.CombatRules.IsEmpty, Is.False);
                 Assert.That(data.CharacterClasses.Count, Is.EqualTo(2));
             }
@@ -611,6 +616,7 @@ namespace Game.Core.Tests.Data
             Assert.That(data.Skills.Count, Is.GreaterThan(0));
             Assert.That(data.MonsterLevels.IsEmpty, Is.False);
             Assert.That(data.Monsters.Count, Is.GreaterThan(0));
+            Assert.That(data.DeathEffects.IsEmpty, Is.False);
             Assert.That(data.ModTags.Count, Is.GreaterThan(0));
             Assert.That(data.ModCategories.Count, Is.GreaterThan(0));
             Assert.That(data.Mods.Count, Is.GreaterThan(0));

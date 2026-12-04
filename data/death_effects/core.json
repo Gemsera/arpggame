@@ -1,0 +1,16 @@
+{
+  "gib_sets": ["flesh", "bone", "chitin", "stone"],
+  "default_gib_set": "flesh",
+  "bursts": [
+    { "gib_set": "flesh", "effect": "burst_flesh_chunks" },
+    { "gib_set": "bone", "effect": "burst_bone_shards" },
+    { "gib_set": "stone", "effect": "burst_stone_rubble" },
+    { "effect": "burst_generic" }
+  ],
+  "overlays": [
+    { "damage_type": "fire", "effect": "overlay_embers" },
+    { "damage_type": "cold", "effect": "overlay_frost" },
+    { "damage_type": "lightning", "effect": "overlay_sparks" },
+    { "effect": "none" }
+  ]
+}

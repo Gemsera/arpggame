@@ -9,7 +9,8 @@
         { "stat": "movement_speed", "value": 3 }
       ],
       "skills": [{ "skill": "fireball", "level": 1 }],
-      "aggro_radius": 14
+      "aggro_radius": 14,
+      "gib_set": "flesh"
     },
     {
       "id": "zombie",
@@ -27,7 +28,8 @@
         "critical_chance": 5
       },
       "skills": [{ "skill": "heavy_strike", "level": 1 }],
-      "aggro_radius": 10
+      "aggro_radius": 10,
+      "gib_set": "flesh"
     }
   ]
 }

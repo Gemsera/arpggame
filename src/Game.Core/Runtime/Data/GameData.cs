@@ -59,6 +59,9 @@ namespace Game.Core.Data
         /// <summary>Grants every monster gets, and grants by monster rarity.</summary>
         public MonsterBase MonsterBase { get; }
 
+        /// <summary>Death effects: the material burst by gib set and the overlay by damage type. The client resolves deaths.</summary>
+        public DeathEffectTable DeathEffects { get; }
+
         /// <summary>Monster types (zombie, cultist...) with their grants, attack base and skills.</summary>
         public MonsterRegistry Monsters { get; }
 
@@ -84,7 +87,8 @@ namespace Game.Core.Data
                           CharacterClassRegistry characterClasses,
                           TagRegistry itemTags, ItemTagSkillTags itemTagSkillTags, InventorySettings inventory, ItemClassRegistry itemClasses,
                           ItemBaseRegistry itemBases, ContainerRegistry containers, SkillRegistry skills,
-                          MonsterLevelTable monsterLevels, MonsterBase monsterBase, MonsterRegistry monsters,
+                          MonsterLevelTable monsterLevels, MonsterBase monsterBase, DeathEffectTable deathEffects,
+                          MonsterRegistry monsters,
                           TagRegistry modTags, ModCategoryRegistry modCategories, ModRegistry mods,
                           DropRates dropRates, OrbSettings orbSettings, CombatRules combatRules)
         {
@@ -101,6 +105,7 @@ namespace Game.Core.Data
             Skills = skills;
             MonsterLevels = monsterLevels;
             MonsterBase = monsterBase;
+            DeathEffects = deathEffects;
             Monsters = monsters;
             ModTags = modTags;
             ModCategories = modCategories;
@@ -145,8 +150,9 @@ namespace Game.Core.Data
     /// property stats against the stats), item bases (checked against classes, item tags, stats
     /// and the inventory grid), containers (slots checked against item classes and item tags),
     /// skills (tags, weapon tags and level-table stats checked against tags, item tags and stats),
-    /// the monster level table, the monster base (grants checked against the stats and level columns),
-    /// monsters (grants, attack weapon tags and skills checked against stats, level columns, item tags and skills),
+    /// the monster level table, the monster base (grants checked against the stats and level columns), death effects,
+    /// monsters (grants, attack weapon tags, skills and gib sets checked against stats, level columns, item tags, skills
+    /// and death effects),
     /// mod tags, mod categories, mods (checked against all of the above), drop rates, orb settings, then combat rules.
     /// The single entry point for the game, server, tools and tests.
     /// </summary>
@@ -169,6 +175,7 @@ namespace Game.Core.Data
         public const string SkillsFolder = "skills";
         public const string MonsterLevelsFolder = "monster_levels";
         public const string MonsterBaseFolder = "monster_base";
+        public const string DeathEffectsFolder = "death_effects";
         public const string MonstersFolder = "monsters";
         public const string ModTagsFolder = "mod_tags";
         public const string ModCategoriesFolder = "mod_categories";
@@ -199,7 +206,9 @@ namespace Game.Core.Data
             SkillRegistry skills = SkillLoader.Load(Read(readFolder, SkillsFolder), stats, tags, itemTags);
             MonsterLevelTable monsterLevels = MonsterLevelTableLoader.Load(Read(readFolder, MonsterLevelsFolder));
             MonsterBase monsterBase = MonsterBaseLoader.Load(Read(readFolder, MonsterBaseFolder), stats, monsterLevels);
-            MonsterRegistry monsters = MonsterLoader.Load(Read(readFolder, MonstersFolder), stats, skills, itemTags, monsterLevels);
+            DeathEffectTable deathEffects = DeathEffectsLoader.Load(Read(readFolder, DeathEffectsFolder));
+            MonsterRegistry monsters = MonsterLoader.Load(Read(readFolder, MonstersFolder), stats, skills, itemTags, monsterLevels,
+                                                          deathEffects);
             TagRegistry modTags = TagDataLoader.Load(Read(readFolder, ModTagsFolder), "Mod tag");
             ModCategoryRegistry modCategories = ModCategoryLoader.Load(Read(readFolder, ModCategoriesFolder));
             ModRegistry mods = ModLoader.Load(Read(readFolder, ModsFolder), modTags, modCategories, itemTags, stats);
@@ -207,7 +216,7 @@ namespace Game.Core.Data
             OrbSettings orbSettings = OrbSettingsLoader.Load(Read(readFolder, CraftingFolder));
             CombatRules combatRules = CombatRulesLoader.Load(Read(readFolder, CombatFolder));
             return new GameData(tags, stats, characterBase, characterClasses, itemTags, itemTagSkillTags, inventory, itemClasses, itemBases, containers, skills,
-                                monsterLevels, monsterBase, monsters, modTags, modCategories, mods, dropRates, orbSettings, combatRules);
+                                monsterLevels, monsterBase, deathEffects, monsters, modTags, modCategories, mods, dropRates, orbSettings, combatRules);
         }
 
         /// <summary>Loads from a data folder on disk (tests, tools, server, desktop builds).</summary>
