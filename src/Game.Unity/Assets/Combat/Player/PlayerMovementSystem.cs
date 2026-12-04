@@ -8,7 +8,7 @@ using Unity.Transforms;
 namespace Game.Combat
 {
     /// <summary>
-    /// Moves players by their <see cref="PlayerInput"/> at their <see cref="MoveSpeed"/>, on the ground plane, and turns
+    /// Moves players by their <see cref="PlayerCommand"/> at their <see cref="MoveSpeed"/>, on the ground plane, and turns
     /// them to face where they move. Runs in the predicted simulation on both sides: the server computes the real
     /// movement, the owning client predicts it (and re-runs it after rollbacks), both through
     /// <see cref="GroundMotion.Step"/>. A player using a skill doesn't move (<see cref="SkillUseSystem"/> runs first and
@@ -29,7 +29,7 @@ namespace Game.Combat
         {
             float deltaTime = SystemAPI.Time.DeltaTime;
             foreach (var (transform, input, speed, use) in SystemAPI
-                         .Query<RefRW<LocalTransform>, RefRO<PlayerInput>, RefRO<MoveSpeed>, RefRO<SkillUse>>()
+                         .Query<RefRW<LocalTransform>, RefRO<PlayerCommand>, RefRO<MoveSpeed>, RefRO<SkillUse>>()
                          .WithAll<Simulate, Player>())
             {
                 if (use.ValueRO.IsBusy)

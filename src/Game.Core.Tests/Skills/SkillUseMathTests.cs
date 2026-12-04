@@ -148,7 +148,7 @@ namespace Game.Core.Tests.Skills
         }
 
         [Test]
-        public void Holding_StartsTheNextUseAfterTheCurrentOneEnds()
+        public void TryStartAndAdvance_Holding_StartsTheNextUseAfterTheCurrentOneEnds()
         {
             var state = new SkillUseState();
             int uses = 0, releases = 0;
@@ -162,6 +162,130 @@ namespace Game.Core.Tests.Skills
 
             Assert.That(uses, Is.EqualTo(5));
             Assert.That(releases, Is.EqualTo(5));
+        }
+
+        // --- ticking: held uses chain without a gap ---
+
+        /// <summary>Holds the skill for <paramref name="ticks"/> ticks; returns the releases and when the last one happened.</summary>
+        private static int Hold(float useTime, float releaseFraction, float deltaTime, int ticks, out double lastReleaseTime)
+        {
+            var state = new SkillUseState();
+            int releases = 0;
+            lastReleaseTime = 0.0;
+            for (int tick = 1; tick <= ticks; tick++)
+            {
+                SkillUseTick t = SkillUseMath.Tick(ref state, true, Aim, useTime, releaseFraction, deltaTime);
+                if (t.Releases > 0)
+                {
+                    releases += t.Releases;
+                    lastReleaseTime = tick * (double)deltaTime;
+                }
+            }
+            return releases;
+        }
+
+        [TestCase(7.0)]
+        [TestCase(10.0)]
+        [TestCase(12.0)]
+        [TestCase(23.5)]
+        [TestCase(45.0)]
+        public void HeldUses_TakeNOverUsesPerSecond_AtAnyTickRate(double usesPerSecond)
+        {
+            const float deltaTime = 1f / 60f;
+            const int ticks = 60 * 60; // a minute
+            float useTime = SkillUseMath.UseTime(usesPerSecond);
+
+            int uses = Hold(useTime, 1f, deltaTime, ticks, out double lastReleaseTime); // release = end of each use
+
+            double seconds = ticks * (double)deltaTime;
+            Assert.That(uses, Is.InRange((int)Math.Floor(seconds * usesPerSecond) - 1, (int)Math.Floor(seconds * usesPerSecond)));
+            // The Nth use ends at N / uses per second, give or take the tick it falls in.
+            Assert.That(lastReleaseTime, Is.EqualTo(uses / usesPerSecond).Within(deltaTime + 1e-4));
+        }
+
+        [Test]
+        public void HeldUses_FasterThanTheTick_ReleaseSeveralTimesPerTick()
+        {
+            const float deltaTime = 1f / 60f;
+            var state = new SkillUseState();
+
+            SkillUseTick tick = SkillUseMath.Tick(ref state, true, Aim, 0.005f, 0.5f, deltaTime); // 200 uses per second
+
+            Assert.That(tick.Started, Is.InRange(3, 4));
+            Assert.That(tick.Releases, Is.InRange(3, 4));
+            Assert.That(Hold(0.005f, 0.5f, deltaTime, 60, out _), Is.InRange(199, 201));
+        }
+
+        [Test]
+        public void HeldUses_AbsurdlyFast_AreCappedPerTick()
+        {
+            var state = new SkillUseState();
+
+            SkillUseTick tick = SkillUseMath.Tick(ref state, true, Aim, 1e-6f, 0.5f, 1f / 60f);
+
+            Assert.That(tick.Started, Is.EqualTo(SkillUseMath.MaxUsesPerTick));
+        }
+
+        [Test]
+        public void Tick_ReleasedUse_CarriesItsLeftoverIntoTheNext()
+        {
+            var state = new SkillUseState();
+            SkillUseMath.Tick(ref state, true, Aim, 0.25f, 1f, 0.2f); // 0.05 left
+
+            SkillUseTick tick = SkillUseMath.Tick(ref state, true, Aim, 0.25f, 1f, 0.2f); // ends after 0.05, next gets 0.15
+
+            Assert.That(tick.Releases, Is.EqualTo(1));
+            Assert.That(tick.Started, Is.EqualTo(1));
+            Assert.That(state.Remaining, Is.EqualTo(0.1f).Within(1e-6f));
+        }
+
+        [Test]
+        public void Tick_LetGo_FinishesTheCurrentUse_ButStartsNoNewOne()
+        {
+            var state = new SkillUseState();
+            SkillUseMath.Tick(ref state, true, Aim, 0.25f, 1f, 0.2f);
+
+            SkillUseTick tick = SkillUseMath.Tick(ref state, false, Aim, 0.25f, 1f, 0.2f);
+
+            Assert.That(tick.Releases, Is.EqualTo(1));
+            Assert.That(tick.Started, Is.EqualTo(0));
+            Assert.That(state.IsBusy, Is.False);
+        }
+
+        [Test]
+        public void Tick_NotWanted_OrNoUseTime_OrBadDeltaTime_DoesNothing()
+        {
+            var state = new SkillUseState();
+
+            Assert.That(SkillUseMath.Tick(ref state, false, Aim, 0.5f, 0.5f, 0.1f).Started, Is.EqualTo(0));
+            Assert.That(SkillUseMath.Tick(ref state, true, Aim, 0f, 0.5f, 0.1f).Started, Is.EqualTo(0));
+            Assert.That(SkillUseMath.Tick(ref state, true, Aim, 0.5f, 0.5f, 0f).Started, Is.EqualTo(0));
+            Assert.That(SkillUseMath.Tick(ref state, true, Aim, 0.5f, 0.5f, float.NaN).Started, Is.EqualTo(0));
+            Assert.That(state.IsBusy, Is.False);
+        }
+
+        [Test]
+        public void Tick_StartedUse_LocksTheAim()
+        {
+            var state = new SkillUseState();
+
+            SkillUseMath.Tick(ref state, true, Aim, 0.5f, 0.5f, 0.1f);
+            SkillUseMath.Tick(ref state, true, new GroundVector(9, 9), 0.5f, 0.5f, 0.1f);
+
+            Assert.That(state.Aim, Is.EqualTo(Aim));
+        }
+
+        [Test]
+        public void Advance_Finishing_ReportsTheLeftover()
+        {
+            var state = new SkillUseState();
+            SkillUseMath.TryStart(ref state, true, Aim, 0.3f);
+
+            SkillUseStep step = SkillUseMath.Advance(ref state, 0.5f, 0.5f);
+
+            Assert.That(step.Finished, Is.True);
+            Assert.That(step.Leftover, Is.EqualTo(0.2f).Within(1e-6f));
+            Assert.That(SkillUseMath.Advance(ref state, 0.5f, 0.1f).Leftover, Is.EqualTo(0f));
         }
 
         [Test]

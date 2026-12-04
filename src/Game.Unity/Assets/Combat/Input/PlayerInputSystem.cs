@@ -8,8 +8,8 @@ using UnityEngine.InputSystem;
 namespace Game.Combat
 {
     /// <summary>
-    /// Client: reads the Input System's project-wide actions and writes them as intents on the local player's ghost
-    /// (<see cref="PlayerInput"/>). Player/Move (WASD, arrows, a stick) becomes a camera-relative direction. Holding
+    /// Client: reads the Input System's project-wide actions and writes them as a <see cref="PlayerCommand"/> on the
+    /// local player's ghost. Player/Move (WASD, arrows, a stick) becomes a camera-relative direction. Holding
     /// Player/Attack (left mouse button, a gamepad button) asks to use the skill, aimed at the ground point under the
     /// mouse; without a mouse, or when the mouse ray misses the ground, the aim is a little ahead of where the player
     /// faces. The only place raw input is read; netcode sends the intents to the server.
@@ -52,14 +52,14 @@ namespace Game.Combat
             if (camera == null)
                 camera = Camera.main;
 
-            PlayerInput input = MoveInputMath.FromStick(stick, yaw);
-            input.UseSkill = useSkill;
+            PlayerCommand command = MoveInputMath.FromStick(stick, yaw);
+            command.UseSkill = useSkill;
 
-            foreach (var (playerInput, transform) in SystemAPI.Query<RefRW<PlayerInput>, RefRO<LocalTransform>>()
+            foreach (var (playerCommand, transform) in SystemAPI.Query<RefRW<PlayerCommand>, RefRO<LocalTransform>>()
                          .WithAll<GhostOwnerIsLocal, Player>())
             {
-                input.AimPoint = AimPoint(camera, transform.ValueRO);
-                playerInput.ValueRW = input;
+                command.AimPoint = AimPoint(camera, transform.ValueRO);
+                playerCommand.ValueRW = command;
             }
         }
 

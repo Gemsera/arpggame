@@ -39,22 +39,27 @@ namespace Game.Combat
             foreach (var (use, timing, transform, entity) in SystemAPI
                          .Query<RefRW<SkillUse>, RefRO<SkillTiming>, RefRO<LocalTransform>>().WithEntityAccess())
             {
-                if (!use.ValueRO.ReleasedThisTick)
+                int releases = use.ValueRO.ReleasesThisTick;
+                if (releases == 0)
                     continue;
-                use.ValueRW.ReleasedThisTick = false;
+                use.ValueRW.ReleasesThisTick = 0;
 
                 float3 position = transform.ValueRO.Position;
                 float2 direction = AimDirection(position, use.ValueRO.Aim, transform.ValueRO.Rotation);
 
-                if (timing.ValueRO.Delivery == SkillDelivery.Melee && drawArcs)
-                    DrawArc(position, direction, timing.ValueRO.MeleeRange, timing.ValueRO.MeleeArcDegrees, arcSeconds);
-
-                if (log)
+                // Several releases in one tick (a skill faster than the tick) all share this tick's aim.
+                for (int i = 0; i < releases; i++)
                 {
-                    float2 aim = use.ValueRO.Aim;
-                    Debug.Log($"[Combat] Server: {Describe(entity)} released {SkillName(data, timing.ValueRO.SkillIndex)} " +
-                              $"toward ({aim.x.ToString("0.0", CultureInfo.InvariantCulture)}, " +
-                              $"{aim.y.ToString("0.0", CultureInfo.InvariantCulture)}).");
+                    if (timing.ValueRO.Delivery == SkillDelivery.Melee && drawArcs)
+                        DrawArc(position, direction, timing.ValueRO.MeleeRange, timing.ValueRO.MeleeArcDegrees, arcSeconds);
+
+                    if (log)
+                    {
+                        float2 aim = use.ValueRO.Aim;
+                        Debug.Log($"[Combat] Server: {Describe(entity)} released {SkillName(data, timing.ValueRO.SkillIndex)} " +
+                                  $"toward ({aim.x.ToString("0.0", CultureInfo.InvariantCulture)}, " +
+                                  $"{aim.y.ToString("0.0", CultureInfo.InvariantCulture)}).");
+                    }
                 }
             }
         }

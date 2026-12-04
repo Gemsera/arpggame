@@ -16,7 +16,7 @@ namespace Game.Combat
             {
                 Entity entity = GetEntity(TransformUsageFlags.Dynamic);
                 AddComponent<Player>(entity);
-                AddComponent<PlayerInput>(entity);
+                AddComponent<PlayerCommand>(entity);
                 AddComponent(entity, new MoveSpeed { Value = 0f });
                 AddComponent(entity, SkillTiming.None);
                 AddComponent(entity, new SkillUse());

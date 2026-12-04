@@ -77,10 +77,11 @@ namespace Game.Combat
         [GhostField] public float2 Aim;
 
         /// <summary>
-        /// Server only, not replicated: the use released this tick. Set by <see cref="SkillUseSystem"/>, handled and
-        /// cleared by <see cref="SkillReleaseSystem"/> in the same tick.
+        /// Server only, not replicated: how many uses released this tick (more than one only for skills faster than the
+        /// tick). Set by <see cref="SkillUseSystem"/>, handled and cleared by <see cref="SkillReleaseSystem"/> in the
+        /// same tick.
         /// </summary>
-        public bool ReleasedThisTick;
+        public byte ReleasesThisTick;
 
         public bool IsBusy => Remaining > 0f;
 

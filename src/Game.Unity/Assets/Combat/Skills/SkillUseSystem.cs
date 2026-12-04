@@ -11,9 +11,9 @@ namespace Game.Combat
     /// Starts and counts down skill uses, in the predicted simulation: the owning client predicts its player's uses
     /// (and re-runs them after rollbacks), the server runs everyone's. A use starts when it's wanted (the player holds
     /// the skill button; a monster's AI asked), nothing is in progress and the skill can be used; the entity turns to
-    /// the locked aim point. The release moment is only marked here, on the server
-    /// (<see cref="SkillUse.ReleasedThisTick"/>), and <see cref="SkillReleaseSystem"/> acts on it, so it happens exactly
-    /// once. Movement waits while a use is in progress (<see cref="PlayerMovementSystem"/>,
+    /// the locked aim point. Held uses chain without a gap (<see cref="SkillUseMath.Tick"/>). Releases are only counted
+    /// here, on the server (<see cref="SkillUse.ReleasesThisTick"/>), and <see cref="SkillReleaseSystem"/> acts on them,
+    /// so each happens exactly once. Movement waits while a use is in progress (<see cref="PlayerMovementSystem"/>,
     /// <see cref="MonsterMovementSystem"/>).
     /// </summary>
     [BurstCompile]
@@ -34,7 +34,7 @@ namespace Game.Combat
             bool isServer = state.WorldUnmanaged.IsServer();
 
             foreach (var (use, timing, input, transform) in SystemAPI
-                         .Query<RefRW<SkillUse>, RefRO<SkillTiming>, RefRO<PlayerInput>, RefRW<LocalTransform>>()
+                         .Query<RefRW<SkillUse>, RefRO<SkillTiming>, RefRO<PlayerCommand>, RefRW<LocalTransform>>()
                          .WithAll<Simulate, Player>())
             {
                 Step(ref use.ValueRW, timing.ValueRO, input.ValueRO.UseSkill, input.ValueRO.AimPoint,
@@ -56,12 +56,13 @@ namespace Game.Combat
                                  ref LocalTransform transform, float deltaTime, bool isServer)
         {
             SkillUseState s = use.ToState();
-            if (SkillUseMath.TryStart(ref s, wants, GroundConvert.ToGround(aim), timing.UseTime))
+            SkillUseTick tick = SkillUseMath.Tick(ref s, wants, GroundConvert.ToGround(aim), timing.UseTime,
+                                                  timing.ReleaseFraction, deltaTime);
+            if (tick.Started > 0)
                 transform.Rotation = FacingMath.Toward(transform.Rotation, transform.Position, aim);
 
-            SkillUseStep step = SkillUseMath.Advance(ref s, timing.ReleaseFraction, deltaTime);
             use.SetState(s);
-            use.ReleasedThisTick = isServer && step.Released;
+            use.ReleasesThisTick = isServer ? (byte)math.min(tick.Releases, byte.MaxValue) : (byte)0;
         }
     }
 }
