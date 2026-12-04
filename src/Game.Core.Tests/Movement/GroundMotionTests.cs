@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Game.Core.Combat;
 using Game.Core.Data;
+using Game.Core.Loot;
 using Game.Core.Monsters;
 using Game.Core.Movement;
 using Game.Core.Stats;
