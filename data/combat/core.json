@@ -1,5 +1,6 @@
 {
   "hit_chance": { "min": 5, "max": 100, "accuracy_factor": 1.25, "evasion_factor": 0.2, "evasion_exponent": 0.9 },
   "armour": { "damage_factor": 5, "max_reduction": 90 },
-  "resistance": { "floor": -200 }
+  "resistance": { "floor": -200 },
+  "monster_ai": { "deaggro_multiplier": 2, "approach_fraction": 0.9 }
 }

@@ -7,7 +7,8 @@ namespace Game.Core.Combat
 {
     /// <summary>
     /// The tuning numbers of hit resolution, from data: the accuracy-against-evasion curve and its limits, the armour
-    /// curve and its cap, and the resistance floor. Blittable, so pure hit code can take it by <c>in</c>.
+    /// curve and its cap, and the resistance floor; plus the shared monster AI numbers (<see cref="MonsterAI"/>).
+    /// Blittable, so pure hit code can take it by <c>in</c>.
     /// </summary>
     /// <remarks>
     /// Hit chance (percent) = accuracy × <see cref="AccuracyFactor"/> × 100 / (accuracy + (evasion ×
@@ -37,12 +38,19 @@ namespace Game.Core.Combat
         /// <summary>The lowest any resistance can go, in percent; 0 or below.</summary>
         public double ResistanceFloor { get; }
 
+        /// <summary>
+        /// Monster AI numbers shared by every monster (the default leash, how close monsters approach). Always set when
+        /// loaded from data; empty when the rules were built in code without them.
+        /// </summary>
+        public MonsterAIRules MonsterAI { get; }
+
         /// <summary>True for <c>default(CombatRules)</c>: no combat file was loaded.</summary>
         public bool IsEmpty => !(AccuracyFactor > 0.0);
 
         /// <summary>Throws for out-of-range values (see each property).</summary>
         public CombatRules(double hitChanceMin, double hitChanceMax, double accuracyFactor, double evasionFactor,
-                           double evasionExponent, double armourDamageFactor, double armourMaxReduction, double resistanceFloor)
+                           double evasionExponent, double armourDamageFactor, double armourMaxReduction, double resistanceFloor,
+                           MonsterAIRules monsterAI = default)
         {
             string error = Check(hitChanceMin, hitChanceMax, accuracyFactor, evasionFactor, evasionExponent,
                                  armourDamageFactor, armourMaxReduction, resistanceFloor);
@@ -57,6 +65,7 @@ namespace Game.Core.Combat
             ArmourDamageFactor = armourDamageFactor;
             ArmourMaxReduction = armourMaxReduction;
             ResistanceFloor = resistanceFloor;
+            MonsterAI = monsterAI;
         }
 
         /// <summary>Null if the values are usable, otherwise what's wrong with the first bad one.</summary>
@@ -89,11 +98,54 @@ namespace Game.Core.Combat
     }
 
     /// <summary>
+    /// Monster AI numbers shared by every monster, from the combat rules file's "monster_ai" section. Blittable.
+    /// </summary>
+    /// <remarks>
+    /// A monster drops its target once the target is farther than its leash: its own "deaggro_radius" from monster data,
+    /// or else its aggro radius × <see cref="DeaggroMultiplier"/>. A chasing monster stops at its skill's reach ×
+    /// <see cref="ApproachFraction"/>, a little inside the reach, so the in-range check stays true while it stands still.
+    /// The numbers are placeholders.
+    /// </remarks>
+    public readonly struct MonsterAIRules
+    {
+        /// <summary>The default leash as a multiple of the aggro radius; 1 or more, so a leash is never shorter than the aggro radius.</summary>
+        public double DeaggroMultiplier { get; }
+
+        /// <summary>Where a chasing monster stops, as a fraction of its reach: above 0, at most 1.</summary>
+        public double ApproachFraction { get; }
+
+        /// <summary>True for <c>default(MonsterAIRules)</c>.</summary>
+        public bool IsEmpty => !(DeaggroMultiplier > 0.0);
+
+        /// <summary>Throws for out-of-range values (see each property).</summary>
+        public MonsterAIRules(double deaggroMultiplier, double approachFraction)
+        {
+            string error = Check(deaggroMultiplier, approachFraction);
+            if (error != null)
+                throw new ArgumentException(error);
+
+            DeaggroMultiplier = deaggroMultiplier;
+            ApproachFraction = approachFraction;
+        }
+
+        /// <summary>Null if the values are usable, otherwise what's wrong with the first bad one.</summary>
+        internal static string Check(double deaggroMultiplier, double approachFraction)
+        {
+            if (!(deaggroMultiplier >= 1.0) || double.IsInfinity(deaggroMultiplier))
+                return $"Deaggro multiplier must be a finite number 1 or more (a leash is never shorter than the aggro radius); got {deaggroMultiplier}.";
+            if (!(approachFraction > 0.0 && approachFraction <= 1.0))
+                return $"Approach fraction must be above 0 and at most 1; got {approachFraction}.";
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Loads <see cref="CombatRules"/> from the one file in the combat folder:
     /// <code>
     /// { "hit_chance": { "min": 5, "max": 100, "accuracy_factor": 1.25, "evasion_factor": 0.2, "evasion_exponent": 0.9 },
     ///   "armour": { "damage_factor": 5, "max_reduction": 90 },
-    ///   "resistance": { "floor": -200 } }
+    ///   "resistance": { "floor": -200 },
+    ///   "monster_ai": { "deaggro_multiplier": 2, "approach_fraction": 0.9 } }
     /// </code>
     /// Every key is required. No file gives empty rules (<see cref="CombatRules.IsEmpty"/>); more than one is an error.
     /// Reports every error at once.
@@ -102,10 +154,11 @@ namespace Game.Core.Combat
     {
         private const string Domain = "Combat rules";
 
-        private static readonly string[] RootProperties = { "hit_chance", "armour", "resistance" };
+        private static readonly string[] RootProperties = { "hit_chance", "armour", "resistance", "monster_ai" };
         private static readonly string[] HitChanceProperties = { "min", "max", "accuracy_factor", "evasion_factor", "evasion_exponent" };
         private static readonly string[] ArmourProperties = { "damage_factor", "max_reduction" };
         private static readonly string[] ResistanceProperties = { "floor" };
+        private static readonly string[] MonsterAIProperties = { "deaggro_multiplier", "approach_fraction" };
 
         public static CombatRules Load(IEnumerable<DataFile> files)
         {
@@ -140,7 +193,7 @@ namespace Game.Core.Combat
                 return default;
             if (!(root is JObject obj))
             {
-                errors.Add($"{DataJson.At(source, root)}: root must be an object with 'hit_chance', 'armour' and 'resistance'.");
+                errors.Add($"{DataJson.At(source, root)}: root must be an object with 'hit_chance', 'armour', 'resistance' and 'monster_ai'.");
                 return default;
             }
             CheckProperties(obj, RootProperties, source, errors);
@@ -148,6 +201,7 @@ namespace Game.Core.Combat
             JObject hit = Section(obj, "hit_chance", HitChanceProperties, source, errors);
             JObject armour = Section(obj, "armour", ArmourProperties, source, errors);
             JObject resistance = Section(obj, "resistance", ResistanceProperties, source, errors);
+            JObject monsterAI = Section(obj, "monster_ai", MonsterAIProperties, source, errors);
 
             double min = Number(hit, "hit_chance", "min", source, errors);
             double max = Number(hit, "hit_chance", "max", source, errors);
@@ -157,16 +211,22 @@ namespace Game.Core.Combat
             double damageFactor = Number(armour, "armour", "damage_factor", source, errors);
             double maxReduction = Number(armour, "armour", "max_reduction", source, errors);
             double floor = Number(resistance, "resistance", "floor", source, errors);
+            double deaggro = Number(monsterAI, "monster_ai", "deaggro_multiplier", source, errors);
+            double approach = Number(monsterAI, "monster_ai", "approach_fraction", source, errors);
             if (errors.Count > 0)
                 return default;
 
             string error = CombatRules.Check(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor);
             if (error != null)
-            {
                 errors.Add($"{DataJson.At(source, obj)}: {error}");
+            string aiError = MonsterAIRules.Check(deaggro, approach);
+            if (aiError != null)
+                errors.Add($"{DataJson.At(source, monsterAI)}: {aiError}");
+            if (error != null || aiError != null)
                 return default;
-            }
-            return new CombatRules(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor);
+
+            return new CombatRules(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor,
+                                   new MonsterAIRules(deaggro, approach));
         }
 
         private static JObject Section(JObject root, string name, string[] allowed, string source, List<string> errors)

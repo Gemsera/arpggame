@@ -50,6 +50,14 @@ namespace Game.Core.Monsters
         public bool Aggroes => AggroRadius > 0.0;
 
         /// <summary>
+        /// The monster's own leash (world units): it drops its target once the target is farther than this. 0 when data
+        /// gives none, and then the combat rules' default applies (aggro radius × deaggro multiplier; see
+        /// <see cref="MonsterAI.LeashRadius"/>). When set, it's at least <see cref="AggroRadius"/>; only monsters that
+        /// aggro have one.
+        /// </summary>
+        public double DeaggroRadius { get; }
+
+        /// <summary>
         /// Its gib set's index in <see cref="Game.Core.Combat.DeathEffectTable.GibSets"/> (flesh, bone...), which picks the
         /// material burst it dies with; the table's default when data names none; -1 when there's no death effect table.
         /// </summary>
@@ -58,7 +66,7 @@ namespace Game.Core.Monsters
         public IReadOnlyList<MonsterSkill> Skills => _skills;
 
         internal MonsterDefinition(int index, string id, MonsterGrant[] grants, MonsterAttack attack, MonsterSkill[] skills,
-                                   double aggroRadius = 0.0, int gibSet = -1)
+                                   double aggroRadius = 0.0, int gibSet = -1, double deaggroRadius = 0.0)
         {
             Index = index;
             Id = id;
@@ -66,6 +74,7 @@ namespace Game.Core.Monsters
             Attack = attack;
             AggroRadius = aggroRadius;
             GibSet = gibSet;
+            DeaggroRadius = deaggroRadius;
             _skills = skills;
         }
 

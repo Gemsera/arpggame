@@ -11,7 +11,21 @@ namespace Game.Core.Tests.Combat
 
         private const string Valid =
             "{'hit_chance': {'min': 5, 'max': 100, 'accuracy_factor': 1.25, 'evasion_factor': 0.2, 'evasion_exponent': 0.9}," +
-            " 'armour': {'damage_factor': 5, 'max_reduction': 90}, 'resistance': {'floor': -200}}";
+            " 'armour': {'damage_factor': 5, 'max_reduction': 90}, 'resistance': {'floor': -200}," +
+            " 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}}";
+
+        /// <summary>
+        /// Adds a valid monster_ai section to an object that has none, so cases about the other sections fail only for
+        /// their own reason (a missing section stops the loader before the range checks).
+        /// </summary>
+        private static string AddMonsterAI(string json) =>
+            json.StartsWith('{') && !json.Contains("monster_ai")
+                ? json.Substring(0, json.LastIndexOf('}')) + ", 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}}"
+                : json;
+
+        /// <summary>The valid file with its monster_ai section replaced.</summary>
+        private static string WithMonsterAI(string monsterAI) =>
+            Valid.Replace("'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}", "'monster_ai': " + monsterAI);
 
         private static CombatRules Load(params string[] jsons)
         {
@@ -35,6 +49,9 @@ namespace Game.Core.Tests.Combat
             Assert.That(r.ArmourDamageFactor, Is.EqualTo(5.0));
             Assert.That(r.ArmourMaxReduction, Is.EqualTo(90.0));
             Assert.That(r.ResistanceFloor, Is.EqualTo(-200.0));
+            Assert.That(r.MonsterAI.IsEmpty, Is.False);
+            Assert.That(r.MonsterAI.DeaggroMultiplier, Is.EqualTo(2.0));
+            Assert.That(r.MonsterAI.ApproachFraction, Is.EqualTo(0.9));
         }
 
         [Test]
@@ -71,7 +88,7 @@ namespace Game.Core.Tests.Combat
         [TestCase("[]", "root must be an object")]
         public void BadData_IsReported(string json, string expected)
         {
-            var e = Assert.Throws<DataLoadException>(() => Load(json));
+            var e = Assert.Throws<DataLoadException>(() => Load(AddMonsterAI(json)));
 
             Assert.That(e!.Message, Does.StartWith("Combat rules data"));
             Assert.That(e.Errors, Has.Some.Contains(expected), string.Join("\n", e.Errors));
@@ -80,9 +97,74 @@ namespace Game.Core.Tests.Combat
         [Test]
         public void EveryMissingNumber_IsReportedAtOnce()
         {
-            var e = Assert.Throws<DataLoadException>(() => Load("{'hit_chance': {}, 'armour': {}, 'resistance': {}}"));
+            var e = Assert.Throws<DataLoadException>(() => Load("{'hit_chance': {}, 'armour': {}, 'resistance': {}, 'monster_ai': {}}"));
 
-            Assert.That(e!.Errors, Has.Count.EqualTo(8));
+            Assert.That(e!.Errors, Has.Count.EqualTo(10));
+        }
+
+        // --- monster_ai ---
+
+        [Test]
+        public void MissingMonsterAI_IsReported()
+        {
+            string json = Valid.Replace(", 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}", "");
+
+            var e = Assert.Throws<DataLoadException>(() => Load(json));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1));
+            Assert.That(e.Errors[0], Does.Contain("'monster_ai' must be an object"));
+        }
+
+        [TestCase("{'deaggro_multiplier': 0.5, 'approach_fraction': 0.9}", "Deaggro multiplier must be a finite number 1 or more")]
+        [TestCase("{'deaggro_multiplier': 0, 'approach_fraction': 0.9}", "Deaggro multiplier must be a finite number 1 or more")]
+        [TestCase("{'deaggro_multiplier': 2, 'approach_fraction': 0}", "Approach fraction must be above 0 and at most 1")]
+        [TestCase("{'deaggro_multiplier': 2, 'approach_fraction': 1.5}", "Approach fraction must be above 0 and at most 1")]
+        [TestCase("{'deaggro_multiplier': 2}", "'monster_ai.approach_fraction' must be a number")]
+        [TestCase("{'deaggro_multiplier': '2', 'approach_fraction': 0.9}", "'monster_ai.deaggro_multiplier' must be a number")]
+        [TestCase("{'deaggro_multiplier': 2, 'approach_fraction': 0.9, 'leash': 3}", "unknown property 'leash'")]
+        [TestCase("[]", "'monster_ai' must be an object")]
+        public void BadMonsterAI_IsReported(string monsterAI, string expected)
+        {
+            var e = Assert.Throws<DataLoadException>(() => Load(WithMonsterAI(monsterAI)));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1), string.Join("\n", e.Errors));
+            Assert.That(e.Errors[0], Does.Contain(expected));
+        }
+
+        [Test]
+        public void BadCombatNumbers_AndBadMonsterAI_AreReportedTogether()
+        {
+            string json = WithMonsterAI("{'deaggro_multiplier': 0.5, 'approach_fraction': 0.9}").Replace("'floor': -200", "'floor': 10");
+
+            var e = Assert.Throws<DataLoadException>(() => Load(json));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(2));
+        }
+
+        [Test]
+        public void ApproachFractionOfOne_IsAllowed()
+        {
+            CombatRules r = Load(WithMonsterAI("{'deaggro_multiplier': 1, 'approach_fraction': 1}"));
+
+            Assert.That(r.MonsterAI.DeaggroMultiplier, Is.EqualTo(1.0));
+            Assert.That(r.MonsterAI.ApproachFraction, Is.EqualTo(1.0));
+        }
+
+        [Test]
+        public void MonsterAIRules_Constructor_ChecksItsValues()
+        {
+            Assert.That(new MonsterAIRules(2, 0.9).IsEmpty, Is.False);
+            Assert.That(default(MonsterAIRules).IsEmpty, Is.True);
+            Assert.Throws<ArgumentException>(() => _ = new MonsterAIRules(0.99, 0.9));
+            Assert.Throws<ArgumentException>(() => _ = new MonsterAIRules(double.PositiveInfinity, 0.9));
+            Assert.Throws<ArgumentException>(() => _ = new MonsterAIRules(2, double.NaN));
+            Assert.Throws<ArgumentException>(() => _ = new MonsterAIRules(2, 1.01));
+        }
+
+        [Test]
+        public void CombatRules_BuiltWithoutMonsterAI_HaveEmptyMonsterAI()
+        {
+            Assert.That(new CombatRules(5, 100, 1.25, 0.2, 0.9, 5, 90, -200).MonsterAI.IsEmpty, Is.True);
         }
 
         [Test]
@@ -101,6 +183,7 @@ namespace Game.Core.Tests.Combat
             GameData data = GameDataLoader.LoadFromDisk(TestData.FindDataRoot());
 
             Assert.That(data.CombatRules.IsEmpty, Is.False);
+            Assert.That(data.CombatRules.MonsterAI.IsEmpty, Is.False);
         }
     }
 }

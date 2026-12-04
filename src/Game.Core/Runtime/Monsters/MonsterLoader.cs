@@ -17,7 +17,7 @@ namespace Game.Core.Monsters
     ///       "attack": { "weapon_tags": ["melee_weapon"], "damage": { "physical": [4, 7] },
     ///                   "attack_speed": 1.2, "critical_chance": 5 },
     ///       "skills": [ { "skill": "heavy_strike", "level": 1 } ],
-    ///       "aggro_radius": 12, "gib_set": "flesh" } ] }
+    ///       "aggro_radius": 12, "deaggro_radius": 30, "gib_set": "flesh" } ] }
     /// </code>
     /// "stats" (optional) are grants; each may "scale" by a level table column. Local and skill stats are refused.
     /// "attack" (optional) is the base its attack skills use instead of a weapon: "weapon_tags" are the item tags it
@@ -26,7 +26,10 @@ namespace Game.Core.Monsters
     /// table's damage column. "skills" (optional) are skills at a level the skill has, each once; an attack skill
     /// needs an "attack" with one of the skill's weapon tags. "aggro_radius" (optional, world units, finite and above 0)
     /// is how close a player must come before the monster notices them; without it the monster never does (a training
-    /// dummy). How close it attacks from is its skill's reach, not a monster number. "gib_set" (optional) names one of
+    /// dummy). How close it attacks from is its skill's reach, not a monster number. "deaggro_radius" (optional, world
+    /// units, finite, at least the aggro radius, only with an aggro radius) is how far a target can get before the
+    /// monster gives up; without it the combat rules' default applies (aggro radius × "deaggro_multiplier"). "gib_set"
+    /// (optional) names one of
     /// data/death_effects' gib sets, which picks the material burst it dies with; without it the monster uses the
     /// default gib set (-1 when there's no death effect table).
     /// Monsters need a level table (data/monster_levels). Monsters are in ordinal id order. No files give an empty
@@ -36,7 +39,7 @@ namespace Game.Core.Monsters
     {
         private const string Domain = "Monster";
 
-        private static readonly string[] MonsterProperties = { "id", "stats", "attack", "skills", "aggro_radius", "gib_set" };
+        private static readonly string[] MonsterProperties = { "id", "stats", "attack", "skills", "aggro_radius", "deaggro_radius", "gib_set" };
         private static readonly string[] AttackProperties = { "weapon_tags", "damage", "attack_speed", "critical_chance" };
         private static readonly string[] SkillProperties = { "skill", "level" };
 
@@ -91,7 +94,7 @@ namespace Game.Core.Monsters
             for (int i = 0; i < monsters.Length; i++)
             {
                 Parsed p = ctx.Parsed[i];
-                monsters[i] = new MonsterDefinition(i, p.Id, p.Grants, p.Attack, p.Skills, p.AggroRadius, p.GibSet);
+                monsters[i] = new MonsterDefinition(i, p.Id, p.Grants, p.Attack, p.Skills, p.AggroRadius, p.GibSet, p.DeaggroRadius);
             }
             return new MonsterRegistry(monsters);
         }
@@ -115,6 +118,7 @@ namespace Game.Core.Monsters
             public MonsterAttack Attack;
             public MonsterSkill[] Skills;
             public double AggroRadius;
+            public double DeaggroRadius;
             public int GibSet;
         }
 
@@ -184,11 +188,20 @@ namespace Game.Core.Monsters
             MonsterAttack attack = hasAttack ? ReadAttack(attackToken, source, name, ctx) : null;
 
             MonsterSkill[] skills = ReadSkills(obj["skills"], source, at, name, hasAttack, attack, ctx);
-            double aggroRadius = ReadAggroRadius(obj["aggro_radius"], at, name, errors);
+            JToken aggroToken = obj["aggro_radius"];
+            int errorsBeforeAggro = errors.Count;
+            double aggroRadius = ReadAggroRadius(aggroToken, at, name, errors);
+            bool hasAggroToken = aggroToken != null && aggroToken.Type != JTokenType.Null;
+            bool aggroOk = errors.Count == errorsBeforeAggro;
+            double deaggroRadius = ReadDeaggroRadius(obj["deaggro_radius"], at, name, hasAggroToken, aggroOk, aggroRadius, errors);
             int gibSet = ReadGibSet(obj["gib_set"], at, name, ctx.DeathEffects, errors);
 
             if (errors.Count == errorsBefore)
-                ctx.Parsed.Add(new Parsed { Id = id, Grants = grants, Attack = attack, Skills = skills, AggroRadius = aggroRadius, GibSet = gibSet });
+                ctx.Parsed.Add(new Parsed
+                {
+                    Id = id, Grants = grants, Attack = attack, Skills = skills,
+                    AggroRadius = aggroRadius, DeaggroRadius = deaggroRadius, GibSet = gibSet,
+                });
         }
 
         /// <summary>Optional; the table's default when absent. Must name one of the table's gib sets.</summary>
@@ -223,6 +236,34 @@ namespace Game.Core.Monsters
             if (!MonsterData.TryGetNumber(t, out double radius) || !(radius > 0.0))
             {
                 errors.Add($"{at}: {name}: 'aggro_radius' must be a finite number greater than 0 (leave it out for a monster that never notices anyone).");
+                return 0.0;
+            }
+            return radius;
+        }
+
+        /// <summary>
+        /// Optional; 0 when absent (the combat rules' default leash applies). Otherwise a finite number above 0, only on a
+        /// monster with an aggro radius, and at least that radius. A bad aggro radius is reported on its own, without a
+        /// second error here.
+        /// </summary>
+        private static double ReadDeaggroRadius(JToken t, string at, string name, bool hasAggro, bool aggroOk, double aggroRadius,
+                                                List<string> errors)
+        {
+            if (t == null || t.Type == JTokenType.Null)
+                return 0.0;
+            if (!MonsterData.TryGetNumber(t, out double radius) || !(radius > 0.0))
+            {
+                errors.Add($"{at}: {name}: 'deaggro_radius' must be a finite number greater than 0.");
+                return 0.0;
+            }
+            if (!hasAggro)
+            {
+                errors.Add($"{at}: {name}: 'deaggro_radius' needs an 'aggro_radius' (a monster that never notices anyone never drops a target).");
+                return 0.0;
+            }
+            if (aggroOk && radius < aggroRadius)
+            {
+                errors.Add($"{at}: {name}: 'deaggro_radius' ({radius}) must be at least its 'aggro_radius' ({aggroRadius}).");
                 return 0.0;
             }
             return radius;
