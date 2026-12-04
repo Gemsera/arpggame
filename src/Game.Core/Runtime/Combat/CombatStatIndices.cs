@@ -20,6 +20,9 @@ namespace Game.Core.Combat
         /// <summary>Seconds for one plate to regrow; 0 means plates never regrow.</summary>
         public const string PlateRegrowStat = "plate_regrow_seconds";
 
+        /// <summary>World units per second.</summary>
+        public const string MovementSpeedStat = "movement_speed";
+
         public int Evasion { get; }
         public int Armour { get; }
         public int MaximumLife { get; }
@@ -27,6 +30,7 @@ namespace Game.Core.Combat
         public int PlateAbsorbPercent { get; }
         public int PlateStrength { get; }
         public int PlateRegrowSeconds { get; }
+        public int MovementSpeed { get; }
 
         private readonly int _fireRes, _coldRes, _lightningRes, _chaosRes;
         private readonly int _fireMax, _coldMax, _lightningMax, _chaosMax;
@@ -40,6 +44,7 @@ namespace Game.Core.Combat
             PlateAbsorbPercent = Find(stats, PlateAbsorbStat);
             PlateStrength = Find(stats, PlateStrengthStat);
             PlateRegrowSeconds = Find(stats, PlateRegrowStat);
+            MovementSpeed = Find(stats, MovementSpeedStat);
             _fireRes = Find(stats, ResistanceStatId(DamageType.Fire));
             _coldRes = Find(stats, ResistanceStatId(DamageType.Cold));
             _lightningRes = Find(stats, ResistanceStatId(DamageType.Lightning));

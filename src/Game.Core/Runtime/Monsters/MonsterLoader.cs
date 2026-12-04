@@ -15,14 +15,17 @@ namespace Game.Core.Monsters
     ///       "stats": [ { "stat": "maximum_life", "value": 60, "scale": "life" }, { "stat": "cold_resistance", "value": 20 } ],
     ///       "attack": { "weapon_tags": ["melee_weapon"], "damage": { "physical": [4, 7] },
     ///                   "attack_speed": 1.2, "critical_chance": 5 },
-    ///       "skills": [ { "skill": "heavy_strike", "level": 1 } ] } ] }
+    ///       "skills": [ { "skill": "heavy_strike", "level": 1 } ],
+    ///       "aggro_radius": 12 } ] }
     /// </code>
     /// "stats" (optional) are grants; each may "scale" by a level table column. Local and skill stats are refused.
     /// "attack" (optional) is the base its attack skills use instead of a weapon: "weapon_tags" are the item tags it
     /// counts as having; "damage" maps damage types (physical, fire, cold, lightning, chaos) to [min, max], at least one
     /// dealing damage; "attack_speed" is greater than 0 and "critical_chance" 0 or more. Its damage scales by the level
     /// table's damage column. "skills" (optional) are skills at a level the skill has, each once; an attack skill
-    /// needs an "attack" with one of the skill's weapon tags.
+    /// needs an "attack" with one of the skill's weapon tags. "aggro_radius" (optional, world units, finite and above 0)
+    /// is how close a player must come before the monster notices them; without it the monster never does (a training
+    /// dummy). How close it attacks from is its skill's reach, not a monster number.
     /// Monsters need a level table (data/monster_levels). Monsters are in ordinal id order. No files give an empty
     /// registry. Reports every error from every file at once.
     /// </summary>
@@ -30,7 +33,7 @@ namespace Game.Core.Monsters
     {
         private const string Domain = "Monster";
 
-        private static readonly string[] MonsterProperties = { "id", "stats", "attack", "skills" };
+        private static readonly string[] MonsterProperties = { "id", "stats", "attack", "skills", "aggro_radius" };
         private static readonly string[] AttackProperties = { "weapon_tags", "damage", "attack_speed", "critical_chance" };
         private static readonly string[] SkillProperties = { "skill", "level" };
 
@@ -77,7 +80,7 @@ namespace Game.Core.Monsters
             for (int i = 0; i < monsters.Length; i++)
             {
                 Parsed p = ctx.Parsed[i];
-                monsters[i] = new MonsterDefinition(i, p.Id, p.Grants, p.Attack, p.Skills);
+                monsters[i] = new MonsterDefinition(i, p.Id, p.Grants, p.Attack, p.Skills, p.AggroRadius);
             }
             return new MonsterRegistry(monsters);
         }
@@ -99,6 +102,7 @@ namespace Game.Core.Monsters
             public MonsterGrant[] Grants;
             public MonsterAttack Attack;
             public MonsterSkill[] Skills;
+            public double AggroRadius;
         }
 
         private static void ReadFile(DataFile file, Context ctx)
@@ -167,9 +171,23 @@ namespace Game.Core.Monsters
             MonsterAttack attack = hasAttack ? ReadAttack(attackToken, source, name, ctx) : null;
 
             MonsterSkill[] skills = ReadSkills(obj["skills"], source, at, name, hasAttack, attack, ctx);
+            double aggroRadius = ReadAggroRadius(obj["aggro_radius"], at, name, errors);
 
             if (errors.Count == errorsBefore)
-                ctx.Parsed.Add(new Parsed { Id = id, Grants = grants, Attack = attack, Skills = skills });
+                ctx.Parsed.Add(new Parsed { Id = id, Grants = grants, Attack = attack, Skills = skills, AggroRadius = aggroRadius });
+        }
+
+        /// <summary>Optional; 0 when absent (never notices anyone), otherwise a finite number above 0.</summary>
+        private static double ReadAggroRadius(JToken t, string at, string name, List<string> errors)
+        {
+            if (t == null || t.Type == JTokenType.Null)
+                return 0.0;
+            if (!MonsterData.TryGetNumber(t, out double radius) || !(radius > 0.0))
+            {
+                errors.Add($"{at}: {name}: 'aggro_radius' must be a finite number greater than 0 (leave it out for a monster that never notices anyone).");
+                return 0.0;
+            }
+            return radius;
         }
 
         private static MonsterAttack ReadAttack(JToken token, string source, string name, Context ctx)

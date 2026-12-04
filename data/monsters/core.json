@@ -5,9 +5,11 @@
       "stats": [
         { "stat": "maximum_life", "value": 40, "scale": "life" },
         { "stat": "evasion_rating", "value": 30, "scale": "evasion" },
-        { "stat": "fire_resistance", "value": 40 }
+        { "stat": "fire_resistance", "value": 40 },
+        { "stat": "movement_speed", "value": 3 }
       ],
-      "skills": [{ "skill": "fireball", "level": 1 }]
+      "skills": [{ "skill": "fireball", "level": 1 }],
+      "aggro_radius": 14
     },
     {
       "id": "zombie",
@@ -15,7 +17,8 @@
         { "stat": "maximum_life", "value": 60, "scale": "life" },
         { "stat": "armour", "value": 20, "scale": "armour" },
         { "stat": "accuracy_rating", "value": 50, "scale": "accuracy" },
-        { "stat": "cold_resistance", "value": 20 }
+        { "stat": "cold_resistance", "value": 20 },
+        { "stat": "movement_speed", "value": 2.5 }
       ],
       "attack": {
         "weapon_tags": ["melee_weapon"],
@@ -23,7 +26,8 @@
         "attack_speed": 1.2,
         "critical_chance": 5
       },
-      "skills": [{ "skill": "heavy_strike", "level": 1 }]
+      "skills": [{ "skill": "heavy_strike", "level": 1 }],
+      "aggro_radius": 10
     }
   ]
 }

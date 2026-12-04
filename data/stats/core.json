@@ -68,6 +68,19 @@
       "stage": "defences",
       "target": "plate_strength"
     },
+    {
+      "id": "movement_speed",
+      "kind": "flat",
+      "stage": "defences",
+      "decimals": 2,
+      "description": "How fast the character or monster moves, in world units per second."
+    },
+    {
+      "id": "movement_speed_increased_percent",
+      "kind": "increased",
+      "stage": "defences",
+      "target": "movement_speed"
+    },
     { "id": "fire_resistance", "kind": "flat", "stage": "defences" },
     { "id": "cold_resistance", "kind": "flat", "stage": "defences" },
     { "id": "lightning_resistance", "kind": "flat", "stage": "defences" },

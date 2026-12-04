@@ -7,6 +7,7 @@
     { "stat": "maximum_life", "value": 50 },
     { "stat": "maximum_mana", "value": 40 },
     { "stat": "critical_multiplier", "value": 150 },
+    { "stat": "movement_speed", "value": 4 },
 
     { "stat": "max_fire_resistance", "value": 75 },
     { "stat": "max_cold_resistance", "value": 75 },

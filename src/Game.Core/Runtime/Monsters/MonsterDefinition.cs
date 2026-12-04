@@ -40,14 +40,25 @@ namespace Game.Core.Monsters
         /// <summary>The attack base its attack skills use; null for a monster without attacks.</summary>
         public MonsterAttack Attack { get; }
 
+        /// <summary>
+        /// How close (world units) a player must come before the monster notices them; 0 for a monster that never does
+        /// (a training dummy). It attacks from its skill's reach (<see cref="Game.Core.Skills.DeliveryShape.Reach"/>).
+        /// </summary>
+        public double AggroRadius { get; }
+
+        /// <summary>True if the monster ever notices players.</summary>
+        public bool Aggroes => AggroRadius > 0.0;
+
         public IReadOnlyList<MonsterSkill> Skills => _skills;
 
-        internal MonsterDefinition(int index, string id, MonsterGrant[] grants, MonsterAttack attack, MonsterSkill[] skills)
+        internal MonsterDefinition(int index, string id, MonsterGrant[] grants, MonsterAttack attack, MonsterSkill[] skills,
+                                   double aggroRadius = 0.0)
         {
             Index = index;
             Id = id;
             _grants = grants;
             Attack = attack;
+            AggroRadius = aggroRadius;
             _skills = skills;
         }
 
