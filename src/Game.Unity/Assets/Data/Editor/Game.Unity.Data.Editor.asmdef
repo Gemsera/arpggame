@@ -1,0 +1,19 @@
+{
+  "name": "Game.Unity.Data.Editor",
+  "rootNamespace": "Game.DataLoading.Editor",
+  "references": [
+    "Game.Core",
+    "Game.Unity.Data"
+  ],
+  "includePlatforms": [
+    "Editor"
+  ],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

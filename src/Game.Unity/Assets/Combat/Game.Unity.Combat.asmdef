@@ -1,0 +1,23 @@
+{
+  "name": "Game.Unity.Combat",
+  "rootNamespace": "Game.Combat",
+  "references": [
+    "Game.Core",
+    "Game.Unity.Data",
+    "Unity.Entities",
+    "Unity.NetCode",
+    "Unity.Collections",
+    "Unity.Mathematics",
+    "Unity.Burst",
+    "Unity.Networking.Transport"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

@@ -5,10 +5,11 @@ using Game.Core.Data;
 using Game.Core.Items;
 using Game.Core.Loot;
 using Game.Core.Stats;
+using Game.DataLoading;
 using UnityEngine;
 using UnityEngine.UIElements;
 
-namespace Game.Unity.Dev
+namespace Game.Dev
 {
     /// <summary>
     /// Dev character sheet: roll loot, equip it, craft it, and watch the compiled stats and each slot's

@@ -1,8 +1,9 @@
 {
   "name": "Game.Unity.Dev",
-  "rootNamespace": "Game.Unity.Dev",
+  "rootNamespace": "Game.Dev",
   "references": [
-    "Game.Core"
+    "Game.Core",
+    "Game.Unity.Data"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
