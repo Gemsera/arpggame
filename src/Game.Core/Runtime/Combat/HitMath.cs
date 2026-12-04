@@ -67,9 +67,10 @@ namespace Game.Core.Combat
     public static class HitMath
     {
         /// <summary>
-        /// The most damage of one type a single hit can roll, after the crit multiplier. Far above anything the game
-        /// should produce; it exists so extreme inputs (huge damage times a huge crit multiplier) stay finite through
-        /// armour, resistances and rounding instead of turning into infinity.
+        /// An overflow safety limit, not a balance value: the most damage of one type a hit can have, after the crit
+        /// multiplier and again after resistances. It sits far above any damage the game will ever deal, and only exists
+        /// so extreme inputs (huge damage times a huge crit multiplier, a very low resistance floor) stay finite through
+        /// armour, resistances and rounding instead of turning into infinity. Don't tune it, and don't use it as a damage cap.
         /// </summary>
         public const double MaxHitDamage = 1e15;
 

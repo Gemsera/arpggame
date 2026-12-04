@@ -43,7 +43,10 @@ namespace Game.Core.Combat
         /// <summary>The most one plate absorbs from one hit; 0 or more.</summary>
         public double Strength { get; }
 
-        /// <summary>Seconds for one plate to regrow; 0 means plates don't regrow.</summary>
+        /// <summary>
+        /// Seconds for one plate to regrow, from plate_regrow_seconds. 0 means plates never regrow: broken plates stay
+        /// broken.
+        /// </summary>
         public double RegrowSeconds { get; }
 
         /// <summary>Throws for values out of range (see each property).</summary>
@@ -62,7 +65,8 @@ namespace Game.Core.Combat
 
         /// <summary>
         /// Plate rules from compiled stats (plate_absorb_percent, plate_strength, plate_regrow_seconds), clamped into
-        /// range: a curse pushing a stat below 0 gives 0, an absorb share above 100 gives 100.
+        /// range: a curse pushing a stat below 0 gives 0, an absorb share above 100 gives 100. A plate_regrow_seconds of
+        /// 0 (or below) means plates never regrow.
         /// </summary>
         public static PlateRules From(CompiledStats stats, in CombatStatIndices indices)
         {

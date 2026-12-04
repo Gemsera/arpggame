@@ -17,6 +17,7 @@ namespace Game.Core.Combat
         public const string PlateCountStat = "plate_count";
         public const string PlateAbsorbStat = "plate_absorb_percent";
         public const string PlateStrengthStat = "plate_strength";
+        /// <summary>Seconds for one plate to regrow; 0 means plates never regrow.</summary>
         public const string PlateRegrowStat = "plate_regrow_seconds";
 
         public int Evasion { get; }
