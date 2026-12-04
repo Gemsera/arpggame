@@ -31,7 +31,7 @@ namespace Game.Core.Monsters
     /// level and rarity without extra sources can later share compiled stats. Single-threaded: a read can rebuild.
     /// </para>
     /// </remarks>
-    public sealed class Monster
+    public sealed class Monster : ICombatant
     {
         /// <summary>The source of the monster base grants (every monster's).</summary>
         public static readonly StatSource MonsterBaseSource = new StatSource(StatSourceKind.Base, 0);
@@ -116,6 +116,9 @@ namespace Game.Core.Monsters
         }
 
         public bool IsDead => _life.IsDead;
+
+        /// <summary>Monsters have no plates yet; giving them plates later is data, not a new code path.</summary>
+        public PlatePool Plates => null;
 
         /// <summary>The weapon and spell multiplier its skills compile with (level-scaled attack, damage multiplier).</summary>
         public SkillBase SkillBase => _skillBase;

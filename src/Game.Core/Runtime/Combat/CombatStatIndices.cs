@@ -6,16 +6,26 @@ namespace Game.Core.Combat
 {
     /// <summary>
     /// The stat indices hit resolution reads, looked up by id once per registry so that building
-    /// <see cref="DefenderDefences"/> needs no string lookups. A stat the registry doesn't have is -1 and reads as 0.
+    /// <see cref="DefenderDefences"/>, <see cref="PlateRules"/> and the pools' maximums needs no string lookups. A stat the registry doesn't have is -1 and reads as 0.
     /// Blittable.
     /// </summary>
     public readonly struct CombatStatIndices
     {
         public const string EvasionStat = "evasion_rating";
         public const string ArmourStat = "armour";
+        public const string MaximumLifeStat = "maximum_life";
+        public const string PlateCountStat = "plate_count";
+        public const string PlateAbsorbStat = "plate_absorb_percent";
+        public const string PlateStrengthStat = "plate_strength";
+        public const string PlateRegrowStat = "plate_regrow_seconds";
 
         public int Evasion { get; }
         public int Armour { get; }
+        public int MaximumLife { get; }
+        public int PlateCount { get; }
+        public int PlateAbsorbPercent { get; }
+        public int PlateStrength { get; }
+        public int PlateRegrowSeconds { get; }
 
         private readonly int _fireRes, _coldRes, _lightningRes, _chaosRes;
         private readonly int _fireMax, _coldMax, _lightningMax, _chaosMax;
@@ -24,6 +34,11 @@ namespace Game.Core.Combat
         {
             Evasion = Find(stats, EvasionStat);
             Armour = Find(stats, ArmourStat);
+            MaximumLife = Find(stats, MaximumLifeStat);
+            PlateCount = Find(stats, PlateCountStat);
+            PlateAbsorbPercent = Find(stats, PlateAbsorbStat);
+            PlateStrength = Find(stats, PlateStrengthStat);
+            PlateRegrowSeconds = Find(stats, PlateRegrowStat);
             _fireRes = Find(stats, ResistanceStatId(DamageType.Fire));
             _coldRes = Find(stats, ResistanceStatId(DamageType.Cold));
             _lightningRes = Find(stats, ResistanceStatId(DamageType.Lightning));
@@ -75,6 +90,9 @@ namespace Game.Core.Combat
                 default: return -1;
             }
         }
+
+        /// <summary>A stat's compiled value, or 0 when <paramref name="index"/> is -1 (the registry doesn't have it).</summary>
+        public static double Read(CompiledStats stats, int index) => index >= 0 ? stats[index] : 0.0;
 
         private static int Find(StatRegistry stats, string id)
             => id != null && stats.TryGetIndex(id, out int index) ? index : -1;

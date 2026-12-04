@@ -60,11 +60,19 @@ namespace Game.Core.Combat
     /// <para>
     /// Bad inputs (NaN accuracy, empty rules, an unseeded random state) throw in DEBUG builds with constant messages
     /// (Burst accepts them) and are compiled out of release builds, where negative evasion, armour and accuracy count
-    /// as 0.
+    /// as 0. Each type's rolled damage is capped at <see cref="MaxHitDamage"/>, and resistances above 100 take a type to
+    /// 0; damage after resistances is capped the same way, so finite inputs always give finite, non-negative damage.
     /// </para>
     /// </remarks>
     public static class HitMath
     {
+        /// <summary>
+        /// The most damage of one type a single hit can roll, after the crit multiplier. Far above anything the game
+        /// should produce; it exists so extreme inputs (huge damage times a huge crit multiplier) stay finite through
+        /// armour, resistances and rounding instead of turning into infinity.
+        /// </summary>
+        public const double MaxHitDamage = 1e15;
+
         /// <summary>
         /// The chance in percent that a hit with this accuracy lands against this evasion:
         /// accuracy × accuracy factor × 100 / (accuracy + (evasion × evasion factor) ^ exponent), clamped between the
@@ -84,7 +92,8 @@ namespace Game.Core.Combat
             else
             {
                 double ev = evasion > 0.0 ? Math.Pow(evasion * rules.EvasionFactor, rules.EvasionExponent) : 0.0;
-                chance = accuracy * rules.AccuracyFactor * 100.0 / (accuracy + ev);
+                // The same curve divided through by accuracy, so huge accuracy can't overflow into infinity / infinity.
+                chance = rules.AccuracyFactor * 100.0 / (1.0 + ev / accuracy);
             }
             return Clamp(chance, rules.HitChanceMin, rules.HitChanceMax);
         }
@@ -153,11 +162,11 @@ namespace Game.Core.Combat
             bool crit = RollCrit(critChance, ref random);
             double critFactor = crit ? (attacker.CriticalMultiplier > 0.0 ? attacker.CriticalMultiplier / 100.0 : 0.0) : 1.0;
 
-            double physical = Roll(attacker.PhysicalMin, attacker.PhysicalMax, ref random) * critFactor;
-            double fire = Roll(attacker.FireMin, attacker.FireMax, ref random) * critFactor;
-            double cold = Roll(attacker.ColdMin, attacker.ColdMax, ref random) * critFactor;
-            double lightning = Roll(attacker.LightningMin, attacker.LightningMax, ref random) * critFactor;
-            double chaos = Roll(attacker.ChaosMin, attacker.ChaosMax, ref random) * critFactor;
+            double physical = Cap(Roll(attacker.PhysicalMin, attacker.PhysicalMax, ref random) * critFactor);
+            double fire = Cap(Roll(attacker.FireMin, attacker.FireMax, ref random) * critFactor);
+            double cold = Cap(Roll(attacker.ColdMin, attacker.ColdMax, ref random) * critFactor);
+            double lightning = Cap(Roll(attacker.LightningMin, attacker.LightningMax, ref random) * critFactor);
+            double chaos = Cap(Roll(attacker.ChaosMin, attacker.ChaosMax, ref random) * critFactor);
             var rolled = new DamageAmounts(physical, fire, cold, lightning, chaos);
 
             double armour = ArmourReduction(defender.Armour, physical, rules);
@@ -186,6 +195,14 @@ namespace Game.Core.Combat
             return Math.Floor(value * scale + StatFormula.RoundingEpsilon) / scale;
         }
 
+        // 0 for NaN or below, MaxHitDamage for anything above it (infinity included).
+        private static double Cap(double damage)
+        {
+            if (!(damage > 0.0))
+                return 0.0;
+            return damage < MaxHitDamage ? damage : MaxHitDamage;
+        }
+
         // A type with no damage draws nothing, so adding a type to a skill doesn't shift other skills' rolls.
         private static double Roll(double min, double max, ref RandomState random)
             => max > 0.0 ? RollDamage(min > 0.0 ? min : 0.0, max, ref random) : 0.0;
@@ -195,7 +212,8 @@ namespace Game.Core.Combat
             if (!(damage > 0.0))
                 return 0.0;
             double res = EffectiveResistance(defender.Resistance(type), defender.MaxResistance(type), rules);
-            return damage * (1.0 - res / 100.0);
+            // A resistance above 100 (a raised cap) blocks the type, never heals; a very low floor can't overflow.
+            return Cap(damage * (1.0 - res / 100.0));
         }
 
         private static double Clamp(double value, double min, double max)

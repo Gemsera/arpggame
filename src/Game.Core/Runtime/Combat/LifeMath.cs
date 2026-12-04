@@ -109,6 +109,8 @@ namespace Game.Core.Combat
         {
             CheckMaximum(maximum);
             double max = Clean(maximum);
+            if (max == state.Maximum)
+                return; // nothing to scale; avoids drifting current life by a rounding step
             if (state.IsDead)
             {
                 state = new LifeState(max, 0.0, true);

@@ -25,6 +25,8 @@ namespace Game.Core.Combat
         /// <summary>The pool as plain data, e.g. to copy into an ECS component.</summary>
         public LifeState State => _state;
 
+        internal ref LifeState StateRef => ref _state;
+
         public double Maximum => _state.Maximum;
         public double Current => _state.Current;
         public bool IsDead => _state.IsDead;
