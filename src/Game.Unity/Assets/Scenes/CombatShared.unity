@@ -251,6 +251,8 @@ MonoBehaviour:
   playerPrefab: {fileID: 1965944928083028699, guid: de6033abe0286d04c97b4a55aa5e2b03, type: 3}
   defaultClassId: 
   level: 1
+  defaultSkillId: fireball
+  skillLevel: 1
 --- !u!4 &1188365682
 Transform:
   m_ObjectHideFlags: 0
@@ -266,6 +268,51 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &1715910240
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1715910242}
+  - component: {fileID: 1715910241}
+  m_Layer: 0
+  m_Name: ProjectileSettings
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1715910241
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1715910240}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 87f31a0714b3ded4ebce06b3829dc0b8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Game.Combat::Game.Combat.ProjectileSettingsAuthoring
+  projectilePrefab: {fileID: 3728048670939105449, guid: 7a026c26f4d974b439da24b7ccc2f1dc, type: 3}
+--- !u!4 &1715910242
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1715910240}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0
@@ -273,3 +320,4 @@ SceneRoots:
   - {fileID: 1188365682}
   - {fileID: 85306927}
   - {fileID: 853916668}
+  - {fileID: 1715910242}

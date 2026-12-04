@@ -103,6 +103,28 @@ namespace Game.Combat
     }
 
     /// <summary>
+    /// Server only: the hit the entity's skill makes now (Game.Core's <see cref="AttackerHit"/>: damage ranges, crit,
+    /// accuracy), written with <see cref="SkillTiming"/> whenever the character or monster changes. A projectile copies
+    /// it at release as a snapshot, so it keeps the damage it was cast with even if the caster changes gear, dies or
+    /// leaves before it lands. Stripped from clients.
+    /// </summary>
+    [GhostComponent(PrefabType = GhostPrefabType.Server)]
+    public struct SkillHit : IComponentData
+    {
+        public AttackerHit Hit;
+
+        /// <summary>False when the entity has no usable skill: <see cref="Hit"/> is empty.</summary>
+        public bool HasHit;
+
+        /// <summary>No hit.</summary>
+        public static SkillHit None => default;
+
+        /// <summary>The hit of a compiled skill; none for no skill or an unusable one.</summary>
+        public static SkillHit From(CompiledSkill skill)
+            => skill != null && skill.Usable ? new SkillHit { Hit = AttackerHit.FromSkill(skill), HasHit = true } : None;
+    }
+
+    /// <summary>
     /// Server only: a monster's wish to use its skill, written by <see cref="MonsterAISystem"/> when its target is in
     /// reach and read (then cleared) by <see cref="SkillUseSystem"/> on the next tick.
     /// </summary>

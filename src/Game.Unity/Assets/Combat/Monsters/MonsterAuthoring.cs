@@ -22,6 +22,7 @@ namespace Game.Combat
                 AddComponent(entity, new MonsterBrain { Target = Entity.Null });
                 AddComponent(entity, new MonsterMoveIntent { Value = MoveIntent.None });
                 AddComponent(entity, SkillTiming.None);
+                AddComponent(entity, SkillHit.None);
                 AddComponent(entity, new SkillUse());
                 AddComponent(entity, new MonsterSkillRequest());
             }

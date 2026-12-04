@@ -19,6 +19,7 @@ namespace Game.Combat
                 AddComponent<PlayerCommand>(entity);
                 AddComponent(entity, new MoveSpeed { Value = 0f });
                 AddComponent(entity, SkillTiming.None);
+                AddComponent(entity, SkillHit.None);
                 AddComponent(entity, new SkillUse());
             }
         }

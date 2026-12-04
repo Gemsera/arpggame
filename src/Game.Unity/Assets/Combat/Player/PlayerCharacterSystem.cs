@@ -20,7 +20,7 @@ namespace Game.Combat
     /// <item>drops the characters of players that were destroyed (their <see cref="PlayerCharacterLink"/> is left);</item>
     /// <item>makes a character for each new player (the spawner's default class, level and skill);</item>
     /// <item>for every character whose Version changed, writes <see cref="MoveSpeed"/> from movement_speed and
-    /// <see cref="SkillTiming"/> from its first skill, compiled.</item>
+    /// <see cref="SkillTiming"/> and <see cref="SkillHit"/> from its first skill, compiled.</item>
     /// </list>
     /// </summary>
     /// <remarks>
@@ -154,6 +154,7 @@ namespace Game.Combat
 
                 CompiledSkill skill = character.Skills.Count > 0 ? character.GetCompiledSkill(character.Skills[0].Skill.Id) : null;
                 EntityManager.SetComponentData(player, SkillTiming.From(skill, skillUse));
+                EntityManager.SetComponentData(player, SkillHit.From(skill));
                 if (skill != null && !skill.Usable)
                     Debug.LogWarning($"[Combat] Server: the player's {skill.Skill.Id} can't be used ({skill.UnusableReason}).");
 

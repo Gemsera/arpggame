@@ -23,7 +23,7 @@ namespace Game.Combat
     /// <item>spawns each spawn point once, when the game data is there;</item>
     /// <item>for every monster that's new or whose Version changed, writes <see cref="MoveSpeed"/> from movement_speed
     /// and the <see cref="MonsterBrain"/> numbers (aggro radius, leash, approach distance, reach), keeping its target,
-    /// and <see cref="SkillTiming"/> from its first skill, compiled.</item>
+    /// and <see cref="SkillTiming"/> and <see cref="SkillHit"/> from its first skill, compiled.</item>
     /// </list>
     /// </summary>
     /// <remarks>
@@ -189,6 +189,7 @@ namespace Game.Combat
 
                 CompiledSkill skill = definition.Skills.Count > 0 ? monster.GetCompiledSkill(definition.Skills[0].Skill.Id) : null;
                 EntityManager.SetComponentData(entity, SkillTiming.From(skill, skillUse));
+                EntityManager.SetComponentData(entity, SkillHit.From(skill));
                 if (skill != null && !skill.Usable && _reportedUnusable.Add(definition.Id + "/" + skill.Skill.Id))
                     Debug.LogWarning($"[Combat] Server: {definition.Id}'s {skill.Skill.Id} can't be used ({skill.UnusableReason}).");
             }
