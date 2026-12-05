@@ -1,6 +1,7 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
     <Style src="CombatHud.uss" />
     <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
+        <ui:VisualElement name="damage-numbers" class="hud-numbers" picking-mode="Ignore" />
         <ui:VisualElement name="death-panel" class="hud-death" picking-mode="Ignore">
             <ui:Label text="You died" class="hud-death__title" picking-mode="Ignore" />
             <ui:Label name="respawn-text" text="Respawning…" class="hud-death__timer" picking-mode="Ignore" />

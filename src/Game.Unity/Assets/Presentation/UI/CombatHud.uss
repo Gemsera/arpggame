@@ -84,3 +84,25 @@
     font-size: 18px;
     color: rgb(230, 220, 210);
 }
+
+/* Damage numbers: one absolute label per number, placed by code at its point (centre, bottom). */
+
+.hud-numbers {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.hud-number {
+    position: absolute;
+    translate: -50% -100%;
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    -unity-text-outline-width: 1px;
+    -unity-text-outline-color: rgba(0, 0, 0, 0.85);
+    white-space: nowrap;
+    padding: 0;
+    margin: 0;
+}

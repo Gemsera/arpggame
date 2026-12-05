@@ -14,10 +14,20 @@ namespace Game.Combat
     /// </summary>
     public struct HitEventRpc : IRpcCommand
     {
+        /// <summary>
+        /// Who made the hit (for a projectile, its caster), as a ghost reference: Entity.Null when the attacker is gone
+        /// or isn't a ghost. Clients use it to tell hits the local player dealt.
+        /// </summary>
+        public Entity Attacker;
+
         public Entity Target;
         public float3 Position;
         public bool IsHit;
         public bool IsCrit;
+        /// <summary>
+        /// Damage per type after mitigation (HitResult.Final): what plates and life took between them, so plate
+        /// absorption is included.
+        /// </summary>
         public float Physical;
         public float Fire;
         public float Cold;

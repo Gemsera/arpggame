@@ -42,6 +42,7 @@ namespace Game.Combat
                 Entity rpc = ecb.CreateEntity();
                 ecb.AddComponent(rpc, new HitEventRpc
                 {
+                    Attacker = e.Attacker,
                     Target = e.Target,
                     Position = e.Position,
                     IsHit = e.IsHit,

@@ -5,7 +5,11 @@
     "UnityEngine.TestRunner",
     "UnityEditor.TestRunner",
     "Game.Core",
-    "Game.Presentation"
+    "Game.Combat",
+    "Game.Presentation",
+    "Unity.Entities",
+    "Unity.Collections",
+    "Unity.NetCode"
   ],
   "includePlatforms": [
     "Editor"

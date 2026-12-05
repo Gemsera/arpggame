@@ -14,12 +14,12 @@ namespace Game.Presentation
     /// <summary>
     /// Client: receives the combat events (<see cref="HitEventRpc"/>, <see cref="DeathEventRpc"/>), logs them when
     /// <see cref="CombatDebugOptions"/> asks for it (resolving each death's layered effect from the game data), and hands
-    /// deaths to <see cref="DeathEffectSystem"/> to play. Damage numbers (U6b-2) will take the hits the same way. Every
-    /// received event is consumed.
+    /// hits to <see cref="DamageNumberSystem"/> and deaths to <see cref="DeathEffectSystem"/>. Every received event is
+    /// consumed.
     /// </summary>
     /// <remarks>
     /// It stays in the client simulation group (not presentation) so that every client world, thin clients included,
-    /// consumes the RPC entities; worlds without presentation have no <see cref="DeathEffectSystem"/>, so nothing plays.
+    /// consumes the RPC entities; worlds without presentation have neither presentation system, so nothing is shown.
     /// </remarks>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -35,12 +35,14 @@ namespace Game.Presentation
             bool log = CombatDebugOptions.LogClientEvents;
             GameData data = log ? GameDataSystem.Get(World) : null;
             DeathEffectSystem effects = World.GetExistingSystemManaged<DeathEffectSystem>(); // null without presentation
+            DamageNumberSystem numbers = World.GetExistingSystemManaged<DamageNumberSystem>(); // likewise
             var ecb = new EntityCommandBuffer(Allocator.Temp);
 
             foreach (var (hit, entity) in SystemAPI.Query<RefRO<HitEventRpc>>().WithAll<ReceiveRpcCommandRequest>().WithEntityAccess())
             {
                 if (log)
                     Debug.Log(FormatHit(hit.ValueRO));
+                numbers?.Enqueue(hit.ValueRO);
                 ecb.DestroyEntity(entity);
             }
 
@@ -59,7 +61,8 @@ namespace Game.Presentation
         private string FormatHit(in HitEventRpc e)
         {
             _text.Clear();
-            _text.Append("[Combat] Client: ").Append(e.IsHit ? (e.IsCrit ? "crit on " : "hit on ") : "miss on ")
+            _text.Append("[Combat] Client: ").Append(Name(e.Attacker)).Append(' ')
+                 .Append(e.IsHit ? (e.IsCrit ? "crit on " : "hit on ") : "miss on ")
                  .Append(Name(e.Target)).Append(" at ").Append(Xz(e.Position.x, e.Position.z));
             if (e.IsHit)
             {

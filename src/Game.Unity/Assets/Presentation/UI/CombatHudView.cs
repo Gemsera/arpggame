@@ -5,8 +5,9 @@ using UnityEngine.UIElements;
 namespace Game.Presentation
 {
     /// <summary>
-    /// The player HUD built from CombatHud.uxml: life globe as a bar with "current / max", the plate pips, and the death
-    /// panel with the respawn countdown. Only changes the UI when a shown value changes.
+    /// The player HUD built from CombatHud.uxml: life as a bar with "current / max", the plate pips, the death panel with
+    /// the respawn countdown, and the damage numbers layer (<see cref="Numbers"/>). Only changes the UI when a shown
+    /// value changes.
     /// </summary>
     public sealed class CombatHudView
     {
@@ -54,8 +55,18 @@ namespace Game.Presentation
                                "death-panel, respawn-text). Is the Panel Renderer's Source Asset CombatHud.uxml?");
                 return null;
             }
-            return new CombatHudView(root, lifeFill, lifeText, plates, deathPanel, respawnText);
+            var view = new CombatHudView(root, lifeFill, lifeText, plates, deathPanel, respawnText);
+            var numbers = documentRoot.Q<VisualElement>("damage-numbers");
+            if (numbers != null)
+                view.Numbers = new DamageNumberView(numbers);
+            else
+                Debug.LogWarning("[Presentation] The HUD document has no 'damage-numbers' layer, so there are no damage " +
+                                 "numbers. Is the Panel Renderer's Source Asset the current CombatHud.uxml?");
+            return view;
         }
+
+        /// <summary>The damage numbers layer; null when the document has none.</summary>
+        public DamageNumberView Numbers { get; private set; }
 
         /// <summary>Hides the whole HUD (no local player yet).</summary>
         public void Hide() => SetVisible(false);
