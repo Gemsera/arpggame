@@ -12,8 +12,11 @@ namespace Game.Combat
     [GhostComponent(PrefabType = GhostPrefabType.Server)]
     public struct Projectile : IComponentData
     {
-        /// <summary>Who cast it. Kept for hits (U5): not hitting the caster, telling sides apart. May no longer exist.</summary>
+        /// <summary>Who cast it, for the hit's attacker. May no longer exist (the caster can die or leave).</summary>
         public Entity Owner;
+
+        /// <summary>The caster's side at release: it hits only bodies of the other side, so never its caster.</summary>
+        public CombatSideKind Side;
 
         /// <summary>The skill's index in the game data's skills (runtime only).</summary>
         public int SkillIndex;
@@ -24,7 +27,7 @@ namespace Game.Combat
         /// <summary>World units per second.</summary>
         public float Speed;
 
-        /// <summary>Its radius on the ground, for hits (U5); the visual scale is twice this.</summary>
+        /// <summary>Its radius on the ground, for hits; the visual scale is twice this.</summary>
         public float Radius;
 
         /// <summary>How much farther it may fly before it's removed.</summary>

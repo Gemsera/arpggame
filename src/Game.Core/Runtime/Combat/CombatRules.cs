@@ -7,8 +7,8 @@ namespace Game.Core.Combat
 {
     /// <summary>
     /// The tuning numbers of hit resolution, from data: the accuracy-against-evasion curve and its limits, the armour
-    /// curve and its cap, and the resistance floor; plus the shared monster AI numbers (<see cref="MonsterAI"/>) and the
-    /// skill use defaults (<see cref="SkillUse"/>).
+    /// curve and its cap, and the resistance floor; plus the shared monster AI numbers (<see cref="MonsterAI"/>), the
+    /// skill use defaults (<see cref="SkillUse"/>) and the body defaults (<see cref="Bodies"/>).
     /// Blittable, so pure hit code can take it by <c>in</c>.
     /// </summary>
     /// <remarks>
@@ -51,13 +51,19 @@ namespace Game.Core.Combat
         /// </summary>
         public SkillUseRules SkillUse { get; }
 
+        /// <summary>
+        /// Body defaults (the radius of a body whose data gives none). Always set when loaded from data; empty when the
+        /// rules were built in code without them.
+        /// </summary>
+        public BodyRules Bodies { get; }
+
         /// <summary>True for <c>default(CombatRules)</c>: no combat file was loaded.</summary>
         public bool IsEmpty => !(AccuracyFactor > 0.0);
 
         /// <summary>Throws for out-of-range values (see each property).</summary>
         public CombatRules(double hitChanceMin, double hitChanceMax, double accuracyFactor, double evasionFactor,
                            double evasionExponent, double armourDamageFactor, double armourMaxReduction, double resistanceFloor,
-                           MonsterAIRules monsterAI = default, SkillUseRules skillUse = default)
+                           MonsterAIRules monsterAI = default, SkillUseRules skillUse = default, BodyRules bodies = default)
         {
             string error = Check(hitChanceMin, hitChanceMax, accuracyFactor, evasionFactor, evasionExponent,
                                  armourDamageFactor, armourMaxReduction, resistanceFloor);
@@ -74,6 +80,7 @@ namespace Game.Core.Combat
             ResistanceFloor = resistanceFloor;
             MonsterAI = monsterAI;
             SkillUse = skillUse;
+            Bodies = bodies;
         }
 
         /// <summary>Null if the values are usable, otherwise what's wrong with the first bad one.</summary>
@@ -179,13 +186,53 @@ namespace Game.Core.Combat
     }
 
     /// <summary>
+    /// Body defaults from the combat rules file's "bodies" section. Blittable.
+    /// </summary>
+    /// <remarks>
+    /// Every player and monster has a body: a circle on the ground that hits test against. Its radius comes from data
+    /// ("body_radius" in monster data or the character base), or else <see cref="DefaultRadius"/>. The number is a
+    /// placeholder.
+    /// </remarks>
+    public readonly struct BodyRules
+    {
+        /// <summary>The radius of a body whose data gives none, in world units: finite and above 0.</summary>
+        public double DefaultRadius { get; }
+
+        /// <summary>True for <c>default(BodyRules)</c>.</summary>
+        public bool IsEmpty => !(DefaultRadius > 0.0);
+
+        /// <summary>Throws for an out-of-range value.</summary>
+        public BodyRules(double defaultRadius)
+        {
+            string error = Check(defaultRadius);
+            if (error != null)
+                throw new ArgumentException(error);
+            DefaultRadius = defaultRadius;
+        }
+
+        /// <summary>
+        /// A body's radius: <paramref name="ownRadius"/> when data gives one (above 0), otherwise the default; 0 when
+        /// neither is there (rules built in code), which still hits as a point.
+        /// </summary>
+        public double RadiusOr(double ownRadius)
+            => ownRadius > 0.0 && !double.IsInfinity(ownRadius) ? ownRadius : (IsEmpty ? 0.0 : DefaultRadius);
+
+        /// <summary>Null if the value is usable, otherwise what's wrong with it.</summary>
+        internal static string Check(double defaultRadius)
+            => defaultRadius > 0.0 && !double.IsInfinity(defaultRadius)
+                ? null
+                : $"Default body radius must be a finite number greater than 0; got {defaultRadius}.";
+    }
+
+    /// <summary>
     /// Loads <see cref="CombatRules"/> from the one file in the combat folder:
     /// <code>
     /// { "hit_chance": { "min": 5, "max": 100, "accuracy_factor": 1.25, "evasion_factor": 0.2, "evasion_exponent": 0.9 },
     ///   "armour": { "damage_factor": 5, "max_reduction": 90 },
     ///   "resistance": { "floor": -200 },
     ///   "monster_ai": { "deaggro_multiplier": 2, "approach_fraction": 0.9 },
-    ///   "skill_use": { "release_fraction": 0.5 } }
+    ///   "skill_use": { "release_fraction": 0.5 },
+    ///   "bodies": { "default_radius": 0.5 } }
     /// </code>
     /// Every key is required. No file gives empty rules (<see cref="CombatRules.IsEmpty"/>); more than one is an error.
     /// Reports every error at once.
@@ -194,12 +241,13 @@ namespace Game.Core.Combat
     {
         private const string Domain = "Combat rules";
 
-        private static readonly string[] RootProperties = { "hit_chance", "armour", "resistance", "monster_ai", "skill_use" };
+        private static readonly string[] RootProperties = { "hit_chance", "armour", "resistance", "monster_ai", "skill_use", "bodies" };
         private static readonly string[] HitChanceProperties = { "min", "max", "accuracy_factor", "evasion_factor", "evasion_exponent" };
         private static readonly string[] ArmourProperties = { "damage_factor", "max_reduction" };
         private static readonly string[] ResistanceProperties = { "floor" };
         private static readonly string[] MonsterAIProperties = { "deaggro_multiplier", "approach_fraction" };
         private static readonly string[] SkillUseProperties = { "release_fraction" };
+        private static readonly string[] BodiesProperties = { "default_radius" };
 
         public static CombatRules Load(IEnumerable<DataFile> files)
         {
@@ -234,7 +282,7 @@ namespace Game.Core.Combat
                 return default;
             if (!(root is JObject obj))
             {
-                errors.Add($"{DataJson.At(source, root)}: root must be an object with 'hit_chance', 'armour', 'resistance', 'monster_ai' and 'skill_use'.");
+                errors.Add($"{DataJson.At(source, root)}: root must be an object with 'hit_chance', 'armour', 'resistance', 'monster_ai', 'skill_use' and 'bodies'.");
                 return default;
             }
             CheckProperties(obj, RootProperties, source, errors);
@@ -244,6 +292,7 @@ namespace Game.Core.Combat
             JObject resistance = Section(obj, "resistance", ResistanceProperties, source, errors);
             JObject monsterAI = Section(obj, "monster_ai", MonsterAIProperties, source, errors);
             JObject skillUse = Section(obj, "skill_use", SkillUseProperties, source, errors);
+            JObject bodies = Section(obj, "bodies", BodiesProperties, source, errors);
 
             double min = Number(hit, "hit_chance", "min", source, errors);
             double max = Number(hit, "hit_chance", "max", source, errors);
@@ -256,6 +305,7 @@ namespace Game.Core.Combat
             double deaggro = Number(monsterAI, "monster_ai", "deaggro_multiplier", source, errors);
             double approach = Number(monsterAI, "monster_ai", "approach_fraction", source, errors);
             double release = Number(skillUse, "skill_use", "release_fraction", source, errors);
+            double defaultRadius = Number(bodies, "bodies", "default_radius", source, errors);
             if (errors.Count > 0)
                 return default;
 
@@ -268,11 +318,15 @@ namespace Game.Core.Combat
             string skillUseError = SkillUseRules.Check(release);
             if (skillUseError != null)
                 errors.Add($"{DataJson.At(source, skillUse)}: {skillUseError}");
-            if (error != null || aiError != null || skillUseError != null)
+            string bodiesError = BodyRules.Check(defaultRadius);
+            if (bodiesError != null)
+                errors.Add($"{DataJson.At(source, bodies)}: {bodiesError}");
+            if (error != null || aiError != null || skillUseError != null || bodiesError != null)
                 return default;
 
             return new CombatRules(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor,
-                                   new MonsterAIRules(deaggro, approach), new SkillUseRules(release));
+                                   new MonsterAIRules(deaggro, approach), new SkillUseRules(release),
+                                   new BodyRules(defaultRadius));
         }
 
         private static JObject Section(JObject root, string name, string[] allowed, string source, List<string> errors)

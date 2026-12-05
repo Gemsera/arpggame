@@ -13,6 +13,9 @@ namespace Game.Combat
                  "Goes away once hit events exist (U5).")]
         [SerializeField] private bool logSkillReleases;
 
+        [Tooltip("Log every hit and miss on the server: who, whom, damage per type, life and plates left. Off by default.")]
+        [SerializeField] private bool logHits;
+
         [Tooltip("Draw each melee swing's range and arc for a moment (Scene view, or Game view with Gizmos on).")]
         [SerializeField] private bool drawMeleeArcs = true;
 
@@ -24,6 +27,9 @@ namespace Game.Combat
 
         /// <summary>Off unless an enabled CombatDebugOptions turns it on.</summary>
         public static bool LogSkillReleases => Active != null && Active.logSkillReleases;
+
+        /// <summary>Off unless an enabled CombatDebugOptions turns it on.</summary>
+        public static bool LogHits => Active != null && Active.logHits;
 
         /// <summary>On unless an enabled CombatDebugOptions turns it off.</summary>
         public static bool DrawMeleeArcs => Active == null || Active.drawMeleeArcs;

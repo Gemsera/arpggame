@@ -23,6 +23,11 @@ namespace Game.Combat
                 AddComponent(entity, new MonsterMoveIntent { Value = MoveIntent.None });
                 AddComponent(entity, SkillTiming.None);
                 AddComponent(entity, SkillHit.None);
+                AddComponent(entity, new CombatSide { Value = CombatSideKind.Monsters });
+                AddComponent(entity, new Body());
+                AddComponent(entity, new CombatLife());
+                AddComponent(entity, new CombatDefences());
+                AddComponent(entity, new Health());
                 AddComponent(entity, new SkillUse());
                 AddComponent(entity, new MonsterSkillRequest());
             }

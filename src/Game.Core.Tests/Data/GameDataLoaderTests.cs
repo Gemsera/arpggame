@@ -59,7 +59,8 @@ namespace Game.Core.Tests.Data
         private const string CombatJson =
             "{'hit_chance': {'min': 5, 'max': 100, 'accuracy_factor': 1.25, 'evasion_factor': 0.2, 'evasion_exponent': 0.9}," +
             " 'armour': {'damage_factor': 5, 'max_reduction': 90}, 'resistance': {'floor': -200}," +
-            " 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}, 'skill_use': {'release_fraction': 0.5}}";
+            " 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}, 'skill_use': {'release_fraction': 0.5}," +
+            " 'bodies': {'default_radius': 0.5}}";
 
         private const string ItemBases =
             "{'bases': [{'id': 'coral_ring', 'class': 'ring', 'tags': ['ring', 'jewellery'], 'drop_level': 1, " +

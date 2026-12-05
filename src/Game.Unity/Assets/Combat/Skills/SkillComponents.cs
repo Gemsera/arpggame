@@ -27,6 +27,7 @@ namespace Game.Combat
         public SkillDelivery Delivery;
         public float MeleeRange;
         public float MeleeArcDegrees;
+        public int MeleeMaxTargets;
         public float ProjectileSpeed;
         public float ProjectileRadius;
         public float ProjectileMaxDistance;
@@ -54,6 +55,7 @@ namespace Game.Combat
                 Delivery = shape.Type,
                 MeleeRange = (float)shape.MeleeRange,
                 MeleeArcDegrees = (float)shape.MeleeArcDegrees,
+                MeleeMaxTargets = shape.MeleeMaxTargets,
                 ProjectileSpeed = (float)shape.ProjectileSpeed,
                 ProjectileRadius = (float)shape.ProjectileRadius,
                 ProjectileMaxDistance = (float)shape.ProjectileMaxDistance,

@@ -1,4 +1,6 @@
 {
+  "body_radius": 0.5,
+
   "grants": [
     { "stat": "strength", "value": 20 },
     { "stat": "dexterity", "value": 20 },

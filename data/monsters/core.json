@@ -10,6 +10,7 @@
       ],
       "skills": [{ "skill": "fireball", "level": 1 }],
       "aggro_radius": 14,
+      "body_radius": 0.5,
       "gib_set": "flesh"
     },
     {
@@ -29,6 +30,7 @@
       },
       "skills": [{ "skill": "heavy_strike", "level": 1 }],
       "aggro_radius": 10,
+      "body_radius": 0.6,
       "gib_set": "flesh"
     }
   ]

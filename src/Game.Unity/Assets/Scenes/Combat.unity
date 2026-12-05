@@ -338,7 +338,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: df8c62d7d8e3baf4a96e7e26b59ffafa, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Game.Combat::Game.Combat.CombatDebugOptions
-  logSkillReleases: 1
+  logSkillReleases: 0
+  logHits: 1
   drawMeleeArcs: 1
   meleeArcSeconds: 0.3
 --- !u!1 &1703051704

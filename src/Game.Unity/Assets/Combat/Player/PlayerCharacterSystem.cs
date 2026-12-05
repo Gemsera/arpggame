@@ -20,7 +20,8 @@ namespace Game.Combat
     /// <item>drops the characters of players that were destroyed (their <see cref="PlayerCharacterLink"/> is left);</item>
     /// <item>makes a character for each new player (the spawner's default class, level and skill);</item>
     /// <item>for every character whose Version changed, writes <see cref="MoveSpeed"/> from movement_speed and
-    /// <see cref="SkillTiming"/> and <see cref="SkillHit"/> from its first skill, compiled.</item>
+    /// <see cref="SkillTiming"/> and <see cref="SkillHit"/> from its first skill, compiled, and its fight numbers
+    /// (<see cref="CombatBake"/>: defences, body, life and plate maximums).</item>
     /// </list>
     /// </summary>
     /// <remarks>
@@ -39,6 +40,7 @@ namespace Game.Combat
         private readonly HashSet<Entity> _justSpawned = new HashSet<Entity>();
         private GameData _indicesData;
         private CombatStatIndices _indices;
+        private float _bodyRadius;
 
         /// <summary>A player entity's character; false if it has none (not a player, or not set up yet).</summary>
         public bool TryGetCharacter(Entity player, out Character character) => _roster.TryGet(player, out character);
@@ -57,6 +59,7 @@ namespace Game.Combat
                 if (!ReferenceEquals(data, _indicesData))
                 {
                     _indices = CombatStatIndices.Create(data.Stats);
+                    _bodyRadius = (float)data.CombatRules.Bodies.RadiusOr(data.CharacterBodyRadius);
                     _indicesData = data;
                 }
                 AddNewPlayers(data, ecb);
@@ -155,6 +158,7 @@ namespace Game.Combat
                 CompiledSkill skill = character.Skills.Count > 0 ? character.GetCompiledSkill(character.Skills[0].Skill.Id) : null;
                 EntityManager.SetComponentData(player, SkillTiming.From(skill, skillUse));
                 EntityManager.SetComponentData(player, SkillHit.From(skill));
+                CombatBake.Apply(EntityManager, player, character.Stats, _indices, _bodyRadius);
                 if (skill != null && !skill.Usable)
                     Debug.LogWarning($"[Combat] Server: the player's {skill.Skill.Id} can't be used ({skill.UnusableReason}).");
 

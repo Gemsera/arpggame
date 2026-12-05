@@ -58,6 +58,12 @@ namespace Game.Core.Monsters
         public double DeaggroRadius { get; }
 
         /// <summary>
+        /// The radius of the monster's body on the ground (world units), what hits test against. 0 when data gives none,
+        /// and then the combat rules' default applies (<see cref="Game.Core.Combat.BodyRules.RadiusOr"/>).
+        /// </summary>
+        public double BodyRadius { get; }
+
+        /// <summary>
         /// Its gib set's index in <see cref="Game.Core.Combat.DeathEffectTable.GibSets"/> (flesh, bone...), which picks the
         /// material burst it dies with; the table's default when data names none; -1 when there's no death effect table.
         /// </summary>
@@ -66,7 +72,8 @@ namespace Game.Core.Monsters
         public IReadOnlyList<MonsterSkill> Skills => _skills;
 
         internal MonsterDefinition(int index, string id, MonsterGrant[] grants, MonsterAttack attack, MonsterSkill[] skills,
-                                   double aggroRadius = 0.0, int gibSet = -1, double deaggroRadius = 0.0)
+                                   double aggroRadius = 0.0, int gibSet = -1, double deaggroRadius = 0.0,
+                                   double bodyRadius = 0.0)
         {
             Index = index;
             Id = id;
@@ -75,6 +82,7 @@ namespace Game.Core.Monsters
             AggroRadius = aggroRadius;
             GibSet = gibSet;
             DeaggroRadius = deaggroRadius;
+            BodyRadius = bodyRadius;
             _skills = skills;
         }
 

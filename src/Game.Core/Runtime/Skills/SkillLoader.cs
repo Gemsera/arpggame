@@ -18,7 +18,8 @@ namespace Game.Core.Skills
     /// </code>
     /// "tags" are skill tags (data/tags) and must include exactly one of "attack" and "spell", which makes
     /// the skill an attack or a spell. "delivery" is an object with a "type" and that type's numbers (world units and
-    /// seconds, each finite and above 0): melee has "range" and "arc_degrees" (at most 360); projectile has "speed",
+    /// seconds, each finite and above 0): melee has "range" and "arc_degrees" (at most 360), and optionally "max_targets"
+    /// (a whole number, 1 or more, default 1: how many targets one swing hits, closest first); projectile has "speed",
     /// "radius" and "max_distance". The other type's numbers are refused. "weapon_tags" (attacks only,
     /// required for them) are item tags; the weapon needs at least one. "stats" (optional) are constant
     /// stats; "levels" is the level table, numbered 1, 2, 3... in order, each row with its own "stats".
@@ -36,7 +37,7 @@ namespace Game.Core.Skills
 
         private static readonly string[] SkillProperties = { "id", "tags", "delivery", "weapon_tags", "stats", "levels", "release_fraction" };
         private static readonly string[] LevelProperties = { "level", "stats" };
-        private static readonly string[] MeleeProperties = { "type", "range", "arc_degrees" };
+        private static readonly string[] MeleeProperties = { "type", "range", "arc_degrees", "max_targets" };
         private static readonly string[] ProjectileProperties = { "type", "speed", "radius", "max_distance" };
 
         public static SkillRegistry Load(IEnumerable<DataFile> files, StatRegistry stats, TagRegistry skillTags, TagRegistry itemTags)
@@ -282,6 +283,7 @@ namespace Game.Core.Skills
             {
                 double range = DeliveryNumber(delivery, "range", at, name, errors);
                 double arc = DeliveryNumber(delivery, "arc_degrees", at, name, errors);
+                int maxTargets = MaxTargets(delivery["max_targets"], at, name, errors);
                 if (errors.Count > errorsBefore)
                     return default;
                 if (!(arc <= 360.0))
@@ -289,13 +291,28 @@ namespace Game.Core.Skills
                     errors.Add($"{at}: {name}: 'delivery.arc_degrees' must be at most 360.");
                     return default;
                 }
-                return DeliveryShape.Melee(range, arc);
+                return DeliveryShape.Melee(range, arc, maxTargets);
             }
 
             double speed = DeliveryNumber(delivery, "speed", at, name, errors);
             double radius = DeliveryNumber(delivery, "radius", at, name, errors);
             double maxDistance = DeliveryNumber(delivery, "max_distance", at, name, errors);
             return errors.Count > errorsBefore ? default : DeliveryShape.Projectile(speed, radius, maxDistance);
+        }
+
+        /// <summary>Optional melee "max_targets": a whole number, 1 or more; 1 when absent.</summary>
+        private static int MaxTargets(JToken t, string at, string name, List<string> errors)
+        {
+            if (t == null || t.Type == JTokenType.Null)
+                return 1;
+            if (t.Type == JTokenType.Integer)
+            {
+                long value = (long)t;
+                if (value >= 1 && value <= int.MaxValue)
+                    return (int)value;
+            }
+            errors.Add($"{at}: {name}: 'delivery.max_targets' must be a whole number, 1 or more (leave it out for 1).");
+            return 1;
         }
 
         /// <summary>A required delivery number, finite and above 0; 0 (and an error) otherwise.</summary>

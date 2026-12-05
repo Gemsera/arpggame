@@ -3,5 +3,6 @@
   "armour": { "damage_factor": 5, "max_reduction": 90 },
   "resistance": { "floor": -200 },
   "monster_ai": { "deaggro_multiplier": 2, "approach_fraction": 0.9 },
-  "skill_use": { "release_fraction": 0.5 }
+  "skill_use": { "release_fraction": 0.5 },
+  "bodies": { "default_radius": 0.5 }
 }

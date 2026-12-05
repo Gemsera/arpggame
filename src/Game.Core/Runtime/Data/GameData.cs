@@ -26,6 +26,12 @@ namespace Game.Core.Data
         /// <summary>Grants every character starts with: attributes, base pools, attribute bonuses.</summary>
         public IReadOnlyList<StatGrant> CharacterBase { get; }
 
+        /// <summary>
+        /// The radius of a character's body (world units) from the character base, what hits test against; 0 when data
+        /// gives none, and then the combat rules' default applies.
+        /// </summary>
+        public double CharacterBodyRadius { get; }
+
         /// <summary>Character classes (ranger, warrior, witch) with the grants each adds on top of the base.</summary>
         public CharacterClassRegistry CharacterClasses { get; }
 
@@ -90,7 +96,8 @@ namespace Game.Core.Data
                           MonsterLevelTable monsterLevels, MonsterBase monsterBase, DeathEffectTable deathEffects,
                           MonsterRegistry monsters,
                           TagRegistry modTags, ModCategoryRegistry modCategories, ModRegistry mods,
-                          DropRates dropRates, OrbSettings orbSettings, CombatRules combatRules)
+                          DropRates dropRates, OrbSettings orbSettings, CombatRules combatRules,
+                          double characterBodyRadius = 0.0)
         {
             Tags = tags;
             Stats = stats;
@@ -113,6 +120,7 @@ namespace Game.Core.Data
             DropRates = dropRates;
             OrbSettings = orbSettings;
             CombatRules = combatRules;
+            CharacterBodyRadius = characterBodyRadius;
         }
 
         /// <summary>Adds the character base grants to a collection under <see cref="CharacterBaseSource"/>.</summary>
@@ -195,7 +203,7 @@ namespace Game.Core.Data
 
             TagRegistry tags = TagDataLoader.Load(Read(readFolder, TagsFolder));
             StatRegistry stats = StatDataLoader.Load(Read(readFolder, StatsFolder), tags);
-            List<StatGrant> characterBase = LoadGrants(Read(readFolder, CharactersFolder), stats, "Character");
+            CharacterBaseData characterBase = CharacterBaseLoader.Load(Read(readFolder, CharactersFolder), stats);
             CharacterClassRegistry characterClasses = CharacterClassLoader.Load(Read(readFolder, CharacterClassesFolder), stats);
             TagRegistry itemTags = ItemTagLoader.Load(Read(readFolder, ItemTagsFolder), tags, out ItemTagSkillTags itemTagSkillTags);
             InventorySettings inventory = InventorySettingsLoader.Load(Read(readFolder, InventoryFolder));
@@ -215,8 +223,9 @@ namespace Game.Core.Data
             DropRates dropRates = DropRatesLoader.Load(Read(readFolder, DropRatesFolder));
             OrbSettings orbSettings = OrbSettingsLoader.Load(Read(readFolder, CraftingFolder));
             CombatRules combatRules = CombatRulesLoader.Load(Read(readFolder, CombatFolder));
-            return new GameData(tags, stats, characterBase, characterClasses, itemTags, itemTagSkillTags, inventory, itemClasses, itemBases, containers, skills,
-                                monsterLevels, monsterBase, deathEffects, monsters, modTags, modCategories, mods, dropRates, orbSettings, combatRules);
+            return new GameData(tags, stats, characterBase.Grants, characterClasses, itemTags, itemTagSkillTags, inventory, itemClasses, itemBases, containers, skills,
+                                monsterLevels, monsterBase, deathEffects, monsters, modTags, modCategories, mods, dropRates, orbSettings, combatRules,
+                                characterBase.BodyRadius);
         }
 
         /// <summary>Loads from a data folder on disk (tests, tools, server, desktop builds).</summary>
@@ -225,22 +234,6 @@ namespace Game.Core.Data
             if (dataRoot == null)
                 throw new ArgumentNullException(nameof(dataRoot));
             return Load(folder => DataFiles.ReadFolder(dataRoot, folder));
-        }
-
-        /// <summary>Reads every grants file in a folder, in path order; throws with all errors.</summary>
-        private static List<StatGrant> LoadGrants(IReadOnlyList<DataFile> files, StatRegistry stats, string domain)
-        {
-            var sorted = new List<DataFile>(files);
-            sorted.Sort((a, b) => string.CompareOrdinal(a.Path, b.Path));
-
-            var errors = new List<string>();
-            var grants = new List<StatGrant>();
-            foreach (DataFile file in sorted)
-                grants.AddRange(StatGrantReader.ReadFile(file.Text, file.Path, stats, errors));
-
-            if (errors.Count > 0)
-                throw new DataLoadException(domain, errors);
-            return grants;
         }
 
         private static IReadOnlyList<DataFile> Read(Func<string, IReadOnlyList<DataFile>> readFolder, string folder)

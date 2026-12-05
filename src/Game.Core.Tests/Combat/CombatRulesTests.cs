@@ -12,10 +12,11 @@ namespace Game.Core.Tests.Combat
         private const string Valid =
             "{'hit_chance': {'min': 5, 'max': 100, 'accuracy_factor': 1.25, 'evasion_factor': 0.2, 'evasion_exponent': 0.9}," +
             " 'armour': {'damage_factor': 5, 'max_reduction': 90}, 'resistance': {'floor': -200}," +
-            " 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}, 'skill_use': {'release_fraction': 0.5}}";
+            " 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}, 'skill_use': {'release_fraction': 0.5}," +
+            " 'bodies': {'default_radius': 0.5}}";
 
         /// <summary>
-        /// Adds valid monster_ai and skill_use sections to an object that lacks them, so cases about the other sections
+        /// Adds valid monster_ai, skill_use and bodies sections to an object that lacks them, so cases about the other sections
         /// fail only for their own reason (a missing section stops the loader before the range checks).
         /// </summary>
         private static string AddNewSections(string json)
@@ -26,8 +27,14 @@ namespace Game.Core.Tests.Combat
                 json = json.Substring(0, json.LastIndexOf('}')) + ", 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}}";
             if (!json.Contains("skill_use"))
                 json = json.Substring(0, json.LastIndexOf('}')) + ", 'skill_use': {'release_fraction': 0.5}}";
+            if (!json.Contains("bodies"))
+                json = json.Substring(0, json.LastIndexOf('}')) + ", 'bodies': {'default_radius': 0.5}}";
             return json;
         }
+
+        /// <summary>The valid file with its bodies section replaced.</summary>
+        private static string WithBodies(string bodies) =>
+            Valid.Replace("'bodies': {'default_radius': 0.5}", "'bodies': " + bodies);
 
         /// <summary>The valid file with its skill_use section replaced.</summary>
         private static string WithSkillUse(string skillUse) =>
@@ -64,6 +71,8 @@ namespace Game.Core.Tests.Combat
             Assert.That(r.MonsterAI.ApproachFraction, Is.EqualTo(0.9));
             Assert.That(r.SkillUse.IsEmpty, Is.False);
             Assert.That(r.SkillUse.ReleaseFraction, Is.EqualTo(0.5));
+            Assert.That(r.Bodies.IsEmpty, Is.False);
+            Assert.That(r.Bodies.DefaultRadius, Is.EqualTo(0.5));
         }
 
         [Test]
@@ -109,9 +118,9 @@ namespace Game.Core.Tests.Combat
         [Test]
         public void EveryMissingNumber_IsReportedAtOnce()
         {
-            var e = Assert.Throws<DataLoadException>(() => Load("{'hit_chance': {}, 'armour': {}, 'resistance': {}, 'monster_ai': {}, 'skill_use': {}}"));
+            var e = Assert.Throws<DataLoadException>(() => Load("{'hit_chance': {}, 'armour': {}, 'resistance': {}, 'monster_ai': {}, 'skill_use': {}, 'bodies': {}}"));
 
-            Assert.That(e!.Errors, Has.Count.EqualTo(11));
+            Assert.That(e!.Errors, Has.Count.EqualTo(12));
         }
 
         // --- monster_ai ---
@@ -184,7 +193,7 @@ namespace Game.Core.Tests.Combat
         [Test]
         public void MissingSkillUse_IsReported()
         {
-            string json = Valid.Replace(", 'skill_use': {'release_fraction': 0.5}", "");
+            string json = Valid.Replace(" 'skill_use': {'release_fraction': 0.5},", "");
 
             var e = Assert.Throws<DataLoadException>(() => Load(json));
 
@@ -224,6 +233,46 @@ namespace Game.Core.Tests.Combat
             Assert.That(new CombatRules(5, 100, 1.25, 0.2, 0.9, 5, 90, -200).SkillUse.IsEmpty, Is.True);
         }
 
+        // --- bodies ---
+
+        [Test]
+        public void MissingBodies_IsReported()
+        {
+            string json = Valid.Replace(", 'bodies': {'default_radius': 0.5}", "");
+
+            var e = Assert.Throws<DataLoadException>(() => Load(json));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1));
+            Assert.That(e.Errors[0], Does.Contain("'bodies' must be an object"));
+        }
+
+        [TestCase("{'default_radius': 0}", "Default body radius must be a finite number greater than 0")]
+        [TestCase("{'default_radius': -1}", "Default body radius must be a finite number greater than 0")]
+        [TestCase("{'default_radius': '0.5'}", "'bodies.default_radius' must be a number")]
+        [TestCase("{}", "'bodies.default_radius' must be a number")]
+        [TestCase("{'default_radius': 0.5, 'height': 2}", "unknown property 'height'")]
+        [TestCase("[]", "'bodies' must be an object")]
+        public void BadBodies_IsReported(string bodies, string expected)
+        {
+            var e = Assert.Throws<DataLoadException>(() => Load(WithBodies(bodies)));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1), string.Join("\n", e.Errors));
+            Assert.That(e.Errors[0], Does.Contain(expected));
+        }
+
+        [Test]
+        public void BodyRules_RadiusOr_UsesTheOwnRadius_OrTheDefault()
+        {
+            var rules = new BodyRules(0.5);
+
+            Assert.That(rules.RadiusOr(0.8), Is.EqualTo(0.8));
+            Assert.That(rules.RadiusOr(0.0), Is.EqualTo(0.5));
+            Assert.That(rules.RadiusOr(double.PositiveInfinity), Is.EqualTo(0.5));
+            Assert.That(default(BodyRules).RadiusOr(0.0), Is.EqualTo(0.0));
+            Assert.Throws<ArgumentException>(() => _ = new BodyRules(0));
+            Assert.That(new CombatRules(5, 100, 1.25, 0.2, 0.9, 5, 90, -200).Bodies.IsEmpty, Is.True);
+        }
+
         [Test]
         public void Constructor_ChecksItsValues()
         {
@@ -242,6 +291,7 @@ namespace Game.Core.Tests.Combat
             Assert.That(data.CombatRules.IsEmpty, Is.False);
             Assert.That(data.CombatRules.MonsterAI.IsEmpty, Is.False);
             Assert.That(data.CombatRules.SkillUse.IsEmpty, Is.False);
+            Assert.That(data.CombatRules.Bodies.IsEmpty, Is.False);
         }
     }
 }

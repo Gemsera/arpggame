@@ -17,7 +17,7 @@ namespace Game.Core.Monsters
     ///       "attack": { "weapon_tags": ["melee_weapon"], "damage": { "physical": [4, 7] },
     ///                   "attack_speed": 1.2, "critical_chance": 5 },
     ///       "skills": [ { "skill": "heavy_strike", "level": 1 } ],
-    ///       "aggro_radius": 12, "deaggro_radius": 30, "gib_set": "flesh" } ] }
+    ///       "aggro_radius": 12, "deaggro_radius": 30, "body_radius": 0.6, "gib_set": "flesh" } ] }
     /// </code>
     /// "stats" (optional) are grants; each may "scale" by a level table column. Local and skill stats are refused.
     /// "attack" (optional) is the base its attack skills use instead of a weapon: "weapon_tags" are the item tags it
@@ -28,7 +28,9 @@ namespace Game.Core.Monsters
     /// is how close a player must come before the monster notices them; without it the monster never does (a training
     /// dummy). How close it attacks from is its skill's reach, not a monster number. "deaggro_radius" (optional, world
     /// units, finite, at least the aggro radius, only with an aggro radius) is how far a target can get before the
-    /// monster gives up; without it the combat rules' default applies (aggro radius × "deaggro_multiplier"). "gib_set"
+    /// monster gives up; without it the combat rules' default applies (aggro radius × "deaggro_multiplier").
+    /// "body_radius" (optional, world units, finite, above 0) is the radius of its body, what hits test against; without
+    /// it the combat rules' "bodies.default_radius" applies. "gib_set"
     /// (optional) names one of
     /// data/death_effects' gib sets, which picks the material burst it dies with; without it the monster uses the
     /// default gib set (-1 when there's no death effect table).
@@ -39,7 +41,7 @@ namespace Game.Core.Monsters
     {
         private const string Domain = "Monster";
 
-        private static readonly string[] MonsterProperties = { "id", "stats", "attack", "skills", "aggro_radius", "deaggro_radius", "gib_set" };
+        private static readonly string[] MonsterProperties = { "id", "stats", "attack", "skills", "aggro_radius", "deaggro_radius", "body_radius", "gib_set" };
         private static readonly string[] AttackProperties = { "weapon_tags", "damage", "attack_speed", "critical_chance" };
         private static readonly string[] SkillProperties = { "skill", "level" };
 
@@ -94,7 +96,8 @@ namespace Game.Core.Monsters
             for (int i = 0; i < monsters.Length; i++)
             {
                 Parsed p = ctx.Parsed[i];
-                monsters[i] = new MonsterDefinition(i, p.Id, p.Grants, p.Attack, p.Skills, p.AggroRadius, p.GibSet, p.DeaggroRadius);
+                monsters[i] = new MonsterDefinition(i, p.Id, p.Grants, p.Attack, p.Skills, p.AggroRadius, p.GibSet, p.DeaggroRadius,
+                                                     p.BodyRadius);
             }
             return new MonsterRegistry(monsters);
         }
@@ -119,6 +122,7 @@ namespace Game.Core.Monsters
             public MonsterSkill[] Skills;
             public double AggroRadius;
             public double DeaggroRadius;
+            public double BodyRadius;
             public int GibSet;
         }
 
@@ -194,13 +198,14 @@ namespace Game.Core.Monsters
             bool hasAggroToken = aggroToken != null && aggroToken.Type != JTokenType.Null;
             bool aggroOk = errors.Count == errorsBeforeAggro;
             double deaggroRadius = ReadDeaggroRadius(obj["deaggro_radius"], at, name, hasAggroToken, aggroOk, aggroRadius, errors);
+            double bodyRadius = ReadBodyRadius(obj["body_radius"], at, name, errors);
             int gibSet = ReadGibSet(obj["gib_set"], at, name, ctx.DeathEffects, errors);
 
             if (errors.Count == errorsBefore)
                 ctx.Parsed.Add(new Parsed
                 {
                     Id = id, Grants = grants, Attack = attack, Skills = skills,
-                    AggroRadius = aggroRadius, DeaggroRadius = deaggroRadius, GibSet = gibSet,
+                    AggroRadius = aggroRadius, DeaggroRadius = deaggroRadius, BodyRadius = bodyRadius, GibSet = gibSet,
                 });
         }
 
@@ -264,6 +269,19 @@ namespace Game.Core.Monsters
             if (aggroOk && radius < aggroRadius)
             {
                 errors.Add($"{at}: {name}: 'deaggro_radius' ({radius}) must be at least its 'aggro_radius' ({aggroRadius}).");
+                return 0.0;
+            }
+            return radius;
+        }
+
+        /// <summary>Optional; 0 when absent (the combat rules' default applies), otherwise a finite number above 0.</summary>
+        private static double ReadBodyRadius(JToken t, string at, string name, List<string> errors)
+        {
+            if (t == null || t.Type == JTokenType.Null)
+                return 0.0;
+            if (!MonsterData.TryGetNumber(t, out double radius) || !(radius > 0.0))
+            {
+                errors.Add($"{at}: {name}: 'body_radius' must be a finite number greater than 0 (leave it out for the default).");
                 return 0.0;
             }
             return radius;
