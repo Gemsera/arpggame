@@ -15,6 +15,8 @@ namespace Game.Combat
     [UpdateAfter(typeof(PlateRegrowSystem))]
     [UpdateAfter(typeof(PlayerCharacterSystem))]
     [UpdateAfter(typeof(MonsterSystem))]
+    [UpdateAfter(typeof(DeathSystem))]
+    [UpdateAfter(typeof(PlayerRespawnSystem))]
     public partial struct HealthSyncSystem : ISystem
     {
         [BurstCompile]
@@ -34,6 +36,7 @@ namespace Game.Combat
                     LifeFraction = (float)math.clamp(l.Life.Fraction, 0.0, 1.0),
                     Plates = (byte)math.clamp(l.Plates.Intact, 0, 255),
                     MaxPlates = (byte)math.clamp(l.Plates.Maximum, 0, 255),
+                    IsDead = l.Life.IsDead,
                 };
             }
 

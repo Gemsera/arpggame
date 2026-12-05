@@ -1,5 +1,6 @@
 using Game.Core.Combat;
 using Game.Core.Skills;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 
@@ -28,8 +29,8 @@ namespace Game.Combat
     }
 
     /// <summary>
-    /// Server only: one resolved hit, for whoever shows or sends it. In U5a a debug log reads these
-    /// (<see cref="HitLogSystem"/>); U5b sends them to clients from one event system.
+    /// Server only: one resolved hit, for whoever shows or sends it: <see cref="CombatEventSystem"/> sends it to clients
+    /// (and clears the buffer), <see cref="HitLogSystem"/> can log it, <see cref="DeathSystem"/> acts on kills.
     /// </summary>
     public struct HitEvent : IBufferElementData
     {
@@ -57,7 +58,34 @@ namespace Game.Combat
         public DeathInfo Death;
     }
 
-    /// <summary>Server only: marks the one entity that holds the <see cref="HitRequest"/> and <see cref="HitEvent"/> buffers.</summary>
+    /// <summary>
+    /// Server only: one death, for whoever shows or sends it, with everything the client needs to show it after the
+    /// entity is gone (a dead monster is removed at once): where it was, which way it faced, how it died, and its gib
+    /// set for the layered death effect.
+    /// </summary>
+    public struct DeathEvent : IBufferElementData
+    {
+        public Entity Target;
+
+        /// <summary>The dead entity's world position.</summary>
+        public float3 Position;
+
+        /// <summary>The ground direction (x, z) it faced, length 1.</summary>
+        public float2 Facing;
+
+        public DeathInfo Death;
+
+        /// <summary>The gib set id (data/death_effects); empty means the table's default (players, monsters without one).</summary>
+        public FixedString32Bytes GibSet;
+
+        /// <summary>A player died (it respawns) rather than a monster (it's removed).</summary>
+        public bool IsPlayer;
+    }
+
+    /// <summary>
+    /// Server only: marks the one entity that holds the <see cref="HitRequest"/>, <see cref="HitEvent"/> and
+    /// <see cref="DeathEvent"/> buffers.
+    /// </summary>
     public struct CombatQueues : IComponentData
     {
     }

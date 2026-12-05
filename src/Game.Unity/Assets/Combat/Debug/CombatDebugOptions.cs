@@ -9,12 +9,12 @@ namespace Game.Combat
     [DisallowMultipleComponent]
     public sealed class CombatDebugOptions : MonoBehaviour
     {
-        [Tooltip("Log every skill release on the server. Floods the Console with many monsters; off by default. " +
-                 "Goes away once hit events exist (U5).")]
-        [SerializeField] private bool logSkillReleases;
 
         [Tooltip("Log every hit and miss on the server: who, whom, damage per type, life and plates left. Off by default.")]
         [SerializeField] private bool logHits;
+
+        [Tooltip("Log the hit and death events each client receives, with the resolved death effects. Off by default.")]
+        [SerializeField] private bool logClientEvents;
 
         [Tooltip("Draw each melee swing's range and arc for a moment (Scene view, or Game view with Gizmos on).")]
         [SerializeField] private bool drawMeleeArcs = true;
@@ -25,11 +25,12 @@ namespace Game.Combat
         /// <summary>The enabled options, if any.</summary>
         public static CombatDebugOptions Active { get; private set; }
 
-        /// <summary>Off unless an enabled CombatDebugOptions turns it on.</summary>
-        public static bool LogSkillReleases => Active != null && Active.logSkillReleases;
 
         /// <summary>Off unless an enabled CombatDebugOptions turns it on.</summary>
         public static bool LogHits => Active != null && Active.logHits;
+
+        /// <summary>Off unless an enabled CombatDebugOptions turns it on.</summary>
+        public static bool LogClientEvents => Active != null && Active.logClientEvents;
 
         /// <summary>On unless an enabled CombatDebugOptions turns it off.</summary>
         public static bool DrawMeleeArcs => Active == null || Active.drawMeleeArcs;

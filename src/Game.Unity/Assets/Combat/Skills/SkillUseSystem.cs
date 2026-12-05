@@ -33,10 +33,12 @@ namespace Game.Combat
             float deltaTime = SystemAPI.Time.DeltaTime;
             bool isServer = state.WorldUnmanaged.IsServer();
 
-            foreach (var (use, timing, input, transform) in SystemAPI
-                         .Query<RefRW<SkillUse>, RefRO<SkillTiming>, RefRO<PlayerCommand>, RefRW<LocalTransform>>()
+            foreach (var (use, timing, input, transform, health) in SystemAPI
+                         .Query<RefRW<SkillUse>, RefRO<SkillTiming>, RefRO<PlayerCommand>, RefRW<LocalTransform>, RefRO<Health>>()
                          .WithAll<Simulate, Player>())
             {
+                if (health.ValueRO.IsDead)
+                    continue; // dead players use no skills (the server cancelled any use in progress)
                 Step(ref use.ValueRW, timing.ValueRO, input.ValueRO.UseSkill, input.ValueRO.AimPoint,
                      ref transform.ValueRW, deltaTime, isServer);
             }

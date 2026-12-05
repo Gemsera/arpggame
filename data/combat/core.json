@@ -4,5 +4,6 @@
   "resistance": { "floor": -200 },
   "monster_ai": { "deaggro_multiplier": 2, "approach_fraction": 0.9 },
   "skill_use": { "release_fraction": 0.5 },
-  "bodies": { "default_radius": 0.5 }
+  "bodies": { "default_radius": 0.5 },
+  "player": { "respawn_seconds": 3 }
 }

@@ -68,6 +68,12 @@ namespace Game.Combat
 
         /// <summary>Maximum plates (capped at 255 on the wire).</summary>
         [GhostField] public byte MaxPlates;
+
+        /// <summary>
+        /// Dead (life ran out). Dead players can't move or use skills until they respawn; prediction reads this flag too,
+        /// so the owner's client stops at the same moment. Monsters are removed when they die.
+        /// </summary>
+        [GhostField] public bool IsDead;
     }
 
     /// <summary>

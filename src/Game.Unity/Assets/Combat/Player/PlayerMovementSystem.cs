@@ -12,7 +12,8 @@ namespace Game.Combat
     /// them to face where they move. Runs in the predicted simulation on both sides: the server computes the real
     /// movement, the owning client predicts it (and re-runs it after rollbacks), both through
     /// <see cref="GroundMotion.Step"/>. A player using a skill doesn't move (<see cref="SkillUseSystem"/> runs first and
-    /// faces the aim). Height (y) is kept. No collision yet.
+    /// faces the aim), and a dead player doesn't move (<see cref="Health.IsDead"/>, read the same way on both sides).
+    /// Height (y) is kept. No collision yet.
     /// </summary>
     [BurstCompile]
     [UpdateInGroup(typeof(PredictedSimulationSystemGroup))]
@@ -28,11 +29,11 @@ namespace Game.Combat
         public void OnUpdate(ref SystemState state)
         {
             float deltaTime = SystemAPI.Time.DeltaTime;
-            foreach (var (transform, input, speed, use) in SystemAPI
-                         .Query<RefRW<LocalTransform>, RefRO<PlayerCommand>, RefRO<MoveSpeed>, RefRO<SkillUse>>()
+            foreach (var (transform, input, speed, use, health) in SystemAPI
+                         .Query<RefRW<LocalTransform>, RefRO<PlayerCommand>, RefRO<MoveSpeed>, RefRO<SkillUse>, RefRO<Health>>()
                          .WithAll<Simulate, Player>())
             {
-                if (use.ValueRO.IsBusy)
+                if (use.ValueRO.IsBusy || health.ValueRO.IsDead)
                     continue;
 
                 float3 position = transform.ValueRO.Position;

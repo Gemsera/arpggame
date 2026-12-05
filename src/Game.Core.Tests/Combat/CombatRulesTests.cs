@@ -13,10 +13,10 @@ namespace Game.Core.Tests.Combat
             "{'hit_chance': {'min': 5, 'max': 100, 'accuracy_factor': 1.25, 'evasion_factor': 0.2, 'evasion_exponent': 0.9}," +
             " 'armour': {'damage_factor': 5, 'max_reduction': 90}, 'resistance': {'floor': -200}," +
             " 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}, 'skill_use': {'release_fraction': 0.5}," +
-            " 'bodies': {'default_radius': 0.5}}";
+            " 'bodies': {'default_radius': 0.5}, 'player': {'respawn_seconds': 3}}";
 
         /// <summary>
-        /// Adds valid monster_ai, skill_use and bodies sections to an object that lacks them, so cases about the other sections
+        /// Adds valid monster_ai, skill_use, bodies and player sections to an object that lacks them, so cases about the other sections
         /// fail only for their own reason (a missing section stops the loader before the range checks).
         /// </summary>
         private static string AddNewSections(string json)
@@ -29,8 +29,14 @@ namespace Game.Core.Tests.Combat
                 json = json.Substring(0, json.LastIndexOf('}')) + ", 'skill_use': {'release_fraction': 0.5}}";
             if (!json.Contains("bodies"))
                 json = json.Substring(0, json.LastIndexOf('}')) + ", 'bodies': {'default_radius': 0.5}}";
+            if (!json.Contains("'player'"))
+                json = json.Substring(0, json.LastIndexOf('}')) + ", 'player': {'respawn_seconds': 3}}";
             return json;
         }
+
+        /// <summary>The valid file with its player section replaced.</summary>
+        private static string WithPlayer(string player) =>
+            Valid.Replace("'player': {'respawn_seconds': 3}", "'player': " + player);
 
         /// <summary>The valid file with its bodies section replaced.</summary>
         private static string WithBodies(string bodies) =>
@@ -73,6 +79,8 @@ namespace Game.Core.Tests.Combat
             Assert.That(r.SkillUse.ReleaseFraction, Is.EqualTo(0.5));
             Assert.That(r.Bodies.IsEmpty, Is.False);
             Assert.That(r.Bodies.DefaultRadius, Is.EqualTo(0.5));
+            Assert.That(r.Player.IsSet, Is.True);
+            Assert.That(r.Player.RespawnSeconds, Is.EqualTo(3.0));
         }
 
         [Test]
@@ -118,9 +126,9 @@ namespace Game.Core.Tests.Combat
         [Test]
         public void EveryMissingNumber_IsReportedAtOnce()
         {
-            var e = Assert.Throws<DataLoadException>(() => Load("{'hit_chance': {}, 'armour': {}, 'resistance': {}, 'monster_ai': {}, 'skill_use': {}, 'bodies': {}}"));
+            var e = Assert.Throws<DataLoadException>(() => Load("{'hit_chance': {}, 'armour': {}, 'resistance': {}, 'monster_ai': {}, 'skill_use': {}, 'bodies': {}, 'player': {}}"));
 
-            Assert.That(e!.Errors, Has.Count.EqualTo(12));
+            Assert.That(e!.Errors, Has.Count.EqualTo(13));
         }
 
         // --- monster_ai ---
@@ -238,7 +246,7 @@ namespace Game.Core.Tests.Combat
         [Test]
         public void MissingBodies_IsReported()
         {
-            string json = Valid.Replace(", 'bodies': {'default_radius': 0.5}", "");
+            string json = Valid.Replace(" 'bodies': {'default_radius': 0.5},", "");
 
             var e = Assert.Throws<DataLoadException>(() => Load(json));
 
@@ -273,6 +281,52 @@ namespace Game.Core.Tests.Combat
             Assert.That(new CombatRules(5, 100, 1.25, 0.2, 0.9, 5, 90, -200).Bodies.IsEmpty, Is.True);
         }
 
+        // --- player ---
+
+        [Test]
+        public void MissingPlayer_IsReported()
+        {
+            string json = Valid.Replace(", 'player': {'respawn_seconds': 3}", "");
+
+            var e = Assert.Throws<DataLoadException>(() => Load(json));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1));
+            Assert.That(e.Errors[0], Does.Contain("'player' must be an object"));
+        }
+
+        [TestCase("{'respawn_seconds': -1}", "Respawn seconds must be a finite number, 0 or more")]
+        [TestCase("{'respawn_seconds': '3'}", "'player.respawn_seconds' must be a number")]
+        [TestCase("{}", "'player.respawn_seconds' must be a number")]
+        [TestCase("{'respawn_seconds': 3, 'lives': 1}", "unknown property 'lives'")]
+        [TestCase("[]", "'player' must be an object")]
+        public void BadPlayer_IsReported(string player, string expected)
+        {
+            var e = Assert.Throws<DataLoadException>(() => Load(WithPlayer(player)));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1), string.Join("\n", e.Errors));
+            Assert.That(e.Errors[0], Does.Contain(expected));
+        }
+
+        [Test]
+        public void RespawnSecondsOfZero_IsAllowed()
+        {
+            CombatRules r = Load(WithPlayer("{'respawn_seconds': 0}"));
+
+            Assert.That(r.Player.IsSet, Is.True);
+            Assert.That(r.Player.RespawnSeconds, Is.EqualTo(0.0));
+        }
+
+        [Test]
+        public void PlayerRules_Constructor_ChecksItsValue()
+        {
+            Assert.That(new PlayerRules(3).IsSet, Is.True);
+            Assert.That(default(PlayerRules).IsSet, Is.False);
+            Assert.Throws<ArgumentException>(() => _ = new PlayerRules(-0.1));
+            Assert.Throws<ArgumentException>(() => _ = new PlayerRules(double.NaN));
+            Assert.Throws<ArgumentException>(() => _ = new PlayerRules(double.PositiveInfinity));
+            Assert.That(new CombatRules(5, 100, 1.25, 0.2, 0.9, 5, 90, -200).Player.IsSet, Is.False);
+        }
+
         [Test]
         public void Constructor_ChecksItsValues()
         {
@@ -292,6 +346,7 @@ namespace Game.Core.Tests.Combat
             Assert.That(data.CombatRules.MonsterAI.IsEmpty, Is.False);
             Assert.That(data.CombatRules.SkillUse.IsEmpty, Is.False);
             Assert.That(data.CombatRules.Bodies.IsEmpty, Is.False);
+            Assert.That(data.CombatRules.Player.IsSet, Is.True);
         }
     }
 }

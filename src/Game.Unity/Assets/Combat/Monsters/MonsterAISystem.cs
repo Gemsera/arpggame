@@ -36,8 +36,13 @@ namespace Game.Combat
         public void OnUpdate(ref SystemState state)
         {
             var players = new NativeList<PlayerPoint>(8, Allocator.Temp);
-            foreach (var (transform, entity) in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<Player>().WithEntityAccess())
-                players.Add(new PlayerPoint { Entity = entity, Position = GroundConvert.ToGround(transform.ValueRO.Position) });
+            // Living players only: a dead player is dropped as a target (it isn't found below) and can't be noticed.
+            foreach (var (transform, life, entity) in SystemAPI.Query<RefRO<LocalTransform>, RefRO<CombatLife>>()
+                         .WithAll<Player>().WithEntityAccess())
+            {
+                if (!life.ValueRO.Life.IsDead)
+                    players.Add(new PlayerPoint { Entity = entity, Position = GroundConvert.ToGround(transform.ValueRO.Position) });
+            }
 
             foreach (var (brain, intent, request, transform, use, timing) in SystemAPI
                          .Query<RefRW<MonsterBrain>, RefRW<MonsterMoveIntent>, RefRW<MonsterSkillRequest>,

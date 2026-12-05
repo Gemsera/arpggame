@@ -1,7 +1,5 @@
 using System.Collections.Generic;
-using System.Globalization;
 using Game.Core.Combat;
-using Game.Core.Data;
 using Game.Core.Movement;
 using Game.Core.Skills;
 using Unity.Collections;
@@ -22,7 +20,7 @@ namespace Game.Combat
     /// body; <see cref="GroundCollision.InMeleeReach"/>), the closest first, up to the skill's max targets, with the
     /// caster's current hit; each becomes a <see cref="HitRequest"/>. The swing can also be drawn as a debug arc.</item>
     /// </list>
-    /// Releases can be logged with <see cref="CombatDebugOptions"/>.
+    /// What the hits do is logged and sent from the hit and event systems; the per-release log of U4a is gone.
     /// </summary>
     /// <remarks>Runs in SimulationSystemGroup after the predicted simulation, in the same tick, before hits are resolved.</remarks>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -52,8 +50,6 @@ namespace Game.Combat
 
         protected override void OnUpdate()
         {
-            GameData data = GameDataSystem.Get(World);
-            bool log = CombatDebugOptions.LogSkillReleases;
             bool drawArcs = CombatDebugOptions.DrawMeleeArcs;
             float arcSeconds = CombatDebugOptions.MeleeArcSeconds;
 
@@ -102,15 +98,6 @@ namespace Game.Combat
                                             direction, timing.ValueRO, hit.ValueRO);
                         else
                             ReportNoPrefabOnce();
-                    }
-
-                    if (log)
-                    {
-                        float2 aim = use.ValueRO.Aim;
-                        Debug.Log($"[Combat] Server: {CombatNames.Describe(World, entity)} released " +
-                                  $"{SkillName(data, timing.ValueRO.SkillIndex)} toward " +
-                                  $"({aim.x.ToString("0.0", CultureInfo.InvariantCulture)}, " +
-                                  $"{aim.y.ToString("0.0", CultureInfo.InvariantCulture)}).");
                     }
                 }
             }
@@ -248,8 +235,5 @@ namespace Game.Combat
 
         private static Vector3 Point(float3 center, float2 direction, float range)
             => new Vector3(center.x + direction.x * range, center.y, center.z + direction.y * range);
-
-        private static string SkillName(GameData data, int skillIndex)
-            => data != null && skillIndex >= 0 && skillIndex < data.Skills.Count ? data.Skills[skillIndex].Id : "a skill";
     }
 }

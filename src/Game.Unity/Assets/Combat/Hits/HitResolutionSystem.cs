@@ -21,6 +21,7 @@ namespace Game.Combat
             Entity queues = EntityManager.CreateEntity(typeof(CombatQueues));
             EntityManager.AddBuffer<HitRequest>(queues);
             EntityManager.AddBuffer<HitEvent>(queues);
+            EntityManager.AddBuffer<DeathEvent>(queues);
             EntityManager.SetName(queues, "CombatQueues");
 
             RequireForUpdate<CombatQueues>();

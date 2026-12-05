@@ -8,12 +8,13 @@ using UnityEngine;
 namespace Game.Combat
 {
     /// <summary>
-    /// Server, for now the only reader of <see cref="HitEvent"/>s: logs them when <see cref="CombatDebugOptions"/> asks
-    /// for it, then clears them. U5b replaces it with the one event system that sends events to clients.
+    /// Server, debug: logs this tick's <see cref="HitEvent"/>s when <see cref="CombatDebugOptions"/> asks for it, with
+    /// life and plates left. It only reads them; <see cref="CombatEventSystem"/> sends and clears them.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     [UpdateAfter(typeof(HitResolutionSystem))]
+    [UpdateBefore(typeof(DeathSystem))]
     public sealed partial class HitLogSystem : SystemBase
     {
         private static readonly DamageType[] Types =
@@ -28,16 +29,11 @@ namespace Game.Combat
 
         protected override void OnUpdate()
         {
-            DynamicBuffer<HitEvent> events = SystemAPI.GetSingletonBuffer<HitEvent>();
-            if (events.Length == 0)
+            if (!CombatDebugOptions.LogHits)
                 return;
-
-            if (CombatDebugOptions.LogHits)
-            {
-                for (int i = 0; i < events.Length; i++)
-                    Debug.Log(Format(events[i]));
-            }
-            events.Clear();
+            DynamicBuffer<HitEvent> events = SystemAPI.GetSingletonBuffer<HitEvent>();
+            for (int i = 0; i < events.Length; i++)
+                Debug.Log(Format(events[i]));
         }
 
         private string Format(in HitEvent e)
