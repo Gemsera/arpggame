@@ -29,6 +29,10 @@ namespace Game.Combat
         [Tooltip("Log every loot pile on the server: the monster, and each item's base, rarity and mod count. Off by default.")]
         [SerializeField] private bool logLoot;
 
+        [Tooltip("Log inventory traffic: server moves and syncs, and each client's copy of its inventory after every " +
+                 "change. Off by default.")]
+        [SerializeField] private bool logInventory;
+
         /// <summary>The enabled options, if any.</summary>
         public static CombatDebugOptions Active { get; private set; }
 
@@ -49,6 +53,9 @@ namespace Game.Combat
 
         /// <summary>Off unless an enabled CombatDebugOptions turns it on.</summary>
         public static bool LogLoot => Active != null && Active.logLoot;
+
+        /// <summary>Off unless an enabled CombatDebugOptions turns it on.</summary>
+        public static bool LogInventory => Active != null && Active.logInventory;
 
         private void OnEnable() => Active = this;
 

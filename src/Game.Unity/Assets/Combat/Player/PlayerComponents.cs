@@ -21,6 +21,20 @@ namespace Game.Combat
     }
 
     /// <summary>
+    /// Only for the owning client: the character's level and compiled (rounded down) attributes, which the inventory UI
+    /// compares item requirements with. The server writes it whenever the character changes
+    /// (<see cref="PlayerCharacterSystem"/>). Only the owner predicts the player, so only the owner gets it.
+    /// </summary>
+    [GhostComponent(SendTypeOptimization = GhostSendType.OnlyPredictedClients)]
+    public struct OwnerAttributes : IComponentData
+    {
+        [GhostField] public int Level;
+        [GhostField] public int Strength;
+        [GhostField] public int Dexterity;
+        [GhostField] public int Intelligence;
+    }
+
+    /// <summary>
     /// Server only: links a player entity to its character in <see cref="PlayerCharacterSystem"/>'s roster.
     /// A cleanup component, so it outlives the entity: when the player is destroyed (its connection closed), the
     /// system sees the leftover component, removes the character and then the component.

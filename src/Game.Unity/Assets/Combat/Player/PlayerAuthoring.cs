@@ -5,8 +5,8 @@ namespace Game.Combat
 {
     /// <summary>
     /// Goes on the player prefab, next to the Ghost Authoring Component. Bakes the player tag, the input, the movement
-    /// speed, skill timing and fight numbers (0 and none until the server sets them from the character), an idle skill
-    /// use, and the players' side.
+    /// speed, skill timing and fight numbers (0 and none until the server sets them from the character), the owner's
+    /// attributes (likewise), an idle skill use, and the players' side.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class PlayerAuthoring : MonoBehaviour
@@ -27,6 +27,7 @@ namespace Game.Combat
                 AddComponent(entity, new CombatDefences());
                 AddComponent(entity, new Health());
                 AddComponent(entity, new OwnerHealth());
+                AddComponent(entity, new OwnerAttributes());
                 AddComponent(entity, new PlayerDeathClock());
                 AddComponent(entity, new SkillUse());
             }

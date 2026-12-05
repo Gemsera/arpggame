@@ -4,8 +4,10 @@ using System.Globalization;
 using Game.Core.Characters;
 using Game.Core.Combat;
 using Game.Core.Data;
+using Game.Core.Items;
 using Game.Core.Movement;
 using Game.Core.Skills;
+using Game.Core.Stats;
 using Unity.Collections;
 using Unity.Entities;
 using UnityEngine;
@@ -21,7 +23,8 @@ namespace Game.Combat
     /// <item>makes a character for each new player (the spawner's default class, level and skill);</item>
     /// <item>for every character whose Version changed, writes <see cref="MoveSpeed"/> from movement_speed and
     /// <see cref="SkillTiming"/> and <see cref="SkillHit"/> from its first skill, compiled, and its fight numbers
-    /// (<see cref="CombatBake"/>: defences, body, life and plate maximums).</item>
+    /// (<see cref="CombatBake"/>: defences, body, life and plate maximums), and <see cref="OwnerAttributes"/> (level and
+    /// compiled strength, dexterity and intelligence) for the owner's inventory UI.</item>
     /// </list>
     /// </summary>
     /// <remarks>
@@ -159,6 +162,8 @@ namespace Game.Combat
                 EntityManager.SetComponentData(player, SkillTiming.From(skill, skillUse));
                 EntityManager.SetComponentData(player, SkillHit.From(skill));
                 CombatBake.Apply(EntityManager, player, character.Stats, _indices, _bodyRadius);
+                if (EntityManager.HasComponent<OwnerAttributes>(player))
+                    EntityManager.SetComponentData(player, AttributesOf(character));
                 if (skill != null && !skill.Usable)
                     Debug.LogWarning($"[Combat] Server: the player's {skill.Skill.Id} can't be used ({skill.UnusableReason}).");
 
@@ -172,6 +177,22 @@ namespace Game.Combat
                 }
             }
         }
+
+        /// <summary>The character's level and compiled attributes (already rounded down per stat); 0 for a missing stat.</summary>
+        private static OwnerAttributes AttributesOf(Character character)
+        {
+            CompiledStats stats = character.Stats;
+            return new OwnerAttributes
+            {
+                Level = character.Level,
+                Strength = Attribute(stats, RequirementResolver.StrengthStat),
+                Dexterity = Attribute(stats, RequirementResolver.DexterityStat),
+                Intelligence = Attribute(stats, RequirementResolver.IntelligenceStat),
+            };
+        }
+
+        private static int Attribute(CompiledStats stats, string statId)
+            => stats.Registry.TryGetIndex(statId, out int index) ? (int)Math.Floor(stats[index]) : 0;
 
         // ArgumentException messages end with "(Parameter 'x')" on a second line; the first line says it all.
         private static string FirstLine(string message)
