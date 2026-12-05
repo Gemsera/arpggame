@@ -21,3 +21,25 @@ MonoBehaviour:
   backColor: {r: 0.05, g: 0.05, b: 0.05, a: 0.75}
   plateColor: {r: 0.85, g: 0.85, b: 0.9, a: 1}
   plateEmptyColor: {r: 0.2, g: 0.2, b: 0.22, a: 0.75}
+  effectPoolSize: 16
+  overkillMinScale: 1
+  overkillMaxScale: 2
+  overkillFractionAtMax: 1
+  showDamageNumbers: 1
+  numberLifetime: 0.9
+  numberStartHeight: 1
+  numberRise: 1.2
+  numberSideStep: 0.35
+  numberCap: 64
+  numberScreenMargin: 0.05
+  numberFontSize: 22
+  numberBigFontSize: 34
+  physicalColor: {r: 0.92, g: 0.9, b: 0.85, a: 1}
+  fireColor: {r: 1, g: 0.55, b: 0.15, a: 1}
+  coldColor: {r: 0.55, g: 0.8, b: 1, a: 1}
+  lightningColor: {r: 1, g: 0.92, b: 0.3, a: 1}
+  chaosColor: {r: 0.75, g: 0.35, b: 0.95, a: 1}
+  takenColor: {r: 0.95, g: 0.15, b: 0.12, a: 1}
+  avoidedColor: {r: 0.75, g: 0.75, b: 0.75, a: 1}
+  missText: Miss
+  evadeText: Evade
