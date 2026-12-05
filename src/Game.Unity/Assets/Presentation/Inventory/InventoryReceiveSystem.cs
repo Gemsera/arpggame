@@ -21,7 +21,7 @@ namespace Game.Presentation
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     public sealed partial class InventoryReceiveSystem : SystemBase
     {
-        private readonly byte[] _bytes = new byte[1024]; // FixedList1024Bytes holds at most 1022
+        private readonly byte[] _bytes = new byte[4096]; // FixedList4096Bytes holds at most 4094
 
         /// <summary>This client world's copy of its inventory.</summary>
         public InventoryMirror Mirror { get; } = new InventoryMirror();
@@ -41,7 +41,7 @@ namespace Game.Presentation
             foreach (var (rpc, entity) in SystemAPI.Query<RefRO<InventoryRpc>>()
                          .WithAll<ReceiveRpcCommandRequest>().WithEntityAccess())
             {
-                FixedList1024Bytes<byte> payload = rpc.ValueRO.Payload;
+                FixedList4096Bytes<byte> payload = rpc.ValueRO.Payload;
                 int length = payload.Length;
                 for (int i = 0; i < length; i++)
                     _bytes[i] = payload[i];

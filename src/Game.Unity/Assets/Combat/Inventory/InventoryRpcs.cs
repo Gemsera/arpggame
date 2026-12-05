@@ -38,8 +38,11 @@ namespace Game.Combat
     /// <remarks>Sent only through <see cref="InventoryOutbox"/>, which always sets the target connection.</remarks>
     public struct InventoryRpc : IComponentData
     {
-        /// <summary>The encoded message: at most InventoryWire.MaxPayload (1000) bytes, within the list's 1022.</summary>
-        public FixedList1024Bytes<byte> Payload;
+        /// <summary>
+        /// The encoded message: at most InventoryWire.MaxPayload (1000) bytes. The list holds up to 4094; Unity.Collections
+        /// has no fixed list between 512 and 4096 bytes. The component is 4 KB, which only matters per RPC entity in flight.
+        /// </summary>
+        public FixedList4096Bytes<byte> Payload;
     }
 
     /// <summary>
@@ -54,7 +57,7 @@ namespace Game.Combat
         public void Serialize(ref DataStreamWriter writer, in RpcSerializerState state, in InventoryRpc data)
         {
             // One copy out of the readonly 'in' value, so the loop doesn't copy the 1 KB list on every index.
-            FixedList1024Bytes<byte> payload = data.Payload;
+            FixedList4096Bytes<byte> payload = data.Payload;
             int length = payload.Length;
             writer.WriteUShort((ushort)length);
             for (int i = 0; i < length; i++)
@@ -64,7 +67,7 @@ namespace Game.Combat
         public void Deserialize(ref DataStreamReader reader, in RpcDeserializerState state, ref InventoryRpc data)
         {
             int length = reader.ReadUShort();
-            var payload = new FixedList1024Bytes<byte>();
+            var payload = new FixedList4096Bytes<byte>();
             for (int i = 0; i < length; i++)
             {
                 byte b = reader.ReadByte();
