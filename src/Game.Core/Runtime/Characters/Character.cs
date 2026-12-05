@@ -24,7 +24,11 @@ namespace Game.Core.Characters
     /// Equipping follows PoE: an item whose requirements aren't met can't be put on. The check uses the
     /// resolver's rule on the equipment as it would be after the equip, so the item being replaced and
     /// anything pushed out don't count (swapping ring A for ring B checks B without A's stats).
-    /// Equipping may still make other items inactive.
+    /// Equipping may still make other items inactive. <see cref="PreviewEquip"/> runs the same checks without
+    /// changing anything, so callers (the inventory) can make room for displaced items before committing.
+    /// <see cref="SwapSlots"/> moves an equipped item to another slot (swapping with its item, if any). A swap may
+    /// not switch a moved item off: an item active before the swap must still be active after it. An item that was
+    /// already inactive may move, and stays inactive.
     /// </para>
     /// <para>
     /// Changes only mark the character dirty; the next read of <see cref="Stats"/>, <see cref="GetSlot"/>
@@ -151,6 +155,14 @@ namespace Game.Core.Characters
         public bool TryFindSlot(string containerId, string slotId, out SlotRef slot)
             => _containers.TryFindSlot(containerId, slotId, out slot);
 
+        /// <summary>The slot the item is equipped in; false if it isn't in any slot. Doesn't rebuild.</summary>
+        public bool TryFindSlotOf(Item item, out SlotRef slot)
+        {
+            if (item == null)
+                throw new ArgumentNullException(nameof(item));
+            return FindSlotOf(item, out slot);
+        }
+
         /// <summary>The skills the character has, in the order they were first given.</summary>
         public IReadOnlyList<CharacterSkill> Skills => _skills;
 
@@ -198,30 +210,98 @@ namespace Game.Core.Characters
         /// </summary>
         public EquipResult Equip(SlotRef slot, Item item)
         {
-            CheckSlot(slot);
-            if (item == null)
-                throw new ArgumentNullException(nameof(item));
-            ItemBaseDefinition itemBase = item.Base;
-            if (itemBase.Index >= _data.ItemBases.Count || !ReferenceEquals(_data.ItemBases[itemBase.Index], itemBase))
-                throw new ArgumentException("The item's base isn't from this character's game data.", nameof(item));
+            EquipResult check = EvaluateEquip(slot, item);
+            if (!check.Succeeded)
+                return check;
 
-            if (FindSlotOf(item, out _))
-                return EquipResult.Fail(EquipFailure.AlreadyEquipped);
-            if (!_containers[slot].Accepts(itemBase.ClassIndex))
-                return EquipResult.Fail(EquipFailure.SlotDoesNotAccept);
-
-            List<DisplacedItem> displaced = CollectDisplaced(slot, item);
-
-            UnmetRequirement[] unmet = CheckRequirementsAfterEquip(slot, item, displaced);
-            if (unmet.Length > 0)
-                return EquipResult.Fail(unmet);
-
-            foreach (DisplacedItem d in displaced)
+            foreach (DisplacedItem d in check.Displaced)
                 _items[d.Slot.ContainerIndex][d.Slot.SlotIndex] = null;
             _items[slot.ContainerIndex][slot.SlotIndex] = item;
             _seenRevisions[slot.ContainerIndex][slot.SlotIndex] = item.Revision;
             Changed();
-            return EquipResult.Success(displaced);
+            return check;
+        }
+
+        /// <summary>
+        /// What <see cref="Equip"/> would do now, without doing it: the same refusal, or success with the same
+        /// <see cref="EquipResult.Displaced"/> list. Changes nothing (not even <see cref="Version"/>), so the result
+        /// holds until the character or its equipment changes.
+        /// </summary>
+        public EquipResult PreviewEquip(SlotRef slot, Item item) => EvaluateEquip(slot, item);
+
+        /// <summary>
+        /// Moves the item in <paramref name="from"/> to <paramref name="to"/>, and the item in <paramref name="to"/>
+        /// (if any) to <paramref name="from"/>, in one step. Refuses (changing nothing) when a slot doesn't accept the
+        /// item that would land in it, when a landed item would block an occupied slot (EquipFailure.Blocked), or when a
+        /// moved item that is active now would be inactive on the equipment as it would be after the swap
+        /// (RequirementsNotMet; Unmet lists the first such item's requirements). A moved item that is already inactive
+        /// may move (to an empty slot or in a swap) and stays inactive. Nothing is displaced on success.
+        /// </summary>
+        /// <exception cref="ArgumentException">The slots are the same, or <paramref name="from"/> is empty.</exception>
+        public EquipResult SwapSlots(SlotRef from, SlotRef to)
+        {
+            CheckSlot(from);
+            CheckSlot(to);
+            if (from == to)
+                throw new ArgumentException("Can't swap a slot with itself.", nameof(to));
+            Item moving = _items[from.ContainerIndex][from.SlotIndex];
+            if (moving == null)
+                throw new ArgumentException("The slot to move from is empty.", nameof(from));
+            Item other = _items[to.ContainerIndex][to.SlotIndex];
+
+            if (!_containers[to].Accepts(moving.Base.ClassIndex))
+                return EquipResult.Fail(EquipFailure.SlotDoesNotAccept);
+            if (other != null && !_containers[from].Accepts(other.Base.ClassIndex))
+                return EquipResult.Fail(EquipFailure.SlotDoesNotAccept);
+
+            if (BlocksAfterSwap(from, to, moving, other))
+                return EquipResult.Fail(EquipFailure.Blocked);
+
+            // Activity before the swap (rebuilds first if needed): only an item that is active now must stay active.
+            bool movingWasActive = GetSlot(from).IsActive;
+            bool otherWasActive = other != null && GetSlot(to).IsActive;
+
+            // Requirements on the equipment as it would be after the swap.
+            var after = new List<EquippedItem>();
+            int movingIndex = -1, otherIndex = -1;
+            for (int c = 0; c < _containers.Count; c++)
+            {
+                bool appliesStats = _containers[c].Stats == ContainerStats.Character;
+                for (int s = 0; s < _items[c].Length; s++)
+                {
+                    var slot = new SlotRef(c, s);
+                    Item item = slot == from ? other : slot == to ? moving : _items[c][s];
+                    if (item == null)
+                        continue;
+                    if (slot == to)
+                        movingIndex = after.Count;
+                    else if (slot == from)
+                        otherIndex = after.Count;
+                    after.Add(new EquippedItem(item, slot.ToStatSource(), appliesStats));
+                }
+            }
+
+            _owner.FillWithoutDependents(_scratch);
+            RequirementResult result = RequirementResolver.Resolve(_scratch, Level, after, _owner.Compiler);
+            foreach ((int index, bool wasActive) in new[] { (movingIndex, movingWasActive), (otherIndex, otherWasActive) })
+            {
+                if (index >= 0 && wasActive && !result.IsActive(index))
+                {
+                    IReadOnlyList<UnmetRequirement> st = result.Items[index].Unmet;
+                    var unmet = new UnmetRequirement[st.Count];
+                    for (int i = 0; i < unmet.Length; i++)
+                        unmet[i] = st[i];
+                    return EquipResult.Fail(unmet);
+                }
+            }
+
+            _items[from.ContainerIndex][from.SlotIndex] = other;
+            _items[to.ContainerIndex][to.SlotIndex] = moving;
+            int seenFrom = _seenRevisions[from.ContainerIndex][from.SlotIndex];
+            _seenRevisions[from.ContainerIndex][from.SlotIndex] = _seenRevisions[to.ContainerIndex][to.SlotIndex];
+            _seenRevisions[to.ContainerIndex][to.SlotIndex] = seenFrom;
+            Changed();
+            return EquipResult.Success(Array.Empty<DisplacedItem>());
         }
 
         /// <summary>Takes the item out of a slot and returns it; null (and no change) if the slot is empty.</summary>
@@ -311,6 +391,57 @@ namespace Game.Core.Characters
         // --- internals ---
 
         private void Changed() => _owner.MarkChanged();
+
+        /// <summary>The checks of <see cref="Equip"/>, without changing anything.</summary>
+        private EquipResult EvaluateEquip(SlotRef slot, Item item)
+        {
+            CheckSlot(slot);
+            if (item == null)
+                throw new ArgumentNullException(nameof(item));
+            ItemBaseDefinition itemBase = item.Base;
+            if (itemBase.Index >= _data.ItemBases.Count || !ReferenceEquals(_data.ItemBases[itemBase.Index], itemBase))
+                throw new ArgumentException("The item's base isn't from this character's game data.", nameof(item));
+
+            if (FindSlotOf(item, out _))
+                return EquipResult.Fail(EquipFailure.AlreadyEquipped);
+            if (!_containers[slot].Accepts(itemBase.ClassIndex))
+                return EquipResult.Fail(EquipFailure.SlotDoesNotAccept);
+
+            List<DisplacedItem> displaced = CollectDisplaced(slot, item);
+
+            UnmetRequirement[] unmet = CheckRequirementsAfterEquip(slot, item, displaced);
+            if (unmet.Length > 0)
+                return EquipResult.Fail(unmet);
+            return EquipResult.Success(displaced);
+        }
+
+        /// <summary>
+        /// True if, after swapping the items of the two slots, some item would block a slot that holds an item
+        /// (a two-hander landing in the main hand while the off hand is full).
+        /// </summary>
+        private bool BlocksAfterSwap(SlotRef from, SlotRef to, Item moving, Item other)
+        {
+            for (int c = 0; c < _containers.Count; c++)
+            {
+                ContainerDefinition container = _containers[c];
+                for (int s = 0; s < _items[c].Length; s++)
+                {
+                    Item item = ItemAfterSwap(new SlotRef(c, s), from, to, moving, other);
+                    if (item == null)
+                        continue;
+                    foreach (SlotBlock block in container.Slots[s].Blocks)
+                    {
+                        if (item.Base.Tags.Contains(block.ItemTagIndex)
+                            && ItemAfterSwap(new SlotRef(c, block.SlotIndex), from, to, moving, other) != null)
+                            return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        private Item ItemAfterSwap(SlotRef slot, SlotRef from, SlotRef to, Item moving, Item other)
+            => slot == from ? other : slot == to ? moving : _items[slot.ContainerIndex][slot.SlotIndex];
 
         /// <summary>True if any equipped item's mods changed since it was last seen (crafting).</summary>
         private bool SyncItemRevisions()

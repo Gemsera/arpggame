@@ -18,6 +18,12 @@ namespace Game.Core.Characters
 
         /// <summary>The character doesn't meet the item's requirements (see <see cref="EquipResult.Unmet"/>).</summary>
         RequirementsNotMet,
+
+        /// <summary>
+        /// <see cref="Character.SwapSlots"/> only: after the swap an item would block a slot that holds an item
+        /// (a two-hander landing in the main hand while the off hand is full).
+        /// </summary>
+        Blocked,
     }
 
     /// <summary>An item an equip took out of a slot, handed back to the caller (later: the inventory).</summary>
@@ -34,7 +40,7 @@ namespace Game.Core.Characters
         }
     }
 
-    /// <summary>The outcome of <see cref="Character.Equip"/>.</summary>
+    /// <summary>The outcome of <see cref="Character.Equip"/>, <see cref="Character.PreviewEquip"/> and <see cref="Character.SwapSlots"/>.</summary>
     public sealed class EquipResult
     {
         public EquipFailure Failure { get; }
