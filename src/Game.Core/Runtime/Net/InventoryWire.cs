@@ -32,6 +32,11 @@ namespace Game.Core.Net
     /// unmet requirements. The largest item allowed by the limits is about 960 bytes. Encoding refuses (with a reason)
     /// anything outside them; decoding refuses anything malformed. Neither throws for bad content.
     /// </para>
+    /// <para>
+    /// Enum bytes (move outcome, rarity, requirement kind, location kind) are checked with Enum.IsDefined, never against
+    /// a hard-coded last value, so a member added at the end of one of those enums is accepted without touching this
+    /// file. A test round-trips every member of each.
+    /// </para>
     /// </remarks>
     public static class InventoryWire
     {
@@ -215,6 +220,13 @@ namespace Game.Core.Net
                 {
                     uint handle = r.U32();
                     byte where = r.U8();
+                    if (r.Failed)
+                        return null;
+                    if (!Enum.IsDefined(typeof(ItemLocationKind), (ItemLocationKind)where))
+                    {
+                        error = $"Unknown location kind {where}.";
+                        return null;
+                    }
                     if ((ItemLocationKind)where == ItemLocationKind.Grid)
                     {
                         short x = r.I16(), y = r.I16();
@@ -228,7 +240,8 @@ namespace Game.Core.Net
                         bool inactive = error == null && r.Bool(out error);
                         return error == null && !r.Failed ? InventoryMessage.PlacedInSlot(handle, containerId, slotId, inactive) : null;
                     }
-                    error = r.Failed ? null : $"Unknown location kind {where}.";
+                    // A kind added to ItemLocationKind without a layout here; the round-trip test catches this.
+                    error = $"Location kind {(ItemLocationKind)where} has no wire layout.";
                     return null;
                 }
 
@@ -243,7 +256,7 @@ namespace Game.Core.Net
                     byte count = r.U8();
                     if (r.Failed)
                         return null;
-                    if (outcome > (byte)MoveOutcome.Dead)
+                    if (!Enum.IsDefined(typeof(MoveOutcome), (MoveOutcome)outcome))
                     {
                         error = $"Unknown move outcome {outcome}.";
                         return null;
@@ -261,7 +274,7 @@ namespace Game.Core.Net
                         double actual = r.F64();
                         if (r.Failed)
                             return null;
-                        if (k > (byte)RequirementKind.Intelligence)
+                        if (!Enum.IsDefined(typeof(RequirementKind), (RequirementKind)k))
                         {
                             error = $"Unknown requirement kind {k}.";
                             return null;
@@ -292,7 +305,7 @@ namespace Game.Core.Net
             byte modCount = r.U8();
             if (r.Failed)
                 return null;
-            if (rarity > (byte)ItemRarity.Rare)
+            if (!Enum.IsDefined(typeof(ItemRarity), (ItemRarity)rarity))
             {
                 error = $"Unknown rarity {rarity}.";
                 return null;

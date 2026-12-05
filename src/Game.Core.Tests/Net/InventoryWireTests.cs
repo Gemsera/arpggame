@@ -245,6 +245,67 @@ namespace Game.Core.Tests.Net
             Assert.That(DecodeError(new byte[] { 3, 1, 0, 0, 0, 1, 0, 0, 0, 0, 2 }), Does.Contain("boolean"));
             Assert.That(DecodeError(new byte[] { 5, 1, 0, 1, 0, 0, 0, 200, 0 }), Does.Contain("outcome"));
             Assert.That(DecodeError(new byte[] { 5, 1, 0, 1, 0, 0, 0, 6, 9 }), Does.Contain("unmet"));
+            Assert.That(DecodeError(new byte[] { 3, 1, 0, 0, 0, 0 }), Does.Contain("location kind"), "0 is no location kind");
+            // MoveResult, outcome RequirementsNotMet, one unmet requirement of kind 99
+            Assert.That(DecodeError(new byte[] { 5, 1, 0, 1, 0, 0, 0, 6, 1, 99, 30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }),
+                        Does.Contain("requirement kind"));
+        }
+
+        // --- every enum member travels (a member added later that the wire can't carry fails here) ---
+
+        [Test]
+        public void EveryMoveOutcome_RoundTrips()
+        {
+            foreach (MoveOutcome outcome in Enum.GetValues(typeof(MoveOutcome)))
+            {
+                InventoryMessage m = Decode(Encode(InventoryMessage.MoveResult(7, 3, outcome)));
+                Assert.That(m.Outcome, Is.EqualTo(outcome), outcome.ToString());
+            }
+        }
+
+        [Test]
+        public void EveryRequirementKind_RoundTrips()
+        {
+            foreach (RequirementKind kind in Enum.GetValues(typeof(RequirementKind)))
+            {
+                var unmet = new[] { new UnmetRequirement(kind, 12, 3) };
+                InventoryMessage m = Decode(Encode(InventoryMessage.MoveResult(7, 3, MoveOutcome.RequirementsNotMet, unmet)));
+                Assert.That(m.Unmet.Single().Kind, Is.EqualTo(kind), kind.ToString());
+            }
+        }
+
+        [Test]
+        public void EveryItemRarity_RoundTrips()
+        {
+            foreach (ItemRarity rarity in Enum.GetValues(typeof(ItemRarity)))
+            {
+                // Unidentified, so no mod count has to match the rarity.
+                var s = new ItemSnapshot("coral_ring", 1, 6, false, rarity, new List<ModSnapshot>());
+                InventoryMessage m = Decode(Encode(InventoryMessage.ItemData(5, s)));
+                Assert.That(m.Snapshot.Rarity, Is.EqualTo(rarity), rarity.ToString());
+            }
+        }
+
+        [Test]
+        public void EveryItemLocationKind_RoundTrips()
+        {
+            foreach (ItemLocationKind kind in Enum.GetValues(typeof(ItemLocationKind)))
+            {
+                InventoryMessage sent;
+                switch (kind)
+                {
+                    case ItemLocationKind.Grid:
+                        sent = InventoryMessage.PlacedInGrid(5, 2, 3);
+                        break;
+                    case ItemLocationKind.Slot:
+                        sent = InventoryMessage.PlacedInSlot(5, "equipment", "ring_1", false);
+                        break;
+                    default:
+                        Assert.Fail($"ItemLocationKind.{kind} has no wire layout: add one to InventoryMessage and InventoryWire.");
+                        return;
+                }
+                Assert.That(Decode(Encode(sent)).LocationKind, Is.EqualTo(kind), kind.ToString());
+            }
         }
 
         [Test]

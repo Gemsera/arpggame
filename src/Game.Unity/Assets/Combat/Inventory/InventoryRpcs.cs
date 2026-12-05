@@ -56,7 +56,7 @@ namespace Game.Combat
     {
         public void Serialize(ref DataStreamWriter writer, in RpcSerializerState state, in InventoryRpc data)
         {
-            // One copy out of the readonly 'in' value, so the loop doesn't copy the 1 KB list on every index.
+            // One copy out of the readonly 'in' value, so the loop doesn't copy the 4 KB list on every index.
             FixedList4096Bytes<byte> payload = data.Payload;
             int length = payload.Length;
             writer.WriteUShort((ushort)length);

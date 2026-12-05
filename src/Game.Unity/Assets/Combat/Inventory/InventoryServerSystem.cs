@@ -14,7 +14,8 @@ namespace Game.Combat
     /// <summary>
     /// Server: inventory moves and inventory sync. Each tick:
     /// <list type="number">
-    /// <item>reads and destroys every <see cref="InventoryMoveRpc"/> (all of them, answered or not);</item>
+    /// <item>reads and destroys every <see cref="InventoryMoveRpc"/> (all of them, answered or not), and destroys every
+    /// <see cref="InventoryRpc"/> a client sent (those only go the other way);</item>
     /// <item>drops the sync record of every connection that left or was replaced, releasing its items' handles;</item>
     /// <item>handles at most <see cref="MaxMovesPerTick"/> requests per player: InventoryMoveRequest checks them, then
     /// InventoryMoves runs them; the rest are dropped unanswered;</item>
@@ -41,6 +42,12 @@ namespace Game.Combat
     /// crafting held items arrives, it must mark the player for a sync (or those calls must bump Item.Revision).
     /// </para>
     /// <para>
+    /// Stray InventoryRpcs: the RPC is registered in both worlds (the handshake needs the same RPC set on both sides), so
+    /// a modified client can send one to the server. Nothing on the server reads it, and each would otherwise stay as a
+    /// 4 KB entity, so spamming them would grow server memory without limit. Every one is destroyed on arrival; the
+    /// warning naming the sender is rate-limited so the spam can't flood the log either.
+    /// </para>
+    /// <para>
     /// A SystemBase with queries only updates while one of them matches something; with no connections, players or
     /// requests left it idles, and stale records are dropped on its next update.
     /// </para>
@@ -53,6 +60,9 @@ namespace Game.Combat
     {
         /// <summary>Most move requests handled per player per tick; the client only ever has one in flight.</summary>
         public const int MaxMovesPerTick = 8;
+
+        /// <summary>Shortest time between two warnings about stray InventoryRpcs from one connection.</summary>
+        public const double StrayWarningSeconds = 1.0;
 
         private sealed class Record
         {
@@ -73,6 +83,8 @@ namespace Game.Combat
         private readonly Dictionary<int, Entity> _players = new Dictionary<int, Entity>();
         private readonly Dictionary<int, int> _movesThisTick = new Dictionary<int, int>();
         private readonly List<int> _dropped = new List<int>();
+        private readonly Dictionary<Entity, double> _strayWarnedAt = new Dictionary<Entity, double>();
+        private readonly List<Entity> _strayGone = new List<Entity>();
         private readonly StringBuilder _log = new StringBuilder();
 
         /// <summary>Items with a handle now. For checks and tests.</summary>
@@ -103,7 +115,11 @@ namespace Game.Combat
             _outbox.Flush(EntityManager);
         }
 
-        /// <summary>Copies every move request out and destroys every request entity.</summary>
+        /// <summary>
+        /// Copies every move request out and destroys every request entity. Also destroys every
+        /// <see cref="InventoryRpc"/> a client sent (see the remarks), warning at most once per connection per
+        /// <see cref="StrayWarningSeconds"/>.
+        /// </summary>
         private void ReadRequests()
         {
             _requests.Clear();
@@ -114,8 +130,46 @@ namespace Game.Combat
                 _requests.Add((request.ValueRO, receive.ValueRO.SourceConnection));
                 consumed.DestroyEntity(entity);
             }
+
+            double now = SystemAPI.Time.ElapsedTime;
+            foreach (var (receive, entity) in SystemAPI.Query<RefRO<ReceiveRpcCommandRequest>>()
+                         .WithAll<InventoryRpc>().WithEntityAccess())
+            {
+                consumed.DestroyEntity(entity);
+                WarnStray(receive.ValueRO.SourceConnection, now);
+            }
+
             consumed.Playback(EntityManager);
             consumed.Dispose();
+        }
+
+        /// <summary>Warns about an InventoryRpc from a client, at most once per connection per StrayWarningSeconds.</summary>
+        private void WarnStray(Entity connection, double now)
+        {
+            if (_strayWarnedAt.TryGetValue(connection, out double last) && now - last < StrayWarningSeconds)
+                return;
+            if (_strayWarnedAt.Count >= 64)
+                PruneStrayWarnings();
+            _strayWarnedAt[connection] = now;
+
+            string who = EntityManager.Exists(connection) && EntityManager.HasComponent<NetworkId>(connection)
+                ? "NetworkId " + EntityManager.GetComponentData<NetworkId>(connection).Value
+                : "a closed connection";
+            Debug.LogWarning($"[Inventory] Server: {who} sent an InventoryRpc, which only the server sends; destroyed it " +
+                             $"(further ones from it are destroyed without a warning for {StrayWarningSeconds:0} s).");
+        }
+
+        /// <summary>Forgets the warning times of connections that are gone, so the table can't grow without limit.</summary>
+        private void PruneStrayWarnings()
+        {
+            _strayGone.Clear();
+            foreach (Entity connection in _strayWarnedAt.Keys)
+            {
+                if (!EntityManager.Exists(connection))
+                    _strayGone.Add(connection);
+            }
+            foreach (Entity connection in _strayGone)
+                _strayWarnedAt.Remove(connection);
         }
 
         private void DropGoneRecords()
