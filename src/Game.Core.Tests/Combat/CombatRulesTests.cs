@@ -13,10 +13,11 @@ namespace Game.Core.Tests.Combat
             "{'hit_chance': {'min': 5, 'max': 100, 'accuracy_factor': 1.25, 'evasion_factor': 0.2, 'evasion_exponent': 0.9}," +
             " 'armour': {'damage_factor': 5, 'max_reduction': 90}, 'resistance': {'floor': -200}," +
             " 'monster_ai': {'deaggro_multiplier': 2, 'approach_fraction': 0.9}, 'skill_use': {'release_fraction': 0.5}," +
-            " 'bodies': {'default_radius': 0.5}, 'player': {'respawn_seconds': 3}}";
+            " 'bodies': {'default_radius': 0.5}, 'player': {'respawn_seconds': 3}," +
+            " 'loot': {'drop_spacing': 0.8, 'pickup_range': 2.5}}";
 
         /// <summary>
-        /// Adds valid monster_ai, skill_use, bodies and player sections to an object that lacks them, so cases about the other sections
+        /// Adds valid monster_ai, skill_use, bodies, player and loot sections to an object that lacks them, so cases about the other sections
         /// fail only for their own reason (a missing section stops the loader before the range checks).
         /// </summary>
         private static string AddNewSections(string json)
@@ -31,8 +32,14 @@ namespace Game.Core.Tests.Combat
                 json = json.Substring(0, json.LastIndexOf('}')) + ", 'bodies': {'default_radius': 0.5}}";
             if (!json.Contains("'player'"))
                 json = json.Substring(0, json.LastIndexOf('}')) + ", 'player': {'respawn_seconds': 3}}";
+            if (!json.Contains("'loot'"))
+                json = json.Substring(0, json.LastIndexOf('}')) + ", 'loot': {'drop_spacing': 0.8, 'pickup_range': 2.5}}";
             return json;
         }
+
+        /// <summary>The valid file with its loot section replaced.</summary>
+        private static string WithLoot(string loot) =>
+            Valid.Replace("'loot': {'drop_spacing': 0.8, 'pickup_range': 2.5}", "'loot': " + loot);
 
         /// <summary>The valid file with its player section replaced.</summary>
         private static string WithPlayer(string player) =>
@@ -126,9 +133,9 @@ namespace Game.Core.Tests.Combat
         [Test]
         public void EveryMissingNumber_IsReportedAtOnce()
         {
-            var e = Assert.Throws<DataLoadException>(() => Load("{'hit_chance': {}, 'armour': {}, 'resistance': {}, 'monster_ai': {}, 'skill_use': {}, 'bodies': {}, 'player': {}}"));
+            var e = Assert.Throws<DataLoadException>(() => Load("{'hit_chance': {}, 'armour': {}, 'resistance': {}, 'monster_ai': {}, 'skill_use': {}, 'bodies': {}, 'player': {}, 'loot': {}}"));
 
-            Assert.That(e!.Errors, Has.Count.EqualTo(13));
+            Assert.That(e!.Errors, Has.Count.EqualTo(15));
         }
 
         // --- monster_ai ---
@@ -314,6 +321,65 @@ namespace Game.Core.Tests.Combat
 
             Assert.That(r.Player.IsSet, Is.True);
             Assert.That(r.Player.RespawnSeconds, Is.EqualTo(0.0));
+        }
+
+        // --- loot ---
+
+        [Test]
+        public void Loot_IsLoaded()
+        {
+            CombatRules r = Load(Valid);
+
+            Assert.That(r.Loot.IsSet, Is.True);
+            Assert.That(r.Loot.DropSpacing, Is.EqualTo(0.8));
+            Assert.That(r.Loot.PickupRange, Is.EqualTo(2.5));
+        }
+
+        [Test]
+        public void MissingLoot_IsReported()
+        {
+            string json = Valid.Replace(", 'loot': {'drop_spacing': 0.8, 'pickup_range': 2.5}", "");
+
+            var e = Assert.Throws<DataLoadException>(() => Load(json));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1));
+            Assert.That(e.Errors[0], Does.Contain("'loot' must be an object"));
+        }
+
+        [TestCase("{'drop_spacing': 0, 'pickup_range': 2.5}", "Drop spacing must be a finite number greater than 0")]
+        [TestCase("{'drop_spacing': -1, 'pickup_range': 2.5}", "Drop spacing must be a finite number greater than 0")]
+        [TestCase("{'drop_spacing': 0.8, 'pickup_range': 0}", "Pick-up range must be a finite number greater than 0")]
+        [TestCase("{'drop_spacing': 0.8, 'pickup_range': -2}", "Pick-up range must be a finite number greater than 0")]
+        [TestCase("{'drop_spacing': '0.8', 'pickup_range': 2.5}", "'loot.drop_spacing' must be a number")]
+        [TestCase("{'drop_spacing': 0.8}", "'loot.pickup_range' must be a number")]
+        [TestCase("{'drop_spacing': 0.8, 'pickup_range': 2.5, 'despawn': 60}", "unknown property 'despawn'")]
+        [TestCase("[]", "'loot' must be an object")]
+        public void BadLoot_IsReported(string loot, string expected)
+        {
+            var e = Assert.Throws<DataLoadException>(() => Load(WithLoot(loot)));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1), string.Join("\n", e.Errors));
+            Assert.That(e.Errors[0], Does.Contain(expected));
+        }
+
+        [Test]
+        public void BothBadLootNumbers_ReportTheFirst()
+        {
+            var e = Assert.Throws<DataLoadException>(() => Load(WithLoot("{'drop_spacing': 0, 'pickup_range': 0}")));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1));
+            Assert.That(e.Errors[0], Does.Contain("Drop spacing"));
+        }
+
+        [Test]
+        public void LootRules_Constructor_ChecksItsValues()
+        {
+            Assert.That(new LootRules(0.8, 2.5).IsSet, Is.True);
+            Assert.That(default(LootRules).IsSet, Is.False);
+            Assert.Throws<ArgumentException>(() => _ = new LootRules(0, 2.5));
+            Assert.Throws<ArgumentException>(() => _ = new LootRules(0.8, double.NaN));
+            Assert.Throws<ArgumentException>(() => _ = new LootRules(double.PositiveInfinity, 2.5));
+            Assert.That(new CombatRules(5, 100, 1.25, 0.2, 0.9, 5, 90, -200).Loot.IsSet, Is.False);
         }
 
         [Test]

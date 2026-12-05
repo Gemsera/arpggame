@@ -72,6 +72,12 @@ namespace Game.Core.Characters
         public int Level { get; private set; }
 
         /// <summary>
+        /// The backpack, sized from data/inventory (0 × 0 without an inventory file). Its items don't count toward stats.
+        /// The grid has its own <see cref="InventoryGrid.Version"/>; changing it doesn't change <see cref="Version"/>.
+        /// </summary>
+        public InventoryGrid Inventory { get; }
+
+        /// <summary>
         /// Goes up by one on every change, crafting an equipped item included. A view can compare it
         /// to know when to refresh.
         /// </summary>
@@ -95,6 +101,7 @@ namespace Game.Core.Characters
 
             ClassIndex = classIndex;
             Level = level;
+            Inventory = InventoryGrid.For(data.Inventory);
             _containers = data.Containers;
             _owner = new StatOwner(data.Stats, new Content(this));
             _scratch = new StatCollection(data.Stats);

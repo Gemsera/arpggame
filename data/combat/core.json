@@ -5,5 +5,6 @@
   "monster_ai": { "deaggro_multiplier": 2, "approach_fraction": 0.9 },
   "skill_use": { "release_fraction": 0.5 },
   "bodies": { "default_radius": 0.5 },
-  "player": { "respawn_seconds": 3 }
+  "player": { "respawn_seconds": 3 },
+  "loot": { "drop_spacing": 0.8, "pickup_range": 2.5 }
 }

@@ -64,6 +64,12 @@ namespace Game.Core.Combat
         /// </summary>
         public PlayerRules Player { get; }
 
+        /// <summary>
+        /// Loot rules (drop spacing, pick-up range). Always set when loaded from data; empty when the rules were built in
+        /// code without them.
+        /// </summary>
+        public LootRules Loot { get; }
+
         /// <summary>True for <c>default(CombatRules)</c>: no combat file was loaded.</summary>
         public bool IsEmpty => !(AccuracyFactor > 0.0);
 
@@ -71,7 +77,7 @@ namespace Game.Core.Combat
         public CombatRules(double hitChanceMin, double hitChanceMax, double accuracyFactor, double evasionFactor,
                            double evasionExponent, double armourDamageFactor, double armourMaxReduction, double resistanceFloor,
                            MonsterAIRules monsterAI = default, SkillUseRules skillUse = default, BodyRules bodies = default,
-                           PlayerRules player = default)
+                           PlayerRules player = default, LootRules loot = default)
         {
             string error = Check(hitChanceMin, hitChanceMax, accuracyFactor, evasionFactor, evasionExponent,
                                  armourDamageFactor, armourMaxReduction, resistanceFloor);
@@ -90,6 +96,7 @@ namespace Game.Core.Combat
             SkillUse = skillUse;
             Bodies = bodies;
             Player = player;
+            Loot = loot;
         }
 
         /// <summary>Null if the values are usable, otherwise what's wrong with the first bad one.</summary>
@@ -266,6 +273,47 @@ namespace Game.Core.Combat
     }
 
     /// <summary>
+    /// Loot rules from the combat rules file's "loot" section. Blittable.
+    /// </summary>
+    /// <remarks>
+    /// A death's drops land on a spiral around it, no two closer than <see cref="DropSpacing"/>
+    /// (<see cref="Game.Core.Loot.DropScatter"/>). A player can pick up a ground item within <see cref="PickupRange"/>,
+    /// measured on the ground (X and Z only, so height differences don't count). The numbers are placeholders.
+    /// </remarks>
+    public readonly struct LootRules
+    {
+        /// <summary>The closest two drops of one death land, in world units; finite and above 0.</summary>
+        public double DropSpacing { get; }
+
+        /// <summary>How far from a ground item (on the ground) a player can pick it up, in world units; finite and above 0.</summary>
+        public double PickupRange { get; }
+
+        /// <summary>True when set from data or code (false for <c>default(LootRules)</c>).</summary>
+        public bool IsSet { get; }
+
+        /// <summary>Throws for out-of-range values.</summary>
+        public LootRules(double dropSpacing, double pickupRange)
+        {
+            string error = Check(dropSpacing, pickupRange);
+            if (error != null)
+                throw new ArgumentException(error);
+            DropSpacing = dropSpacing;
+            PickupRange = pickupRange;
+            IsSet = true;
+        }
+
+        /// <summary>Null if the values are usable, otherwise what's wrong with the first bad one.</summary>
+        internal static string Check(double dropSpacing, double pickupRange)
+        {
+            if (!(dropSpacing > 0.0) || double.IsInfinity(dropSpacing))
+                return $"Drop spacing must be a finite number greater than 0; got {dropSpacing}.";
+            if (!(pickupRange > 0.0) || double.IsInfinity(pickupRange))
+                return $"Pick-up range must be a finite number greater than 0; got {pickupRange}.";
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Loads <see cref="CombatRules"/> from the one file in the combat folder:
     /// <code>
     /// { "hit_chance": { "min": 5, "max": 100, "accuracy_factor": 1.25, "evasion_factor": 0.2, "evasion_exponent": 0.9 },
@@ -274,7 +322,8 @@ namespace Game.Core.Combat
     ///   "monster_ai": { "deaggro_multiplier": 2, "approach_fraction": 0.9 },
     ///   "skill_use": { "release_fraction": 0.5 },
     ///   "bodies": { "default_radius": 0.5 },
-    ///   "player": { "respawn_seconds": 3 } }
+    ///   "player": { "respawn_seconds": 3 },
+    ///   "loot": { "drop_spacing": 0.8, "pickup_range": 2.5 } }
     /// </code>
     /// Every key is required. No file gives empty rules (<see cref="CombatRules.IsEmpty"/>); more than one is an error.
     /// Reports every error at once.
@@ -283,7 +332,7 @@ namespace Game.Core.Combat
     {
         private const string Domain = "Combat rules";
 
-        private static readonly string[] RootProperties = { "hit_chance", "armour", "resistance", "monster_ai", "skill_use", "bodies", "player" };
+        private static readonly string[] RootProperties = { "hit_chance", "armour", "resistance", "monster_ai", "skill_use", "bodies", "player", "loot" };
         private static readonly string[] HitChanceProperties = { "min", "max", "accuracy_factor", "evasion_factor", "evasion_exponent" };
         private static readonly string[] ArmourProperties = { "damage_factor", "max_reduction" };
         private static readonly string[] ResistanceProperties = { "floor" };
@@ -291,6 +340,7 @@ namespace Game.Core.Combat
         private static readonly string[] SkillUseProperties = { "release_fraction" };
         private static readonly string[] BodiesProperties = { "default_radius" };
         private static readonly string[] PlayerProperties = { "respawn_seconds" };
+        private static readonly string[] LootProperties = { "drop_spacing", "pickup_range" };
 
         public static CombatRules Load(IEnumerable<DataFile> files)
         {
@@ -325,7 +375,7 @@ namespace Game.Core.Combat
                 return default;
             if (!(root is JObject obj))
             {
-                errors.Add($"{DataJson.At(source, root)}: root must be an object with 'hit_chance', 'armour', 'resistance', 'monster_ai', 'skill_use', 'bodies' and 'player'.");
+                errors.Add($"{DataJson.At(source, root)}: root must be an object with 'hit_chance', 'armour', 'resistance', 'monster_ai', 'skill_use', 'bodies', 'player' and 'loot'.");
                 return default;
             }
             CheckProperties(obj, RootProperties, source, errors);
@@ -337,6 +387,7 @@ namespace Game.Core.Combat
             JObject skillUse = Section(obj, "skill_use", SkillUseProperties, source, errors);
             JObject bodies = Section(obj, "bodies", BodiesProperties, source, errors);
             JObject player = Section(obj, "player", PlayerProperties, source, errors);
+            JObject loot = Section(obj, "loot", LootProperties, source, errors);
 
             double min = Number(hit, "hit_chance", "min", source, errors);
             double max = Number(hit, "hit_chance", "max", source, errors);
@@ -351,6 +402,8 @@ namespace Game.Core.Combat
             double release = Number(skillUse, "skill_use", "release_fraction", source, errors);
             double defaultRadius = Number(bodies, "bodies", "default_radius", source, errors);
             double respawnSeconds = Number(player, "player", "respawn_seconds", source, errors);
+            double dropSpacing = Number(loot, "loot", "drop_spacing", source, errors);
+            double pickupRange = Number(loot, "loot", "pickup_range", source, errors);
             if (errors.Count > 0)
                 return default;
 
@@ -369,12 +422,17 @@ namespace Game.Core.Combat
             string playerError = PlayerRules.Check(respawnSeconds);
             if (playerError != null)
                 errors.Add($"{DataJson.At(source, player)}: {playerError}");
-            if (error != null || aiError != null || skillUseError != null || bodiesError != null || playerError != null)
+            string lootError = LootRules.Check(dropSpacing, pickupRange);
+            if (lootError != null)
+                errors.Add($"{DataJson.At(source, loot)}: {lootError}");
+            if (error != null || aiError != null || skillUseError != null || bodiesError != null || playerError != null
+                || lootError != null)
                 return default;
 
             return new CombatRules(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor,
                                    new MonsterAIRules(deaggro, approach), new SkillUseRules(release),
-                                   new BodyRules(defaultRadius), new PlayerRules(respawnSeconds));
+                                   new BodyRules(defaultRadius), new PlayerRules(respawnSeconds),
+                                   new LootRules(dropSpacing, pickupRange));
         }
 
         private static JObject Section(JObject root, string name, string[] allowed, string source, List<string> errors)
