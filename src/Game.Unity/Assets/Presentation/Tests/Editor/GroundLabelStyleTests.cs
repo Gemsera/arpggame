@@ -21,6 +21,12 @@ namespace Game.Presentation.Tests
         }
 
         [Test]
+        public void NormalItems_AreWhite()
+        {
+            Assert.That(GroundLabelStyle.Normal, Is.EqualTo(UnityEngine.Color.white));
+        }
+
+        [Test]
         public void TheThreeRarities_LookDifferent()
         {
             Assert.That(GroundLabelStyle.Normal, Is.Not.EqualTo(GroundLabelStyle.Magic));

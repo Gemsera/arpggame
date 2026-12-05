@@ -12,7 +12,9 @@ namespace Game.Combat
     /// local player's ghost. Player/Move (WASD, arrows, a stick) becomes a camera-relative direction. Holding
     /// Player/Attack (left mouse button, a gamepad button) asks to use the skill, aimed at the ground point under the
     /// mouse; without a mouse, or when the mouse ray misses the ground, the aim is a little ahead of where the player
-    /// faces. The only place raw input is read; netcode sends the intents to the server.
+    /// faces. A mouse press that starts on clickable UI (a ground label, see <see cref="UiPointerGate"/>) doesn't use the
+    /// skill until released (<see cref="SkillClickGate"/>). The only place raw input is read; netcode sends the intents
+    /// to the server.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     [UpdateInGroup(typeof(GhostInputSystemGroup))]
@@ -31,6 +33,7 @@ namespace Game.Combat
         private InputAction _attack;
         private bool _reportedMissingMove;
         private bool _reportedMissingAttack;
+        private bool _pressStartedOnUi; // the current attack press began over a ground label (or other clickable UI)
 
         protected override void OnCreate()
         {
@@ -44,7 +47,11 @@ namespace Game.Combat
             InputAction attack = FindAction(ref _attack, AttackActionPath, ref _reportedMissingAttack, "the player can't use skills");
 
             float2 stick = move != null ? (float2)move.ReadValue<Vector2>() : float2.zero;
-            bool useSkill = attack != null && attack.IsPressed();
+            bool held = attack != null && attack.IsPressed();
+            bool pressed = attack != null && attack.WasPressedThisFrame();
+            bool overUi = pressed && PressedWithMouse(attack) && Mouse.current != null
+                          && UiPointerGate.IsOverClickable(Mouse.current.position.ReadValue());
+            bool useSkill = SkillClickGate.UseSkill(held, pressed, overUi, ref _pressStartedOnUi);
 
             FollowCameraRig rig = FollowCameraRig.Active;
             float yaw = rig != null ? rig.Yaw : 0f;
@@ -62,6 +69,9 @@ namespace Game.Combat
                 playerCommand.ValueRW = command;
             }
         }
+
+        /// <summary>Only a mouse press can be a click on UI; a gamepad button attacks wherever the cursor rests.</summary>
+        private static bool PressedWithMouse(InputAction attack) => attack.activeControl?.device is Mouse;
 
         private static float2 AimPoint(Camera camera, in LocalTransform player)
         {

@@ -28,6 +28,7 @@ namespace Game.Presentation
             CombatHudView hud = presenter.Hud;
             if (hud == null)
                 return;
+            hud.TickMessage();
 
             foreach (var (owner, health, clock) in SystemAPI
                          .Query<RefRO<OwnerHealth>, RefRO<Health>, RefRO<PlayerDeathClock>>()

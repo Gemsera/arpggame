@@ -24,8 +24,8 @@ namespace Game.Presentation
     /// </summary>
     public static class GroundLabelStyle
     {
-        /// <summary>Normal items: light grey.</summary>
-        public static readonly Color Normal = new Color32(200, 200, 200, 255);
+        /// <summary>Normal items: white.</summary>
+        public static readonly Color Normal = new Color32(255, 255, 255, 255);
 
         /// <summary>Magic items: blue.</summary>
         public static readonly Color Magic = new Color32(136, 136, 255, 255);
@@ -35,7 +35,7 @@ namespace Game.Presentation
 
         /// <summary>
         /// The label for an item: the base id as text (bases have no display names yet; dropped items with mods are
-        /// unidentified, so the base is all PoE would name anyway), coloured by rarity. An empty id shows "?" and an
+        /// unidentified, so the base is all PoE would name anyway), coloured by rarity (white, blue, yellow, as in PoE). An empty id shows "?" and an
         /// unknown rarity counts as normal.
         /// </summary>
         public static GroundLabel For(string baseId, ItemRarity rarity)

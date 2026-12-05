@@ -56,6 +56,12 @@ namespace Game.Presentation
                 return null;
             }
             var view = new CombatHudView(root, lifeFill, lifeText, plates, deathPanel, respawnText);
+            view._message = documentRoot.Q<Label>("hud-message");
+            if (view._message == null)
+                Debug.LogWarning("[Presentation] The HUD document has no 'hud-message' label, so short messages (Picked " +
+                                 "up..., Too far) don't show. Is the Panel Renderer's Source Asset the current CombatHud.uxml?");
+            else
+                view._message.style.display = DisplayStyle.None;
             view.GroundLabelLayer = documentRoot.Q<VisualElement>("ground-labels");
             if (view.GroundLabelLayer == null)
                 Debug.LogWarning("[Presentation] The HUD document has no 'ground-labels' layer, so ground items have no " +
@@ -74,6 +80,28 @@ namespace Game.Presentation
 
         /// <summary>The damage numbers layer; null when the document has none.</summary>
         public DamageNumberView Numbers { get; private set; }
+
+        private Label _message;
+        private float _messageHideTime = -1f;
+
+        /// <summary>Shows a short message (replacing any current one) for <paramref name="seconds"/>.</summary>
+        public void ShowMessage(string text, float seconds)
+        {
+            if (_message == null)
+                return;
+            _message.text = text;
+            _message.style.display = DisplayStyle.Flex;
+            _messageHideTime = Time.unscaledTime + seconds;
+        }
+
+        /// <summary>Hides the message once its time is up; call every frame.</summary>
+        public void TickMessage()
+        {
+            if (_message == null || _messageHideTime < 0f || Time.unscaledTime < _messageHideTime)
+                return;
+            _message.style.display = DisplayStyle.None;
+            _messageHideTime = -1f;
+        }
 
         /// <summary>Hides the whole HUD (no local player yet).</summary>
         public void Hide() => SetVisible(false);

@@ -91,6 +91,10 @@ namespace Game.Presentation
         [Tooltip("Shown when the local player avoids a hit by evasion.")]
         [SerializeField] private string evadeText = "Evade";
 
+        [Header("HUD messages")]
+        [Tooltip("How long a short HUD message (Picked up..., Too far, Inventory full) stays, in seconds.")]
+        [SerializeField, Min(0.1f)] private float hudMessageSeconds = 2f;
+
         [Header("Ground item labels")]
         [Tooltip("How far above a ground item its label sits, in world units.")]
         [SerializeField] private float groundLabelHeight = 0.35f;
@@ -116,6 +120,7 @@ namespace Game.Presentation
         public float OverkillMinScale => overkillMinScale;
         public float OverkillMaxScale => overkillMaxScale;
         public float OverkillFractionAtMax => overkillFractionAtMax;
+        public float HudMessageSeconds => hudMessageSeconds;
         public float GroundLabelHeight => groundLabelHeight;
         public float GroundLabelFontSize => groundLabelFontSize;
         public float GroundLabelGap => groundLabelGap;

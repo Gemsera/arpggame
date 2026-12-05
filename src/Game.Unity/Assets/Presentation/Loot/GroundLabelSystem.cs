@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Game.Combat;
 using Game.Core.Data;
@@ -18,8 +19,10 @@ namespace Game.Presentation
     /// </summary>
     /// <remarks>
     /// Labels are kept per ground item, keyed by the full Entity (index and version); each frame the ones whose ghost is
-    /// gone are removed (the system keeps running with no ground items, so the last label also goes). Labels use PickingMode.Position so U7c can make them clickable; the layer itself ignores the
-    /// pointer. Runs only in worlds with presentation.
+    /// gone are removed (the system keeps running with no ground items, so the last label also goes). Labels use
+    /// PickingMode.Position (the layer itself ignores the pointer): a left click on one sends a
+    /// <see cref="PickUpRequestRpc"/>, and <see cref="UiPointerGate"/> tells <see cref="PlayerInputSystem"/> not to
+    /// attack with that click. Runs only in worlds with presentation.
     /// </remarks>
     [WorldSystemFilter(WorldSystemFilterFlags.Presentation)]
     [UpdateInGroup(typeof(PresentationSystemGroup))]
@@ -29,6 +32,7 @@ namespace Game.Presentation
 
         private sealed class Entry
         {
+            public Entity Entity;
             public Label Label;
             public ulong Order;
             public bool Seen;
@@ -39,10 +43,19 @@ namespace Game.Presentation
         private readonly List<LabelBox> _boxes = new List<LabelBox>();
         private readonly List<Entry> _shown = new List<Entry>();
         private readonly List<float> _bottoms = new List<float>();
+        private readonly List<Entity> _clicked = new List<Entity>();
+        private Func<Vector2, bool> _isOverLabel; // one delegate, so Unregister finds what Register added
         private VisualElement _layer;
+
+        protected override void OnCreate()
+        {
+            _isOverLabel = IsOverLabel;
+            UiPointerGate.Register(_isOverLabel);
+        }
 
         protected override void OnDestroy()
         {
+            UiPointerGate.Unregister(_isOverLabel);
             ClearLabels();
         }
 
@@ -56,6 +69,8 @@ namespace Game.Presentation
                 ClearLabels(); // a reloaded HUD tree took the old labels with it
                 _layer = layer;
             }
+            SendPickUpRequests();
+
             GameData data = GameDataSystem.Get(World);
             Camera camera = Camera.main;
             IPanel panel = layer?.panel;
@@ -72,7 +87,7 @@ namespace Game.Presentation
             {
                 if (!_entries.TryGetValue(entity, out Entry entry))
                 {
-                    entry = Create(item.ValueRO, ghost.ValueRO, data, settings, layer);
+                    entry = Create(entity, item.ValueRO, ghost.ValueRO, data, settings, layer);
                     _entries.Add(entity, entry);
                 }
                 entry.Seen = true;
@@ -104,8 +119,8 @@ namespace Game.Presentation
             }
         }
 
-        private static Entry Create(in GroundItem item, in GhostInstance ghost, GameData data,
-                                    CombatPresentationSettings settings, VisualElement layer)
+        private Entry Create(Entity entity, in GroundItem item, in GhostInstance ghost, GameData data,
+                             CombatPresentationSettings settings, VisualElement layer)
         {
             string baseId = item.BaseIndex < data.ItemBases.Count ? data.ItemBases[item.BaseIndex].Id : null;
             GroundLabel look = GroundLabelStyle.For(baseId, (ItemRarity)item.Rarity);
@@ -114,8 +129,49 @@ namespace Game.Presentation
             label.style.color = look.Color;
             label.style.fontSize = settings.GroundLabelFontSize;
             label.style.display = DisplayStyle.None;
+            label.RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 0)
+                    return;
+                _clicked.Add(entity); // sent on the next update, not from inside UI event handling
+                e.StopPropagation();
+            });
             layer.Add(label);
-            return new Entry { Label = label, Order = OrderOf(ghost) };
+            return new Entry { Entity = entity, Label = label, Order = OrderOf(ghost) };
+        }
+
+        /// <summary>Asks the server to pick up each clicked ground item (once per click).</summary>
+        private void SendPickUpRequests()
+        {
+            foreach (Entity item in _clicked)
+            {
+                if (!_entries.ContainsKey(item))
+                    continue; // its ghost went away since the click
+                Entity rpc = EntityManager.CreateEntity();
+                EntityManager.AddComponentData(rpc, new PickUpRequestRpc { Item = item });
+                EntityManager.AddComponent<SendRpcCommandRequest>(rpc); // to the server
+            }
+            _clicked.Clear();
+        }
+
+        /// <summary>
+        /// For <see cref="UiPointerGate"/>: whether a screen position (y up) is over a ground label, by the panel's own
+        /// pick.
+        /// </summary>
+        private bool IsOverLabel(Vector2 screenPosition)
+        {
+            IPanel panel = _layer?.panel;
+            if (panel == null)
+                return false;
+            Vector2 panelPosition = RuntimePanelUtils.ScreenToPanel(panel,
+                new Vector2(screenPosition.x, Screen.height - screenPosition.y));
+            VisualElement picked = panel.Pick(panelPosition);
+            for (VisualElement e = picked; e != null; e = e.parent)
+            {
+                if (e.ClassListContains(LabelClass))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>Spawn tick first, then ghost id: unique for live ghosts (ghost ids alone are reused).</summary>
