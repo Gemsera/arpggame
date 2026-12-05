@@ -6,6 +6,7 @@
     "UnityEditor.TestRunner",
     "Game.Core",
     "Game.Combat",
+    "Game.Unity.Data",
     "Unity.Entities",
     "Unity.Collections",
     "Unity.NetCode",

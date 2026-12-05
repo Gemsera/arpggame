@@ -210,6 +210,7 @@ namespace Game.Core.Data
             ItemClassRegistry itemClasses = ItemClassLoader.Load(Read(readFolder, ItemClassesFolder), inventory, stats);
             ItemBaseRegistry itemBases = ItemBaseLoader.Load(Read(readFolder, ItemBasesFolder), itemClasses, itemTags, stats,
                                                              inventory);
+            CheckInventoryForItems(inventory, itemBases);
             ContainerRegistry containers = ContainerLoader.Load(Read(readFolder, ContainersFolder), itemClasses, itemTags);
             SkillRegistry skills = SkillLoader.Load(Read(readFolder, SkillsFolder), stats, tags, itemTags);
             MonsterLevelTable monsterLevels = MonsterLevelTableLoader.Load(Read(readFolder, MonsterLevelsFolder));
@@ -226,6 +227,21 @@ namespace Game.Core.Data
             return new GameData(tags, stats, characterBase.Grants, characterClasses, itemTags, itemTagSkillTags, inventory, itemClasses, itemBases, containers, skills,
                                 monsterLevels, monsterBase, deathEffects, monsters, modTags, modCategories, mods, dropRates, orbSettings, combatRules,
                                 characterBase.BodyRadius);
+        }
+
+        /// <summary>
+        /// Item sizes are only checked, and backpacks only sized, against the inventory grid; a data set with item bases
+        /// but no inventory file would give every character a 0 × 0 backpack. That is an error. Without item bases (test
+        /// fixtures and tools that load none) no inventory file is fine.
+        /// </summary>
+        internal static void CheckInventoryForItems(InventorySettings inventory, ItemBaseRegistry itemBases)
+        {
+            if (inventory.IsEmpty && itemBases.Count > 0)
+                throw new DataLoadException("Inventory", new[]
+                {
+                    $"{InventoryFolder}: no inventory settings file, but {itemBases.Count} item base(s) were loaded. " +
+                    "Items need the grid size, e.g. { \"grid\": [12, 5] }.",
+                });
         }
 
         /// <summary>Loads from a data folder on disk (tests, tools, server, desktop builds).</summary>

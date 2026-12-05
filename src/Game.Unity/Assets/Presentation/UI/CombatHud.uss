@@ -106,3 +106,25 @@
     padding: 0;
     margin: 0;
 }
+
+/* Ground item labels: one absolute label per item, placed by code (left/top). Colour and size are set by code. */
+
+.hud-ground-labels {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.ground-label {
+    position: absolute;
+    padding: 1px 6px;
+    margin: 0;
+    background-color: rgba(0, 0, 0, 0.78);
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.12);
+    -unity-font-style: bold;
+    -unity-text-align: middle-center;
+    white-space: nowrap;
+}

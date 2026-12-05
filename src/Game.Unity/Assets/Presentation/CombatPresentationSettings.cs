@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Game.Presentation
 {
     /// <summary>
-    /// How combat looks on the client: monster health bars, death effects and damage numbers. Presentation
+    /// How combat looks on the client: monster health bars, death effects, damage numbers and ground item labels. Presentation
     /// only; nothing here changes the simulation. Create one with Assets > Create > ARPG > Combat Presentation Settings
     /// and assign it to the scene's <see cref="CombatPresenter"/>. All values are placeholders.
     /// </summary>
@@ -91,6 +91,18 @@ namespace Game.Presentation
         [Tooltip("Shown when the local player avoids a hit by evasion.")]
         [SerializeField] private string evadeText = "Evade";
 
+        [Header("Ground item labels")]
+        [Tooltip("How far above a ground item its label sits, in world units.")]
+        [SerializeField] private float groundLabelHeight = 0.35f;
+
+        [SerializeField, Min(1f)] private float groundLabelFontSize = 14f;
+
+        [Tooltip("Space between stacked labels, in panel units.")]
+        [SerializeField, Min(0f)] private float groundLabelGap = 2f;
+
+        [Tooltip("How far past the screen edge (a fraction of the screen) a label still counts as on screen.")]
+        [SerializeField, Range(0f, 0.5f)] private float groundLabelScreenMargin = 0.02f;
+
         public Vector2 BarSize => barSize;
         public float BarHeight => barHeight;
         public float PlateRowHeight => plateRowHeight;
@@ -104,6 +116,10 @@ namespace Game.Presentation
         public float OverkillMinScale => overkillMinScale;
         public float OverkillMaxScale => overkillMaxScale;
         public float OverkillFractionAtMax => overkillFractionAtMax;
+        public float GroundLabelHeight => groundLabelHeight;
+        public float GroundLabelFontSize => groundLabelFontSize;
+        public float GroundLabelGap => groundLabelGap;
+        public float GroundLabelScreenMargin => groundLabelScreenMargin;
         public bool ShowDamageNumbers => showDamageNumbers;
         public float NumberLifetime => numberLifetime;
         public float NumberStartHeight => numberStartHeight;

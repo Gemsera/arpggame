@@ -363,12 +363,13 @@ namespace Game.Core.Tests.Combat
         }
 
         [Test]
-        public void BothBadLootNumbers_ReportTheFirst()
+        public void BothBadLootNumbers_AreBothReported()
         {
-            var e = Assert.Throws<DataLoadException>(() => Load(WithLoot("{'drop_spacing': 0, 'pickup_range': 0}")));
+            var e = Assert.Throws<DataLoadException>(() => Load(WithLoot("{'drop_spacing': 0, 'pickup_range': -1}")));
 
-            Assert.That(e!.Errors, Has.Count.EqualTo(1));
+            Assert.That(e!.Errors, Has.Count.EqualTo(2));
             Assert.That(e.Errors[0], Does.Contain("Drop spacing"));
+            Assert.That(e.Errors[1], Does.Contain("Pick-up range"));
         }
 
         [Test]
@@ -379,6 +380,8 @@ namespace Game.Core.Tests.Combat
             Assert.Throws<ArgumentException>(() => _ = new LootRules(0, 2.5));
             Assert.Throws<ArgumentException>(() => _ = new LootRules(0.8, double.NaN));
             Assert.Throws<ArgumentException>(() => _ = new LootRules(double.PositiveInfinity, 2.5));
+            var both = Assert.Throws<ArgumentException>(() => _ = new LootRules(0, 0));
+            Assert.That(both!.Message, Does.Contain("Drop spacing").And.Contain("Pick-up range"));
             Assert.That(new CombatRules(5, 100, 1.25, 0.2, 0.9, 5, 90, -200).Loot.IsSet, Is.False);
         }
 

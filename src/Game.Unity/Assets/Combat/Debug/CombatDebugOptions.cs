@@ -22,6 +22,13 @@ namespace Game.Combat
         [Tooltip("How long a drawn melee arc stays visible, in seconds.")]
         [SerializeField, Min(0.02f)] private float meleeArcSeconds = 0.3f;
 
+        [Tooltip("Server: roll each monster's loot this many extra times (new seeds from the loot stream), to see more " +
+                 "drops while testing. 0 = normal drops. Leaves the drop rate data alone.")]
+        [SerializeField, Min(0)] private int extraLootRolls;
+
+        [Tooltip("Log every loot pile on the server: the monster, and each item's base, rarity and mod count. Off by default.")]
+        [SerializeField] private bool logLoot;
+
         /// <summary>The enabled options, if any.</summary>
         public static CombatDebugOptions Active { get; private set; }
 
@@ -36,6 +43,12 @@ namespace Game.Combat
         public static bool DrawMeleeArcs => Active == null || Active.drawMeleeArcs;
 
         public static float MeleeArcSeconds => Active != null ? Active.meleeArcSeconds : 0.3f;
+
+        /// <summary>0 unless an enabled CombatDebugOptions sets it.</summary>
+        public static int ExtraLootRolls => Active != null ? Active.extraLootRolls : 0;
+
+        /// <summary>Off unless an enabled CombatDebugOptions turns it on.</summary>
+        public static bool LogLoot => Active != null && Active.logLoot;
 
         private void OnEnable() => Active = this;
 

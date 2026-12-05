@@ -16,7 +16,8 @@ namespace Game.Combat
     /// <see cref="DeathEvent"/> carrying what the client needs after the entity is gone: position, facing,
     /// <see cref="DeathInfo"/> and the gib set. Then:
     /// <list type="bullet">
-    /// <item>a monster is removed at once (its Game.Core monster is dropped through <see cref="MonsterLink"/>);</item>
+    /// <item>a monster is removed at once (its Game.Core monster is dropped through <see cref="MonsterLink"/>); its
+    /// death event carries its level and rarity, so <see cref="GroundItemSystem"/> can roll its loot;</item>
     /// <item>a player stays, dead: its skill use is cancelled, <see cref="Health.IsDead"/> stops movement and skills on
     /// both sides, monsters stop targeting it, its <see cref="PlayerDeathClock"/> records the server tick, and
     /// <see cref="PlayerRespawnSystem"/> brings it back after the combat rules' respawn delay.</item>
@@ -69,6 +70,12 @@ namespace Game.Combat
                     GibSet = GibSetOf(target, monsters, data),
                     IsPlayer = isPlayer,
                 };
+                if (!isPlayer && monsters != null && monsters.TryGetMonster(target, out Monster monster))
+                {
+                    death.DropsLoot = true;
+                    death.LootLevel = monster.Level;
+                    death.LootRarity = monster.Rarity;
+                }
                 SystemAPI.GetSingletonBuffer<DeathEvent>().Add(death);
 
                 if (isPlayer)

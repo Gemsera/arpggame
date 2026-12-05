@@ -88,6 +88,12 @@ namespace Game.Core.Tests.Data
                 return this;
             }
 
+            public FakeFolders Without(string folder)
+            {
+                _folders.Remove(folder);
+                return this;
+            }
+
             public IReadOnlyList<DataFile> Read(string folder)
             {
                 Reads.Add(folder);
@@ -498,6 +504,38 @@ namespace Game.Core.Tests.Data
 
             Assert.That(ex.Message, Does.StartWith("Combat rules data"));
             Assert.That(fake.Reads[fake.Reads.Count - 1], Is.EqualTo("combat"));
+        }
+
+        [Test]
+        public void ItemBasesWithoutInventorySettings_IsAnError()
+        {
+            FakeFolders fake = Valid().Without("inventory");
+
+            var ex = Assert.Throws<DataLoadException>(() => GameDataLoader.Load(fake.Read));
+
+            Assert.That(ex!.Message, Does.StartWith("Inventory data"));
+            Assert.That(ex.Errors, Has.Count.EqualTo(1));
+            Assert.That(ex.Errors[0], Does.Contain("no inventory settings file").And.Contain("item base"));
+        }
+
+        [Test]
+        public void NoItemBasesAndNoInventorySettings_IsFine()
+        {
+            FakeFolders fake = new FakeFolders().With("tags", "core.json", Tags).With("stats", "core.json", Stats);
+
+            GameData data = GameDataLoader.Load(fake.Read);
+
+            Assert.That(data.ItemBases.Count, Is.EqualTo(0));
+            Assert.That(data.Inventory.IsEmpty, Is.True);
+        }
+
+        [Test]
+        public void ItemBasesWithInventorySettings_Load()
+        {
+            GameData data = GameDataLoader.Load(Valid().Read);
+
+            Assert.That(data.ItemBases.Count, Is.GreaterThan(0));
+            Assert.That(data.Inventory.IsEmpty, Is.False);
         }
 
         [Test]

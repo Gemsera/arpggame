@@ -449,6 +449,8 @@ MonoBehaviour:
   logClientEvents: 1
   drawMeleeArcs: 1
   meleeArcSeconds: 0.3
+  extraLootRolls: 0
+  logLoot: 0
 --- !u!1 &1703051704
 GameObject:
   m_ObjectHideFlags: 0

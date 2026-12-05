@@ -1,4 +1,5 @@
 using Game.Core.Combat;
+using Game.Core.Loot;
 using Game.Core.Skills;
 using Unity.Collections;
 using Unity.Entities;
@@ -87,6 +88,15 @@ namespace Game.Combat
 
         /// <summary>A player died (it respawns) rather than a monster (it's removed).</summary>
         public bool IsPlayer;
+
+        /// <summary>Server only: a monster died, so <see cref="GroundItemSystem"/> rolls its loot.</summary>
+        public bool DropsLoot;
+
+        /// <summary>Server only: the dead monster's level (the loot's item level), when <see cref="DropsLoot"/>.</summary>
+        public int LootLevel;
+
+        /// <summary>Server only: the dead monster's rarity, when <see cref="DropsLoot"/>.</summary>
+        public MonsterRarity LootRarity;
     }
 
     /// <summary>

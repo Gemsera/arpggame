@@ -291,25 +291,26 @@ namespace Game.Core.Combat
         /// <summary>True when set from data or code (false for <c>default(LootRules)</c>).</summary>
         public bool IsSet { get; }
 
-        /// <summary>Throws for out-of-range values.</summary>
+        /// <summary>Throws for out-of-range values, naming every bad one.</summary>
         public LootRules(double dropSpacing, double pickupRange)
         {
-            string error = Check(dropSpacing, pickupRange);
-            if (error != null)
-                throw new ArgumentException(error);
+            List<string> problems = Problems(dropSpacing, pickupRange);
+            if (problems.Count > 0)
+                throw new ArgumentException(string.Join(" ", problems));
             DropSpacing = dropSpacing;
             PickupRange = pickupRange;
             IsSet = true;
         }
 
-        /// <summary>Null if the values are usable, otherwise what's wrong with the first bad one.</summary>
-        internal static string Check(double dropSpacing, double pickupRange)
+        /// <summary>What's wrong with each bad value, in order; empty when both are usable.</summary>
+        internal static List<string> Problems(double dropSpacing, double pickupRange)
         {
+            var problems = new List<string>(2);
             if (!(dropSpacing > 0.0) || double.IsInfinity(dropSpacing))
-                return $"Drop spacing must be a finite number greater than 0; got {dropSpacing}.";
+                problems.Add($"Drop spacing must be a finite number greater than 0; got {dropSpacing}.");
             if (!(pickupRange > 0.0) || double.IsInfinity(pickupRange))
-                return $"Pick-up range must be a finite number greater than 0; got {pickupRange}.";
-            return null;
+                problems.Add($"Pick-up range must be a finite number greater than 0; got {pickupRange}.");
+            return problems;
         }
     }
 
@@ -422,11 +423,11 @@ namespace Game.Core.Combat
             string playerError = PlayerRules.Check(respawnSeconds);
             if (playerError != null)
                 errors.Add($"{DataJson.At(source, player)}: {playerError}");
-            string lootError = LootRules.Check(dropSpacing, pickupRange);
-            if (lootError != null)
-                errors.Add($"{DataJson.At(source, loot)}: {lootError}");
+            List<string> lootProblems = LootRules.Problems(dropSpacing, pickupRange);
+            foreach (string problem in lootProblems)
+                errors.Add($"{DataJson.At(source, loot)}: {problem}");
             if (error != null || aiError != null || skillUseError != null || bodiesError != null || playerError != null
-                || lootError != null)
+                || lootProblems.Count > 0)
                 return default;
 
             return new CombatRules(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor,

@@ -56,6 +56,10 @@ namespace Game.Presentation
                 return null;
             }
             var view = new CombatHudView(root, lifeFill, lifeText, plates, deathPanel, respawnText);
+            view.GroundLabelLayer = documentRoot.Q<VisualElement>("ground-labels");
+            if (view.GroundLabelLayer == null)
+                Debug.LogWarning("[Presentation] The HUD document has no 'ground-labels' layer, so ground items have no " +
+                                 "labels. Is the Panel Renderer's Source Asset the current CombatHud.uxml?");
             var numbers = documentRoot.Q<VisualElement>("damage-numbers");
             if (numbers != null)
                 view.Numbers = new DamageNumberView(numbers);
@@ -64,6 +68,9 @@ namespace Game.Presentation
                                  "numbers. Is the Panel Renderer's Source Asset the current CombatHud.uxml?");
             return view;
         }
+
+        /// <summary>The ground item label layer; null when the document has none.</summary>
+        public VisualElement GroundLabelLayer { get; private set; }
 
         /// <summary>The damage numbers layer; null when the document has none.</summary>
         public DamageNumberView Numbers { get; private set; }
