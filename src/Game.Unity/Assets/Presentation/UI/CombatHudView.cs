@@ -6,7 +6,8 @@ namespace Game.Presentation
 {
     /// <summary>
     /// The player HUD built from CombatHud.uxml: life as a bar with "current / max", the plate pips, the death panel with
-    /// the respawn countdown, and the damage numbers layer (<see cref="Numbers"/>). Only changes the UI when a shown
+    /// the respawn countdown, the damage numbers layer (<see cref="Numbers"/>) and the inventory panel's root
+    /// (<see cref="InventoryRoot"/>, drawn by InventoryPanelSystem). Only changes the UI when a shown
     /// value changes.
     /// </summary>
     public sealed class CombatHudView
@@ -72,7 +73,29 @@ namespace Game.Presentation
             else
                 Debug.LogWarning("[Presentation] The HUD document has no 'damage-numbers' layer, so there are no damage " +
                                  "numbers. Is the Panel Renderer's Source Asset the current CombatHud.uxml?");
+            view.InventoryRoot = documentRoot.Q<VisualElement>("inventory");
+            if (view.InventoryRoot == null)
+                Debug.LogWarning("[Presentation] The HUD document has no 'inventory' instance, so there is no inventory " +
+                                 "panel. Is the Panel Renderer's Source Asset the current CombatHud.uxml?");
+            else
+                FillAndIgnorePointer(view.InventoryRoot);
             return view;
+        }
+
+        /// <summary>
+        /// The inventory panel's instance (Inventory.uxml); null when the document has none. Fills the screen and ignores
+        /// the pointer itself; only the panel inside it takes clicks.
+        /// </summary>
+        public VisualElement InventoryRoot { get; private set; }
+
+        private static void FillAndIgnorePointer(VisualElement element)
+        {
+            element.pickingMode = PickingMode.Ignore;
+            element.style.position = Position.Absolute;
+            element.style.left = 0f;
+            element.style.top = 0f;
+            element.style.right = 0f;
+            element.style.bottom = 0f;
         }
 
         /// <summary>The ground item label layer; null when the document has none.</summary>

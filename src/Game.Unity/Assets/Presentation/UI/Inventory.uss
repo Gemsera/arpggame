@@ -1,0 +1,161 @@
+/* Inventory panel. Colours and sizes are placeholders. Cell size (40 px) and item positions are set by code. */
+
+.inv-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.inv-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.inv-panel {
+    display: none;
+    position: absolute;
+    right: 24px;
+    top: 60px;
+    padding: 12px;
+    background-color: rgba(12, 10, 8, 0.92);
+    border-width: 2px;
+    border-color: rgb(70, 58, 44);
+    border-radius: 4px;
+}
+
+.inv-title {
+    color: rgb(225, 210, 180);
+    font-size: 18px;
+    -unity-font-style: bold;
+    margin-bottom: 8px;
+}
+
+/* Equipment: one labelled box per slot, containers in display order. */
+
+.inv-slots {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 480px;
+    margin-bottom: 12px;
+}
+
+.inv-slot {
+    width: 88px;
+    height: 72px;
+    margin: 0 8px 8px 0;
+    background-color: rgba(30, 26, 22, 0.9);
+    border-width: 1px;
+    border-color: rgb(80, 68, 52);
+    justify-content: space-between;
+}
+
+.inv-slot--blocked {
+    background-color: rgba(60, 60, 60, 0.5);
+    border-color: rgb(60, 60, 60);
+}
+
+.inv-slot__name {
+    font-size: 10px;
+    color: rgb(150, 140, 120);
+    -unity-text-align: upper-left;
+    padding: 2px 4px;
+}
+
+.inv-slot__item {
+    margin: 2px;
+    flex-grow: 1;
+    -unity-text-align: middle-center;
+    font-size: 11px;
+    white-space: normal;
+}
+
+/* Backpack grid: cells drawn as a background, items absolute on top. */
+
+.inv-grid {
+    position: relative;
+    background-color: rgba(20, 18, 15, 0.95);
+}
+
+.inv-cell {
+    position: absolute;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.05);
+}
+
+.inv-item {
+    position: absolute;
+    -unity-text-align: middle-center;
+    font-size: 11px;
+    white-space: normal;
+    background-color: rgba(45, 40, 34, 0.95);
+    border-width: 2px;
+}
+
+.inv-item--normal { border-color: rgb(200, 200, 200); color: rgb(235, 235, 235); }
+.inv-item--magic { border-color: rgb(136, 136, 255); color: rgb(170, 170, 255); }
+.inv-item--rare { border-color: rgb(255, 255, 119); color: rgb(255, 255, 160); }
+
+.inv-item--inactive {
+    background-color: rgba(120, 20, 20, 0.85);
+}
+
+.inv-item--hidden {
+    opacity: 0.15;
+}
+
+.inv-highlight {
+    position: absolute;
+    border-width: 2px;
+}
+
+.inv-highlight--free { background-color: rgba(40, 200, 60, 0.25); border-color: rgb(40, 200, 60); }
+.inv-highlight--blocked { background-color: rgba(220, 40, 40, 0.25); border-color: rgb(220, 40, 40); }
+
+/* The held item follows the pointer; faded while its move is on its way. */
+
+.inv-held {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.inv-held .inv-item--pending {
+    opacity: 0.55;
+}
+
+/* Tooltip */
+
+.inv-tooltip {
+    display: none;
+    position: absolute;
+    max-width: 320px;
+    padding: 6px 10px;
+    background-color: rgba(5, 5, 5, 0.94);
+    border-width: 1px;
+    border-color: rgb(110, 95, 70);
+}
+
+.tip-line {
+    font-size: 12px;
+    color: rgb(200, 200, 200);
+    white-space: normal;
+}
+
+.tip-line--title { font-size: 15px; -unity-font-style: bold; margin-bottom: 2px; }
+.tip-line--inactive { color: rgb(240, 80, 70); -unity-font-style: bold; }
+.tip-line--level { color: rgb(150, 150, 150); }
+.tip-line--met { color: rgb(190, 190, 190); }
+.tip-line--unmet { color: rgb(235, 70, 60); }
+.tip-line--property { color: rgb(220, 220, 220); }
+.tip-line--modified { color: rgb(136, 136, 255); }
+.tip-line--implicit { color: rgb(170, 200, 255); }
+.tip-line--mod { color: rgb(136, 136, 255); }
+.tip-line--unidentified { color: rgb(210, 70, 60); -unity-font-style: italic; }
+.tip-line--error { color: rgb(240, 160, 60); -unity-font-style: italic; }

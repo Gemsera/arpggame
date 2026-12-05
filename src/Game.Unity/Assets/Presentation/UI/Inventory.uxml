@@ -1,0 +1,12 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="Inventory.uss" />
+    <ui:VisualElement name="inventory-layer" class="inv-layer" picking-mode="Ignore">
+        <ui:VisualElement name="inventory-panel" class="inv-panel" picking-mode="Position">
+            <ui:Label text="Inventory" class="inv-title" picking-mode="Ignore" />
+            <ui:VisualElement name="inventory-slots" class="inv-slots" picking-mode="Ignore" />
+            <ui:VisualElement name="inventory-grid" class="inv-grid" picking-mode="Position" />
+        </ui:VisualElement>
+        <ui:VisualElement name="inventory-held" class="inv-held" picking-mode="Ignore" />
+        <ui:VisualElement name="inventory-tooltip" class="inv-tooltip" picking-mode="Ignore" />
+    </ui:VisualElement>
+</ui:UXML>
