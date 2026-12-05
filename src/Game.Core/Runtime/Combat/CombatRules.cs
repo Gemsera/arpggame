@@ -73,16 +73,18 @@ namespace Game.Core.Combat
         /// <summary>True for <c>default(CombatRules)</c>: no combat file was loaded.</summary>
         public bool IsEmpty => !(AccuracyFactor > 0.0);
 
-        /// <summary>Throws for out-of-range values (see each property).</summary>
+        /// <summary>Throws for out-of-range values (see each property), naming every bad one.</summary>
         public CombatRules(double hitChanceMin, double hitChanceMax, double accuracyFactor, double evasionFactor,
                            double evasionExponent, double armourDamageFactor, double armourMaxReduction, double resistanceFloor,
                            MonsterAIRules monsterAI = default, SkillUseRules skillUse = default, BodyRules bodies = default,
                            PlayerRules player = default, LootRules loot = default)
         {
-            string error = Check(hitChanceMin, hitChanceMax, accuracyFactor, evasionFactor, evasionExponent,
-                                 armourDamageFactor, armourMaxReduction, resistanceFloor);
-            if (error != null)
-                throw new ArgumentException(error);
+            var problems = new List<string>();
+            problems.AddRange(HitChanceProblems(hitChanceMin, hitChanceMax, accuracyFactor, evasionFactor, evasionExponent));
+            problems.AddRange(ArmourProblems(armourDamageFactor, armourMaxReduction));
+            problems.AddRange(ResistanceProblems(resistanceFloor));
+            if (problems.Count > 0)
+                throw new ArgumentException(string.Join(" ", problems));
 
             HitChanceMin = hitChanceMin;
             HitChanceMax = hitChanceMax;
@@ -99,28 +101,46 @@ namespace Game.Core.Combat
             Loot = loot;
         }
 
-        /// <summary>Null if the values are usable, otherwise what's wrong with the first bad one.</summary>
-        internal static string Check(double hitChanceMin, double hitChanceMax, double accuracyFactor, double evasionFactor,
-                                     double evasionExponent, double armourDamageFactor, double armourMaxReduction,
-                                     double resistanceFloor)
+        /// <summary>What's wrong with each bad "hit_chance" value, in order; empty when all are usable.</summary>
+        internal static List<string> HitChanceProblems(double hitChanceMin, double hitChanceMax, double accuracyFactor,
+                                                       double evasionFactor, double evasionExponent)
         {
-            if (!InRange(hitChanceMin, 0.0, 100.0))
-                return $"Hit chance min must be 0 to 100; got {hitChanceMin}.";
-            if (!InRange(hitChanceMax, hitChanceMin, 100.0))
-                return $"Hit chance max must be between the min ({hitChanceMin}) and 100; got {hitChanceMax}.";
+            var problems = new List<string>();
+            bool minUsable = InRange(hitChanceMin, 0.0, 100.0);
+            if (!minUsable)
+                problems.Add($"Hit chance min must be 0 to 100; got {hitChanceMin}.");
+            // With a bad min, max is only checked against 0 to 100, so one bad number isn't reported twice.
+            if (minUsable ? !InRange(hitChanceMax, hitChanceMin, 100.0) : !InRange(hitChanceMax, 0.0, 100.0))
+                problems.Add(minUsable
+                    ? $"Hit chance max must be between the min ({hitChanceMin}) and 100; got {hitChanceMax}."
+                    : $"Hit chance max must be 0 to 100; got {hitChanceMax}.");
             if (!Positive(accuracyFactor))
-                return $"Accuracy factor must be a finite number greater than 0; got {accuracyFactor}.";
+                problems.Add($"Accuracy factor must be a finite number greater than 0; got {accuracyFactor}.");
             if (!Positive(evasionFactor))
-                return $"Evasion factor must be a finite number greater than 0; got {evasionFactor}.";
+                problems.Add($"Evasion factor must be a finite number greater than 0; got {evasionFactor}.");
             if (!Positive(evasionExponent))
-                return $"Evasion exponent must be a finite number greater than 0; got {evasionExponent}.";
+                problems.Add($"Evasion exponent must be a finite number greater than 0; got {evasionExponent}.");
+            return problems;
+        }
+
+        /// <summary>What's wrong with each bad "armour" value, in order; empty when both are usable.</summary>
+        internal static List<string> ArmourProblems(double armourDamageFactor, double armourMaxReduction)
+        {
+            var problems = new List<string>();
             if (!Positive(armourDamageFactor))
-                return $"Armour damage factor must be a finite number greater than 0; got {armourDamageFactor}.";
+                problems.Add($"Armour damage factor must be a finite number greater than 0; got {armourDamageFactor}.");
             if (!InRange(armourMaxReduction, 0.0, 100.0))
-                return $"Armour max reduction must be 0 to 100; got {armourMaxReduction}.";
+                problems.Add($"Armour max reduction must be 0 to 100; got {armourMaxReduction}.");
+            return problems;
+        }
+
+        /// <summary>What's wrong with the "resistance" floor; empty when it's usable.</summary>
+        internal static List<string> ResistanceProblems(double resistanceFloor)
+        {
+            var problems = new List<string>();
             if (!(resistanceFloor <= 0.0) || double.IsInfinity(resistanceFloor))
-                return $"Resistance floor must be a finite number 0 or below; got {resistanceFloor}.";
-            return null;
+                problems.Add($"Resistance floor must be a finite number 0 or below; got {resistanceFloor}.");
+            return problems;
         }
 
         private static bool InRange(double v, double min, double max) => v >= min && v <= max;
@@ -148,25 +168,26 @@ namespace Game.Core.Combat
         /// <summary>True for <c>default(MonsterAIRules)</c>.</summary>
         public bool IsEmpty => !(DeaggroMultiplier > 0.0);
 
-        /// <summary>Throws for out-of-range values (see each property).</summary>
+        /// <summary>Throws for out-of-range values (see each property), naming every bad one.</summary>
         public MonsterAIRules(double deaggroMultiplier, double approachFraction)
         {
-            string error = Check(deaggroMultiplier, approachFraction);
-            if (error != null)
-                throw new ArgumentException(error);
+            List<string> problems = Problems(deaggroMultiplier, approachFraction);
+            if (problems.Count > 0)
+                throw new ArgumentException(string.Join(" ", problems));
 
             DeaggroMultiplier = deaggroMultiplier;
             ApproachFraction = approachFraction;
         }
 
-        /// <summary>Null if the values are usable, otherwise what's wrong with the first bad one.</summary>
-        internal static string Check(double deaggroMultiplier, double approachFraction)
+        /// <summary>What's wrong with each bad value, in order; empty when both are usable.</summary>
+        internal static List<string> Problems(double deaggroMultiplier, double approachFraction)
         {
+            var problems = new List<string>(2);
             if (!(deaggroMultiplier >= 1.0) || double.IsInfinity(deaggroMultiplier))
-                return $"Deaggro multiplier must be a finite number 1 or more (a leash is never shorter than the aggro radius); got {deaggroMultiplier}.";
+                problems.Add($"Deaggro multiplier must be a finite number 1 or more (a leash is never shorter than the aggro radius); got {deaggroMultiplier}.");
             if (!(approachFraction > 0.0 && approachFraction <= 1.0))
-                return $"Approach fraction must be above 0 and at most 1; got {approachFraction}.";
-            return null;
+                problems.Add($"Approach fraction must be above 0 and at most 1; got {approachFraction}.");
+            return problems;
         }
     }
 
@@ -408,12 +429,12 @@ namespace Game.Core.Combat
             if (errors.Count > 0)
                 return default;
 
-            string error = CombatRules.Check(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor);
-            if (error != null)
-                errors.Add($"{DataJson.At(source, obj)}: {error}");
-            string aiError = MonsterAIRules.Check(deaggro, approach);
-            if (aiError != null)
-                errors.Add($"{DataJson.At(source, monsterAI)}: {aiError}");
+            int before = errors.Count;
+            AddAll(errors, source, hit, CombatRules.HitChanceProblems(min, max, accuracy, evasion, exponent));
+            AddAll(errors, source, armour, CombatRules.ArmourProblems(damageFactor, maxReduction));
+            AddAll(errors, source, resistance, CombatRules.ResistanceProblems(floor));
+            AddAll(errors, source, monsterAI, MonsterAIRules.Problems(deaggro, approach));
+            bool rangeErrors = errors.Count > before;
             string skillUseError = SkillUseRules.Check(release);
             if (skillUseError != null)
                 errors.Add($"{DataJson.At(source, skillUse)}: {skillUseError}");
@@ -424,16 +445,21 @@ namespace Game.Core.Combat
             if (playerError != null)
                 errors.Add($"{DataJson.At(source, player)}: {playerError}");
             List<string> lootProblems = LootRules.Problems(dropSpacing, pickupRange);
-            foreach (string problem in lootProblems)
-                errors.Add($"{DataJson.At(source, loot)}: {problem}");
-            if (error != null || aiError != null || skillUseError != null || bodiesError != null || playerError != null
-                || lootProblems.Count > 0)
+            AddAll(errors, source, loot, lootProblems);
+            if (rangeErrors || skillUseError != null || bodiesError != null || playerError != null || lootProblems.Count > 0)
                 return default;
 
             return new CombatRules(min, max, accuracy, evasion, exponent, damageFactor, maxReduction, floor,
                                    new MonsterAIRules(deaggro, approach), new SkillUseRules(release),
                                    new BodyRules(defaultRadius), new PlayerRules(respawnSeconds),
                                    new LootRules(dropSpacing, pickupRange));
+        }
+
+        /// <summary>Adds each problem with the location of the section it's about.</summary>
+        private static void AddAll(List<string> errors, string source, JObject section, List<string> problems)
+        {
+            foreach (string problem in problems)
+                errors.Add($"{DataJson.At(source, section)}: {problem}");
         }
 
         private static JObject Section(JObject root, string name, string[] allowed, string source, List<string> errors)

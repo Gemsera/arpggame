@@ -138,6 +138,92 @@ namespace Game.Core.Tests.Combat
             Assert.That(e!.Errors, Has.Count.EqualTo(15));
         }
 
+        // --- every bad value in a section is reported ---
+
+        private const string GoodHitChance = "{'min': 5, 'max': 100, 'accuracy_factor': 1.25, 'evasion_factor': 0.2, 'evasion_exponent': 0.9}";
+        private const string GoodArmour = "{'damage_factor': 5, 'max_reduction': 90}";
+
+        private static string WithHitChance(string hit) => Valid.Replace("'hit_chance': " + GoodHitChance, "'hit_chance': " + hit);
+        private static string WithArmour(string armour) => Valid.Replace("'armour': " + GoodArmour, "'armour': " + armour);
+
+        [Test]
+        public void EveryBadHitChanceValue_IsReported()
+        {
+            string json = WithHitChance("{'min': -1, 'max': 101, 'accuracy_factor': 0, 'evasion_factor': -1, 'evasion_exponent': 0}");
+            Assert.That(json, Is.Not.EqualTo(Valid), "test setup: the section wasn't replaced");
+
+            var e = Assert.Throws<DataLoadException>(() => Load(json));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(5), string.Join("\n", e.Errors));
+            Assert.That(e.Errors[0], Does.Contain("Hit chance min must be 0 to 100"));
+            Assert.That(e.Errors[1], Does.Contain("Hit chance max must be 0 to 100")); // checked without the bad min
+            Assert.That(e.Errors[2], Does.Contain("Accuracy factor"));
+            Assert.That(e.Errors[3], Does.Contain("Evasion factor"));
+            Assert.That(e.Errors[4], Does.Contain("Evasion exponent"));
+        }
+
+        [Test]
+        public void ABadMin_DoesntAlsoReportAGoodMax()
+        {
+            var e = Assert.Throws<DataLoadException>(() => Load(WithHitChance(
+                "{'min': -1, 'max': 100, 'accuracy_factor': 1.25, 'evasion_factor': 0.2, 'evasion_exponent': 0.9}")));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(1), string.Join("\n", e.Errors));
+            Assert.That(e.Errors[0], Does.Contain("Hit chance min"));
+        }
+
+        [Test]
+        public void BothBadArmourValues_AreReported()
+        {
+            string json = WithArmour("{'damage_factor': 0, 'max_reduction': 101}");
+            Assert.That(json, Is.Not.EqualTo(Valid), "test setup: the section wasn't replaced");
+
+            var e = Assert.Throws<DataLoadException>(() => Load(json));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(2), string.Join("\n", e.Errors));
+            Assert.That(e.Errors[0], Does.Contain("Armour damage factor"));
+            Assert.That(e.Errors[1], Does.Contain("Armour max reduction"));
+        }
+
+        [Test]
+        public void BothBadMonsterAIValues_AreReported()
+        {
+            var e = Assert.Throws<DataLoadException>(() => Load(WithMonsterAI("{'deaggro_multiplier': 0.5, 'approach_fraction': 1.5}")));
+
+            Assert.That(e!.Errors, Has.Count.EqualTo(2), string.Join("\n", e.Errors));
+            Assert.That(e.Errors[0], Does.Contain("Deaggro multiplier"));
+            Assert.That(e.Errors[1], Does.Contain("Approach fraction"));
+        }
+
+        [Test]
+        public void BadValuesInEverySection_AreAllReportedTogether()
+        {
+            string json = WithMonsterAI("{'deaggro_multiplier': 0.5, 'approach_fraction': 1.5}")
+                .Replace("'hit_chance': " + GoodHitChance,
+                         "'hit_chance': {'min': -1, 'max': 101, 'accuracy_factor': 0, 'evasion_factor': -1, 'evasion_exponent': 0}")
+                .Replace("'armour': " + GoodArmour, "'armour': {'damage_factor': 0, 'max_reduction': 101}")
+                .Replace("'floor': -200", "'floor': 10")
+                .Replace("'drop_spacing': 0.8, 'pickup_range': 2.5", "'drop_spacing': 0, 'pickup_range': 0");
+
+            var e = Assert.Throws<DataLoadException>(() => Load(json));
+
+            // 5 hit chance + 2 armour + 1 resistance + 2 monster_ai + 2 loot
+            Assert.That(e!.Errors, Has.Count.EqualTo(12), string.Join("\n", e.Errors));
+        }
+
+        [Test]
+        public void TheConstructors_NameEveryBadValue()
+        {
+            var combat = Assert.Throws<ArgumentException>(() => _ = new CombatRules(-1, 101, 0, -1, 0, 0, 101, 10));
+            Assert.That(combat!.Message, Does.Contain("Hit chance min").And.Contain("Hit chance max")
+                                             .And.Contain("Accuracy factor").And.Contain("Evasion factor")
+                                             .And.Contain("Evasion exponent").And.Contain("Armour damage factor")
+                                             .And.Contain("Armour max reduction").And.Contain("Resistance floor"));
+
+            var ai = Assert.Throws<ArgumentException>(() => _ = new MonsterAIRules(0.5, 1.5));
+            Assert.That(ai!.Message, Does.Contain("Deaggro multiplier").And.Contain("Approach fraction"));
+        }
+
         // --- monster_ai ---
 
         [Test]
