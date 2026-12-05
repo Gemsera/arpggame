@@ -1,5 +1,6 @@
 using Game.Core.Combat;
 using Game.Core.Data;
+using Game.Core.Skills;
 using Unity.Entities;
 
 namespace Game.Combat
@@ -66,6 +67,12 @@ namespace Game.Combat
                     EntityManager.SetComponentData(target, life);
                 }
 
+                // The main type comes from the whole hit (plates and life), as clients will receive it, so the death
+                // overlay and the client's damage number colour always agree (CombatEventMath.AsSent). LifeMath's own
+                // DeathInfo only saw what got past the plates, so its main type is replaced.
+                DamageType mainType = CombatEventMath.AsSent(result.Final).MainType;
+                DeathInfo death = taken.Life.Died ? taken.Life.Death.WithMainDamageType(mainType) : default;
+
                 events.Add(new HitEvent
                 {
                     Attacker = request.Attacker,
@@ -74,9 +81,9 @@ namespace Game.Combat
                     IsHit = result.IsHit,
                     IsCrit = result.IsCrit,
                     Damage = result.Final,
-                    MainType = result.Final.MainType,
+                    MainType = mainType,
                     Killed = taken.Life.Died,
-                    Death = taken.Life.Death,
+                    Death = death,
                 });
             }
 

@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 523ae1ec1303c254493f17dfe8884868, type: 3}
+  m_Name: DeathEffectLibrary
+  m_EditorClassIdentifier: Game.Presentation::Game.Presentation.DeathEffectLibrary
+  entries:
+  - effectId: burst_flesh_chunks
+    prefab: {fileID: 8775641863018289400, guid: 265247a04ca80e14ea79cbd7f4190309, type: 3}
+  - effectId: burst_bone_shards
+    prefab: {fileID: 8775641863018289400, guid: 03aef8a5548add2499c3c08b3d1a7c29, type: 3}
+  - effectId: burst_stone_rubble
+    prefab: {fileID: 8775641863018289400, guid: 443b6ad1ea0f2ae4da4817748714ffca, type: 3}
+  - effectId: burst_generic
+    prefab: {fileID: 8775641863018289400, guid: 8aa45ac8594106349a8f744deb64fbf9, type: 3}
+  - effectId: overlay_embers
+    prefab: {fileID: 8775641863018289400, guid: 6a03bc3e301a2e2458a3fb232949d13c, type: 3}
+  - effectId: overlay_frost
+    prefab: {fileID: 8775641863018289400, guid: 0abd699983a5ee443a86fdb24e24112d, type: 3}
+  - effectId: overlay_sparks
+    prefab: {fileID: 8775641863018289400, guid: b891fe5ac1520184494089d8ad3ef672, type: 3}

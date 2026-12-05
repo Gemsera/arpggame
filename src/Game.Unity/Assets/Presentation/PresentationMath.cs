@@ -1,5 +1,5 @@
-using System;
 using System.Globalization;
+using Game.Core.Combat;
 using Game.Core.Skills;
 using Game.Core.Stats;
 
@@ -7,14 +7,10 @@ namespace Game.Presentation
 {
     /// <summary>
     /// The small decisions the combat presentation makes, kept out of the systems so they can be tested: when a monster's
-    /// health bar shows, how amounts are written, which damage type a hit "looks like".
+    /// health bar shows, how amounts are written, which damage type a hit "looks like", how big a death effect plays.
     /// </summary>
     public static class PresentationMath
     {
-        /// <summary>The damage types in their fixed order, which also breaks ties in <see cref="MainDamageType"/>.</summary>
-        public static readonly DamageType[] DamageTypeOrder =
-            { DamageType.Physical, DamageType.Fire, DamageType.Cold, DamageType.Lightning, DamageType.Chaos };
-
         // Health.LifeFraction is quantized to 0.001; anything this close to 1 is full life.
         private const float FullLife = 1f - 0.0005f;
 
@@ -50,24 +46,36 @@ namespace Game.Presentation
         public static string FormatAmount(float value) => FormatAmount(StatFormula.Widen(value));
 
         /// <summary>
-        /// The damage type with the largest amount; ties go to the type that comes first in <see cref="DamageTypeOrder"/>
-        /// (physical, fire, cold, lightning, chaos). All zero (or not finite) gives physical.
+        /// The main damage type of a hit as received (<see cref="Game.Combat.HitEventRpc"/>): Game.Core's rule,
+        /// <see cref="DamageAmounts.MainType"/> (largest amount; a tie goes to the earlier type in DamageType order;
+        /// nothing at all is physical). The server took the death's main type from the same float values with the same
+        /// rule, so a killing hit's number colour and its death overlay always agree.
         /// </summary>
+        /// <remarks>
+        /// The floats are widened with a plain cast, not <see cref="StatFormula.Widen"/>: the server reads them back
+        /// that way (Game.Combat.CombatEventMath.AsSent), and both sides must compare exactly the same numbers.
+        /// </remarks>
         public static DamageType MainDamageType(float physical, float fire, float cold, float lightning, float chaos)
+            => new DamageAmounts(physical, fire, cold, lightning, chaos).MainType;
+
+        /// <summary>
+        /// How much bigger a death effect plays for its overkill (<see cref="DeathInfo.OverkillFraction"/>, overkill /
+        /// maximum life): <paramref name="minScale"/> at no overkill, growing in a straight line to
+        /// <paramref name="maxScale"/> at <paramref name="fractionAtMax"/>, and no bigger after that. A
+        /// <paramref name="fractionAtMax"/> not above 0 jumps straight to the maximum for any overkill. Bad input
+        /// (negative or not finite) counts as no overkill.
+        /// </summary>
+        public static float OverkillScale(float overkillFraction, float minScale, float maxScale, float fractionAtMax)
         {
-            Span<float> amounts = stackalloc float[] { physical, fire, cold, lightning, chaos };
-            int best = 0;
-            float bestAmount = Clean(amounts[0]);
-            for (int i = 1; i < amounts.Length; i++)
-            {
-                float a = Clean(amounts[i]);
-                if (a > bestAmount) // strictly greater: an equal amount keeps the earlier type
-                {
-                    best = i;
-                    bestAmount = a;
-                }
-            }
-            return DamageTypeOrder[best];
+            float fraction = overkillFraction > 0f && !float.IsInfinity(overkillFraction) ? overkillFraction : 0f;
+            float t;
+            if (fraction <= 0f)
+                t = 0f;
+            else if (!(fractionAtMax > 0f))
+                t = 1f;
+            else
+                t = fraction >= fractionAtMax ? 1f : fraction / fractionAtMax;
+            return minScale + (maxScale - minScale) * t;
         }
 
         /// <summary>
@@ -77,6 +85,5 @@ namespace Game.Presentation
         public static string RespawnText(float remainingSeconds)
             => remainingSeconds > 0f ? "Respawning in " + FormatAmount(remainingSeconds) : "Respawning…";
 
-        private static float Clean(float f) => f > 0f && !float.IsInfinity(f) ? f : 0f;
     }
 }

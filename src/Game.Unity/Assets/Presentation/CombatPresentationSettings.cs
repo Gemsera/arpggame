@@ -3,7 +3,7 @@ using UnityEngine;
 namespace Game.Presentation
 {
     /// <summary>
-    /// How combat looks on the client: monster health bars now, death effects and damage numbers later (U6b). Presentation
+    /// How combat looks on the client: monster health bars and death effects (damage numbers come in U6b-2). Presentation
     /// only; nothing here changes the simulation. Create one with Assets > Create > ARPG > Combat Presentation Settings
     /// and assign it to the scene's <see cref="CombatPresenter"/>. All values are placeholders.
     /// </summary>
@@ -31,6 +31,20 @@ namespace Game.Presentation
         [SerializeField] private Color plateColor = new Color(0.85f, 0.85f, 0.90f, 1f);
         [SerializeField] private Color plateEmptyColor = new Color(0.20f, 0.20f, 0.22f, 0.75f);
 
+        [Header("Death effects")]
+        [Tooltip("Most instances of one effect alive at once. When all are playing, the oldest is restarted for the new death.")]
+        [SerializeField, Min(1)] private int effectPoolSize = 16;
+
+        [Tooltip("Death effect scale with no overkill.")]
+        [SerializeField, Min(0.01f)] private float overkillMinScale = 1f;
+
+        [Tooltip("Death effect scale at (and beyond) the overkill fraction below.")]
+        [SerializeField, Min(0.01f)] private float overkillMaxScale = 2f;
+
+        [Tooltip("Overkill as a fraction of the dead target's maximum life that gives the maximum scale (1 = overkill " +
+                 "equal to its whole life).")]
+        [SerializeField, Min(0f)] private float overkillFractionAtMax = 1f;
+
         public Vector2 BarSize => barSize;
         public float BarHeight => barHeight;
         public float PlateRowHeight => plateRowHeight;
@@ -40,5 +54,9 @@ namespace Game.Presentation
         public Color BackColor => backColor;
         public Color PlateColor => plateColor;
         public Color PlateEmptyColor => plateEmptyColor;
+        public int EffectPoolSize => effectPoolSize;
+        public float OverkillMinScale => overkillMinScale;
+        public float OverkillMaxScale => overkillMaxScale;
+        public float OverkillFractionAtMax => overkillFractionAtMax;
     }
 }

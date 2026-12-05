@@ -8,7 +8,10 @@
     { "effect": "burst_generic" }
   ],
   "overlays": [
-    { "damage_type": "fire", "effect": "overlay_embers" },
+    {
+      "damage_type": "fire",
+      "effect": "overlay_embers"
+    },
     { "damage_type": "cold", "effect": "overlay_frost" },
     { "damage_type": "lightning", "effect": "overlay_sparks" },
     { "effect": "none" }

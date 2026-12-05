@@ -74,7 +74,8 @@ namespace Game.Core.Combat
 
         /// <summary>
         /// Takes a hit's damage (after mitigation and plates) from life. If life runs out it dies: current goes to 0
-        /// and the result carries the <see cref="DeathInfo"/> (the damage's main type, the ailment, the overkill).
+        /// and the result carries the <see cref="DeathInfo"/> (the damage's main type, the ailment, the overkill, and the
+        /// overkill as a fraction of the maximum life).
         /// A hit with no damage changes nothing and can't kill. A dead pool takes nothing.
         /// </summary>
         public static LifeDamageResult TakeDamage(ref LifeState state, in DamageAmounts damage, Ailment ailment)
@@ -95,8 +96,9 @@ namespace Game.Core.Combat
             }
 
             double taken = state.Current;
+            double overkill = total - taken;
+            var death = new DeathInfo(damage.MainType, ailment, overkill, DeathInfo.FractionOf(overkill, state.Maximum));
             state = new LifeState(state.Maximum, 0.0, true);
-            var death = new DeathInfo(damage.MainType, ailment, total - taken);
             return new LifeDamageResult(taken, true, false, death);
         }
 

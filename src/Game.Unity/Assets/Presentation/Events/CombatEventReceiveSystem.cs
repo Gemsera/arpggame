@@ -12,14 +12,14 @@ using UnityEngine;
 namespace Game.Presentation
 {
     /// <summary>
-    /// Client: receives the combat events (<see cref="HitEventRpc"/>, <see cref="DeathEventRpc"/>) and, for now, logs them
-    /// when <see cref="CombatDebugOptions"/> asks for it, resolving each death's layered effect from the game data
-    /// (<see cref="DeathEffectTable.Resolve"/>: the gib set's burst and the damage type's overlay). U6b shows them as
-    /// effects and damage numbers. Every received event is consumed, logged or not.
+    /// Client: receives the combat events (<see cref="HitEventRpc"/>, <see cref="DeathEventRpc"/>), logs them when
+    /// <see cref="CombatDebugOptions"/> asks for it (resolving each death's layered effect from the game data), and hands
+    /// deaths to <see cref="DeathEffectSystem"/> to play. Damage numbers (U6b-2) will take the hits the same way. Every
+    /// received event is consumed.
     /// </summary>
     /// <remarks>
-    /// Moved from Game.Combat to Game.Presentation in U6a, unchanged otherwise. It stays in the client simulation group
-    /// (not presentation) so that every client world, thin clients included, consumes the RPC entities.
+    /// It stays in the client simulation group (not presentation) so that every client world, thin clients included,
+    /// consumes the RPC entities; worlds without presentation have no <see cref="DeathEffectSystem"/>, so nothing plays.
     /// </remarks>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -34,6 +34,7 @@ namespace Game.Presentation
         {
             bool log = CombatDebugOptions.LogClientEvents;
             GameData data = log ? GameDataSystem.Get(World) : null;
+            DeathEffectSystem effects = World.GetExistingSystemManaged<DeathEffectSystem>(); // null without presentation
             var ecb = new EntityCommandBuffer(Allocator.Temp);
 
             foreach (var (hit, entity) in SystemAPI.Query<RefRO<HitEventRpc>>().WithAll<ReceiveRpcCommandRequest>().WithEntityAccess())
@@ -47,6 +48,7 @@ namespace Game.Presentation
             {
                 if (log)
                     Debug.Log(FormatDeath(death.ValueRO, data));
+                effects?.Enqueue(death.ValueRO);
                 ecb.DestroyEntity(entity);
             }
 
@@ -69,7 +71,8 @@ namespace Game.Presentation
                         _text.Append(' ').Append(amounts[i].ToString("0.##", CultureInfo.InvariantCulture)).Append(' ')
                              .Append(Types[i].ToString().ToLowerInvariant());
                 }
-                _text.Append(" (main ").Append(((DamageType)e.MainType).ToString().ToLowerInvariant()).Append(')');
+                DamageType main = PresentationMath.MainDamageType(e.Physical, e.Fire, e.Cold, e.Lightning, e.Chaos);
+                _text.Append(" (main ").Append(main.ToString().ToLowerInvariant()).Append(')');
                 if (e.Killed)
                     _text.Append(", killing blow");
             }
@@ -78,13 +81,14 @@ namespace Game.Presentation
 
         private string FormatDeath(in DeathEventRpc e, GameData data)
         {
-            var info = new DeathInfo((DamageType)e.MainDamageType, (Ailment)e.Ailment, e.Overkill);
+            var info = new DeathInfo((DamageType)e.MainDamageType, (Ailment)e.Ailment, e.Overkill, e.OverkillFraction);
             _text.Clear();
             _text.Append("[Combat] Client: ").Append(e.IsPlayer ? "player" : "monster").Append(' ').Append(Name(e.Target))
                  .Append(" died at ").Append(Xz(e.Position.x, e.Position.z))
                  .Append(" facing ").Append(Xz(e.Facing.x, e.Facing.y))
                  .Append(": ").Append(info.MainDamageType.ToString().ToLowerInvariant())
                  .Append(", overkill ").Append(e.Overkill.ToString("0.##", CultureInfo.InvariantCulture))
+                 .Append(" (").Append(e.OverkillFraction.ToString("0.##", CultureInfo.InvariantCulture)).Append(" of max life)")
                  .Append(", gib set ").Append(e.GibSet.Length > 0 ? e.GibSet.ToString() : "(default)");
 
             if (data != null && !data.DeathEffects.IsEmpty)

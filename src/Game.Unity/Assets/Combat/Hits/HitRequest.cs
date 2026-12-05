@@ -48,13 +48,19 @@ namespace Game.Combat
         /// <summary>Damage per type after mitigation: what plates and life took between them.</summary>
         public DamageAmounts Damage;
 
-        /// <summary>The damage type that dealt the most.</summary>
+        /// <summary>
+        /// The damage type that dealt the most, from <see cref="Damage"/> as clients receive it
+        /// (<see cref="CombatEventMath.AsSent"/>). Server only: clients work it out from the sent amounts.
+        /// </summary>
         public DamageType MainType;
 
         /// <summary>This hit killed the target.</summary>
         public bool Killed;
 
-        /// <summary>How it died, when <see cref="Killed"/>.</summary>
+        /// <summary>
+        /// How it died, when <see cref="Killed"/>: <see cref="MainType"/>, the ailment, the overkill and the overkill as a
+        /// fraction of the target's maximum life.
+        /// </summary>
         public DeathInfo Death;
     }
 
@@ -73,6 +79,7 @@ namespace Game.Combat
         /// <summary>The ground direction (x, z) it faced, length 1.</summary>
         public float2 Facing;
 
+        /// <summary>How it died, including <see cref="DeathInfo.OverkillFraction"/> (overkill / maximum life).</summary>
         public DeathInfo Death;
 
         /// <summary>The gib set id (data/death_effects); empty means the table's default (players, monsters without one).</summary>

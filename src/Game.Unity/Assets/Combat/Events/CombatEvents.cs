@@ -8,7 +8,9 @@ namespace Game.Combat
     /// <summary>
     /// Server to clients: one resolved hit (<see cref="HitEvent"/>). Sent only by <see cref="CombatEventSystem"/>. The
     /// target is a ghost reference; it can arrive as Entity.Null when the target is already gone (a monster killed by
-    /// the same hit), so the hit's world position is sent too. Damage is per type, as floats.
+    /// the same hit), so the hit's world position is sent too. Damage is per type, as floats. There's no main type
+    /// field: clients work it out from these floats with Game.Core's rule (DamageAmounts.MainType), the same rule and
+    /// the same values the server used (<see cref="CombatEventMath.AsSent"/>).
     /// </summary>
     public struct HitEventRpc : IRpcCommand
     {
@@ -22,9 +24,6 @@ namespace Game.Combat
         public float Lightning;
         public float Chaos;
 
-        /// <summary>The main damage type, as Game.Core's DamageType value.</summary>
-        public byte MainType;
-
         /// <summary>This hit killed the target (a death event follows in the same batch).</summary>
         public bool Killed;
     }
@@ -32,7 +31,7 @@ namespace Game.Combat
     /// <summary>
     /// Server to clients: one death (<see cref="DeathEvent"/>). Sent only by <see cref="CombatEventSystem"/>. A dead
     /// monster is removed at once, so everything needed to show the death travels with it: where, facing which way,
-    /// how (main damage type, ailment, overkill), and the gib set id for the layered death effect.
+    /// how (main damage type, ailment, overkill, also as a fraction of maximum life), and the gib set id for the layered death effect.
     /// </summary>
     public struct DeathEventRpc : IRpcCommand
     {
@@ -49,6 +48,9 @@ namespace Game.Combat
         public byte Ailment;
 
         public float Overkill;
+
+        /// <summary>Overkill divided by the dead entity's maximum life (0 or more; can be above 1).</summary>
+        public float OverkillFraction;
 
         /// <summary>Gib set id from data/death_effects; empty for the table's default.</summary>
         public FixedString32Bytes GibSet;

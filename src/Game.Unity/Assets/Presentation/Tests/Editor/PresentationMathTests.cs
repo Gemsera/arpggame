@@ -1,9 +1,10 @@
+using Game.Core.Combat;
 using Game.Core.Skills;
 using NUnit.Framework;
 
 namespace Game.Presentation.Tests
 {
-    /// <summary>PresentationMath: when bars show, display rounding, the main damage type and the respawn text.</summary>
+    /// <summary>PresentationMath: when bars show, display rounding, the main damage type, overkill scale and the respawn text.</summary>
     public class PresentationMathTests
     {
         // --- ShowBar ---
@@ -95,18 +96,54 @@ namespace Game.Presentation.Tests
         }
 
         [Test]
-        public void MainDamageType_NothingOrNotFinite_IsPhysical()
+        public void MainDamageType_Nothing_IsPhysical()
         {
             Assert.That(PresentationMath.MainDamageType(0f, 0f, 0f, 0f, 0f), Is.EqualTo(DamageType.Physical));
             Assert.That(PresentationMath.MainDamageType(float.NaN, 0f, 0f, 0f, 0f), Is.EqualTo(DamageType.Physical));
-            Assert.That(PresentationMath.MainDamageType(0f, float.PositiveInfinity, 0f, 0f, 1f), Is.EqualTo(DamageType.Chaos));
+            Assert.That(PresentationMath.MainDamageType(-5f, 0f, 0f, 0f, 0f), Is.EqualTo(DamageType.Physical));
         }
 
         [Test]
-        public void DamageTypeOrder_IsTheFixedOrder()
+        public void MainDamageType_IsGameCoresRule()
         {
-            Assert.That(PresentationMath.DamageTypeOrder, Is.EqualTo(new[]
-                { DamageType.Physical, DamageType.Fire, DamageType.Cold, DamageType.Lightning, DamageType.Chaos }));
+            float[][] cases =
+            {
+                new[] { 1f, 2f, 3f, 4f, 5f }, new[] { 5f, 5f, 0f, 0f, 0f }, new[] { 0f, 3f, 3f, 3f, 0f },
+                new[] { 0.1f, 0.3f, 0.2f, 0f, 0.3f }, new[] { 1e8f, 1e8f + 8f, 0f, 0f, 0f },
+            };
+            foreach (float[] c in cases)
+            {
+                DamageType core = new DamageAmounts(c[0], c[1], c[2], c[3], c[4]).MainType;
+                Assert.That(PresentationMath.MainDamageType(c[0], c[1], c[2], c[3], c[4]), Is.EqualTo(core),
+                            string.Join(", ", c));
+            }
+        }
+
+        // --- OverkillScale ---
+
+        [TestCase(0f, 1f)]
+        [TestCase(0.5f, 1.5f)]
+        [TestCase(1f, 2f)]
+        [TestCase(3f, 2f)]      // no bigger past the maximum
+        [TestCase(-1f, 1f)]     // bad input: no overkill
+        [TestCase(float.NaN, 1f)]
+        [TestCase(float.PositiveInfinity, 1f)]
+        public void OverkillScale_GrowsFromMinToMax(float fraction, float expected)
+        {
+            Assert.That(PresentationMath.OverkillScale(fraction, 1f, 2f, 1f), Is.EqualTo(expected).Within(1e-5f));
+        }
+
+        [Test]
+        public void OverkillScale_FractionAtMaxOfZero_JumpsToMaxForAnyOverkill()
+        {
+            Assert.That(PresentationMath.OverkillScale(0f, 1f, 2f, 0f), Is.EqualTo(1f));
+            Assert.That(PresentationMath.OverkillScale(0.01f, 1f, 2f, 0f), Is.EqualTo(2f));
+        }
+
+        [Test]
+        public void OverkillScale_UsesTheGivenRange()
+        {
+            Assert.That(PresentationMath.OverkillScale(0.25f, 0.5f, 3f, 0.5f), Is.EqualTo(1.75f).Within(1e-5f));
         }
 
         // --- RespawnText ---

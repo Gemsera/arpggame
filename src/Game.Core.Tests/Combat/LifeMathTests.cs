@@ -100,6 +100,7 @@ namespace Game.Core.Tests.Combat
             Assert.That(r.Died, Is.True);
             Assert.That(r.Taken, Is.EqualTo(30.0));
             Assert.That(r.Death.Overkill, Is.EqualTo(20.0));
+            Assert.That(r.Death.OverkillFraction, Is.EqualTo(0.2)); // 20 of 100 maximum life
             Assert.That(r.Death.MainDamageType, Is.EqualTo(DamageType.Cold));
             Assert.That(r.Death.Ailment, Is.EqualTo(Ailment.None));
         }
@@ -320,6 +321,43 @@ namespace Game.Core.Tests.Combat
         public void DeathInfo_ClampsNegativeOverkill()
         {
             Assert.That(new DeathInfo(DamageType.Fire, Ailment.None, -1).Overkill, Is.EqualTo(0.0));
+        }
+
+        [Test]
+        public void DeathInfo_OverkillFraction_DefaultsToZero_AndIsCleaned()
+        {
+            Assert.That(new DeathInfo(DamageType.Fire, Ailment.None, 5).OverkillFraction, Is.EqualTo(0.0));
+            Assert.That(new DeathInfo(DamageType.Fire, Ailment.None, 5, 2.5).OverkillFraction, Is.EqualTo(2.5));
+            Assert.That(new DeathInfo(DamageType.Fire, Ailment.None, 5, -1).OverkillFraction, Is.EqualTo(0.0));
+            Assert.That(new DeathInfo(DamageType.Fire, Ailment.None, 5, double.NaN).OverkillFraction, Is.EqualTo(0.0));
+            Assert.That(new DeathInfo(DamageType.Fire, Ailment.None, 5, double.PositiveInfinity).OverkillFraction, Is.EqualTo(0.0));
+        }
+
+        [TestCase(20.0, 100.0, 0.2)]
+        [TestCase(300.0, 100.0, 3.0)]   // can be above 1
+        [TestCase(0.0, 100.0, 0.0)]
+        [TestCase(-5.0, 100.0, 0.0)]
+        [TestCase(10.0, 0.0, 0.0)]      // no maximum life
+        [TestCase(10.0, -3.0, 0.0)]
+        [TestCase(double.NaN, 100.0, 0.0)]
+        [TestCase(10.0, double.NaN, 0.0)]
+        [TestCase(10.0, double.PositiveInfinity, 0.0)]
+        [TestCase(double.PositiveInfinity, 100.0, 0.0)]
+        [TestCase(1e300, 1e-300, 0.0)]  // overflows to infinity
+        public void DeathInfo_FractionOf_IsOverkillOverMaximum(double overkill, double maximum, double expected)
+        {
+            Assert.That(DeathInfo.FractionOf(overkill, maximum), Is.EqualTo(expected).Within(1e-12));
+        }
+
+        [Test]
+        public void DeathInfo_WithMainDamageType_KeepsTheRest()
+        {
+            DeathInfo d = new DeathInfo(DamageType.Cold, Ailment.None, 20, 0.2).WithMainDamageType(DamageType.Fire);
+
+            Assert.That(d.MainDamageType, Is.EqualTo(DamageType.Fire));
+            Assert.That(d.Overkill, Is.EqualTo(20.0));
+            Assert.That(d.OverkillFraction, Is.EqualTo(0.2));
+            Assert.That(d.Ailment, Is.EqualTo(Ailment.None));
         }
 
         // --- LifePool ---

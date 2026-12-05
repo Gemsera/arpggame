@@ -127,6 +127,50 @@ namespace Game.Core.Tests.Combat
         }
 
         [Test]
+        public void ResolvableEffectIds_ListsEveryBurstAndOverlayThatCanPlay_InEffectIdOrder()
+        {
+            DeathEffectTable t = Load(Valid);
+
+            Assert.That(t.ResolvableEffectIds,
+                        Is.EqualTo(new[] { "burst_flesh", "burst_bone", "burst_generic", "overlay_embers", "overlay_shatter" }));
+            Assert.That(t.ResolvableEffectIds, Does.Not.Contain(DeathEffectTable.NoneEffect));
+        }
+
+        [Test]
+        public void ResolvableEffectIds_LeavesOutABurstThatEveryOverlayReplaces()
+        {
+            DeathEffectTable t = Load("{" + GibSets + ", 'bursts': [{'gib_set': 'bone', 'effect': 'burst_bone'}," +
+                                      " {'effect': 'burst_generic'}], 'overlays': [{'effect': 'poof', 'replaces_burst': true}]}");
+
+            Assert.That(t.EffectIds, Is.EqualTo(new[] { "burst_bone", "burst_generic", "poof" }));
+            Assert.That(t.ResolvableEffectIds, Is.EqualTo(new[] { "poof" }));
+        }
+
+        [Test]
+        public void ResolvableEffectIds_MatchesWhatResolveReturns()
+        {
+            DeathEffectTable t = Load(Valid);
+            var resolved = new HashSet<string>();
+            for (int g = 0; g < t.GibSets.Count; g++)
+            {
+                foreach (DamageType type in DamageTypes.All)
+                {
+                    DeathEffect e = t.Resolve(g, Death(type));
+                    if (e.HasBurst) resolved.Add(t.EffectId(e.Burst));
+                    if (e.HasOverlay) resolved.Add(t.EffectId(e.Overlay));
+                }
+            }
+
+            Assert.That(t.ResolvableEffectIds, Is.EquivalentTo(resolved));
+        }
+
+        [Test]
+        public void ResolvableEffectIds_EmptyTable_IsEmpty()
+        {
+            Assert.That(DeathEffectTable.Empty.ResolvableEffectIds, Is.Empty);
+        }
+
+        [Test]
         public void TheOverlayFallback_CanBeAnEffect_AndCanReplace()
         {
             DeathEffectTable t = Load("{" + GibSets + ", 'bursts': [{'effect': 'burst_generic'}]," +

@@ -52,6 +52,7 @@ namespace Game.Core.Combat
         private readonly Dictionary<string, int> _gibSetByName;
         private readonly string[] _effectIds;
         private readonly DeathEffect[] _lookup; // [gibSet * damage types + damage type]
+        private readonly string[] _resolvableEffectIds;
 
         /// <summary>No table: no gib sets, nothing resolves. What no file gives.</summary>
         public static DeathEffectTable Empty { get; } =
@@ -66,6 +67,7 @@ namespace Game.Core.Combat
             _gibSetByName = new Dictionary<string, int>(gibSets.Length, StringComparer.Ordinal);
             for (int i = 0; i < gibSets.Length; i++)
                 _gibSetByName.Add(gibSets[i], i);
+            _resolvableEffectIds = FindResolvable(effectIds, lookup);
         }
 
         public bool IsEmpty => _gibSets.Length == 0;
@@ -78,6 +80,14 @@ namespace Game.Core.Combat
 
         /// <summary>Every effect id the table uses, each once, in first-use order.</summary>
         public IReadOnlyList<string> EffectIds => _effectIds;
+
+        /// <summary>
+        /// Every effect id that <see cref="Resolve"/> can return for some gib set and damage type (bursts and overlays),
+        /// each once, in <see cref="EffectIds"/> order; never "none". What the client needs a prefab for. Usually the same
+        /// as <see cref="EffectIds"/>, but a burst that every damage type's overlay replaces is listed in the data and
+        /// can never play, so it isn't here.
+        /// </summary>
+        public IReadOnlyList<string> ResolvableEffectIds => _resolvableEffectIds;
 
         public bool TryGetGibSet(string id, out int index)
         {
@@ -106,6 +116,25 @@ namespace Game.Core.Combat
             if ((uint)type >= (uint)types)
                 throw new ArgumentOutOfRangeException(nameof(death), death.MainDamageType, "Unknown damage type.");
             return _lookup[gibSet * types + type];
+        }
+
+        private static string[] FindResolvable(string[] effectIds, DeathEffect[] lookup)
+        {
+            var used = new bool[effectIds.Length];
+            foreach (DeathEffect e in lookup)
+            {
+                if (e.HasBurst)
+                    used[e.Burst] = true;
+                if (e.HasOverlay)
+                    used[e.Overlay] = true;
+            }
+            var ids = new List<string>(effectIds.Length);
+            for (int i = 0; i < effectIds.Length; i++)
+            {
+                if (used[i])
+                    ids.Add(effectIds[i]);
+            }
+            return ids.ToArray();
         }
     }
 

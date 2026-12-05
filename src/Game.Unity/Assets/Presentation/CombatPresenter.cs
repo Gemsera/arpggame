@@ -5,8 +5,8 @@ namespace Game.Presentation
 {
     /// <summary>
     /// The scene's link between the ECS presentation systems and Unity objects: the presentation settings, the health
-    /// bar material and the HUD's Panel Renderer. Put one on a GameObject in the combat scene (outside any subscene). The
-    /// presentation systems do nothing while there is none.
+    /// bar material, the death effect library and the HUD's Panel Renderer. Put one on a GameObject in the combat scene
+    /// (outside any subscene). The presentation systems do nothing while there is none.
     /// </summary>
     /// <remarks>
     /// The HUD's elements come from the Panel Renderer's UI reload callback, which hands over the root element after the
@@ -22,6 +22,10 @@ namespace Game.Presentation
         [Tooltip("A material using the ARPG/HealthBar shader, with Enable GPU Instancing on.")]
         [SerializeField] private Material healthBarMaterial;
 
+        [Tooltip("Maps the effect ids in data/death_effects to particle prefabs (Assets > Create > ARPG > Death Effect " +
+                 "Library). Optional: without it deaths play no effects.")]
+        [SerializeField] private DeathEffectLibrary deathEffects;
+
         [Tooltip("The player HUD's Panel Renderer (Source Asset CombatHud.uxml). Optional: without it there is no HUD, " +
                  "but bars still draw.")]
         [SerializeField] private PanelRenderer hudRenderer;
@@ -35,6 +39,7 @@ namespace Game.Presentation
 
         public CombatPresentationSettings Settings => settings;
         public Material HealthBarMaterial => healthBarMaterial;
+        public DeathEffectLibrary DeathEffects => deathEffects;
 
         /// <summary>The HUD, or null without a Panel Renderer (or before its visual tree has loaded).</summary>
         public CombatHudView Hud => _hud;

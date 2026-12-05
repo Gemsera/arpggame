@@ -276,6 +276,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Game.Presentation::Game.Presentation.CombatPresenter
   settings: {fileID: 11400000, guid: d5dd14e9f21b796439afe6920d5224b2, type: 2}
   healthBarMaterial: {fileID: 2100000, guid: 15746c0897ec81b4f88cefdb725f0017, type: 2}
+  deathEffects: {fileID: 11400000, guid: 869c77fadfd9bfe45917baabdd88daaa, type: 2}
   hudRenderer: {fileID: 670770972}
 --- !u!1 &974141883
 GameObject:

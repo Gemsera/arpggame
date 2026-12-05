@@ -1,3 +1,4 @@
+using Game.Core.Combat;
 using Game.Core.Skills;
 using Unity.Burst;
 using Unity.Collections;
@@ -37,6 +38,7 @@ namespace Game.Combat
             for (int i = 0; i < hits.Length; i++)
             {
                 HitEvent e = hits[i];
+                DamageAmounts sent = CombatEventMath.AsSent(e.Damage);
                 Entity rpc = ecb.CreateEntity();
                 ecb.AddComponent(rpc, new HitEventRpc
                 {
@@ -44,12 +46,11 @@ namespace Game.Combat
                     Position = e.Position,
                     IsHit = e.IsHit,
                     IsCrit = e.IsCrit,
-                    Physical = (float)e.Damage.Get(DamageType.Physical),
-                    Fire = (float)e.Damage.Get(DamageType.Fire),
-                    Cold = (float)e.Damage.Get(DamageType.Cold),
-                    Lightning = (float)e.Damage.Get(DamageType.Lightning),
-                    Chaos = (float)e.Damage.Get(DamageType.Chaos),
-                    MainType = (byte)e.MainType,
+                    Physical = (float)sent.Get(DamageType.Physical),
+                    Fire = (float)sent.Get(DamageType.Fire),
+                    Cold = (float)sent.Get(DamageType.Cold),
+                    Lightning = (float)sent.Get(DamageType.Lightning),
+                    Chaos = (float)sent.Get(DamageType.Chaos),
                     Killed = e.Killed,
                 });
                 ecb.AddComponent(rpc, new SendRpcCommandRequest()); // no target connection: to everyone
@@ -66,6 +67,7 @@ namespace Game.Combat
                     MainDamageType = (byte)e.Death.MainDamageType,
                     Ailment = (byte)e.Death.Ailment,
                     Overkill = (float)e.Death.Overkill,
+                    OverkillFraction = (float)e.Death.OverkillFraction,
                     GibSet = e.GibSet,
                     IsPlayer = e.IsPlayer,
                 });
