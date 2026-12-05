@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 34c143a8b0174f742b853d51c415755e, type: 3}
+  m_Name: CombatPresentationSettings
+  m_EditorClassIdentifier: Game.Presentation::Game.Presentation.CombatPresentationSettings
+  barSize: {x: 1.2, y: 0.18}
+  barHeight: 2.2
+  plateRowHeight: 0.35
+  rowGap: 0.08
+  plateGap: 0.15
+  lifeColor: {r: 0.78, g: 0.12, b: 0.1, a: 1}
+  backColor: {r: 0.05, g: 0.05, b: 0.05, a: 0.75}
+  plateColor: {r: 0.85, g: 0.85, b: 0.9, a: 1}
+  plateEmptyColor: {r: 0.2, g: 0.2, b: 0.22, a: 0.75}

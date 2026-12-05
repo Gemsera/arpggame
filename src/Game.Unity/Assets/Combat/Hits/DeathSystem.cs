@@ -5,6 +5,7 @@ using Game.Core.Monsters;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.NetCode;
 using Unity.Transforms;
 using Monster = Game.Core.Monsters.Monster;
 
@@ -17,8 +18,8 @@ namespace Game.Combat
     /// <list type="bullet">
     /// <item>a monster is removed at once (its Game.Core monster is dropped through <see cref="MonsterLink"/>);</item>
     /// <item>a player stays, dead: its skill use is cancelled, <see cref="Health.IsDead"/> stops movement and skills on
-    /// both sides, monsters stop targeting it, and <see cref="PlayerRespawnSystem"/> brings it back after the combat
-    /// rules' respawn delay.</item>
+    /// both sides, monsters stop targeting it, its <see cref="PlayerDeathClock"/> records the server tick, and
+    /// <see cref="PlayerRespawnSystem"/> brings it back after the combat rules' respawn delay.</item>
     /// </list>
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -31,11 +32,12 @@ namespace Game.Combat
         protected override void OnCreate()
         {
             RequireForUpdate<CombatQueues>();
+            RequireForUpdate<NetworkTime>();
         }
 
         protected override void OnUpdate()
         {
-            // Copy the kills first: the changes below (removing entities, adding the respawn timer) would invalidate the buffer.
+            // Copy the kills first: the changes below (removing entities, setting the death clock) would invalidate the buffer.
             _kills.Clear();
             DynamicBuffer<HitEvent> hits = SystemAPI.GetSingletonBuffer<HitEvent>();
             for (int i = 0; i < hits.Length; i++)
@@ -47,7 +49,7 @@ namespace Game.Combat
                 return;
 
             GameData data = GameDataSystem.Get(World);
-            double respawnSeconds = data != null && data.CombatRules.Player.IsSet ? data.CombatRules.Player.RespawnSeconds : 3.0;
+            NetworkTick now = SystemAPI.GetSingleton<NetworkTime>().ServerTick;
             MonsterSystem monsters = World.GetExistingSystemManaged<MonsterSystem>();
 
             foreach (HitEvent kill in _kills)
@@ -70,21 +72,22 @@ namespace Game.Combat
                 SystemAPI.GetSingletonBuffer<DeathEvent>().Add(death);
 
                 if (isPlayer)
-                    KillPlayer(target, respawnSeconds);
+                    KillPlayer(target, now);
                 else if (EntityManager.HasComponent<MonsterTag>(target))
                     EntityManager.DestroyEntity(target);
             }
         }
 
-        private void KillPlayer(Entity player, double respawnSeconds)
+        private void KillPlayer(Entity player, NetworkTick now)
         {
             if (EntityManager.HasComponent<SkillUse>(player))
                 EntityManager.SetComponentData(player, new SkillUse()); // a dead player's use in progress ends unreleased
-            var timer = new PlayerRespawnTimer { Remaining = (float)math.max(respawnSeconds, 0.0) };
-            if (EntityManager.HasComponent<PlayerRespawnTimer>(player))
-                EntityManager.SetComponentData(player, timer);
-            else
-                EntityManager.AddComponentData(player, timer);
+            if (EntityManager.HasComponent<PlayerDeathClock>(player))
+            {
+                // 0 means alive, so a (theoretical) serialized tick of 0 is nudged to 1.
+                uint tick = now.IsValid && now.SerializedData != 0 ? now.SerializedData : 1u;
+                EntityManager.SetComponentData(player, new PlayerDeathClock { DeathTick = tick });
+            }
         }
 
         /// <summary>A monster's gib set id; empty (the table's default) for players and monsters that don't name one.</summary>

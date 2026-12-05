@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text;
+using Game.Combat;
 using Game.Core.Combat;
 using Game.Core.Data;
 using Game.Core.Skills;
@@ -8,14 +9,18 @@ using Unity.Entities;
 using Unity.NetCode;
 using UnityEngine;
 
-namespace Game.Combat
+namespace Game.Presentation
 {
     /// <summary>
     /// Client: receives the combat events (<see cref="HitEventRpc"/>, <see cref="DeathEventRpc"/>) and, for now, logs them
     /// when <see cref="CombatDebugOptions"/> asks for it, resolving each death's layered effect from the game data
-    /// (<see cref="DeathEffectTable.Resolve"/>: the gib set's burst and the damage type's overlay). U6 shows them instead.
-    /// Every received event is consumed, logged or not.
+    /// (<see cref="DeathEffectTable.Resolve"/>: the gib set's burst and the damage type's overlay). U6b shows them as
+    /// effects and damage numbers. Every received event is consumed, logged or not.
     /// </summary>
+    /// <remarks>
+    /// Moved from Game.Combat to Game.Presentation in U6a, unchanged otherwise. It stays in the client simulation group
+    /// (not presentation) so that every client world, thin clients included, consumes the RPC entities.
+    /// </remarks>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     public sealed partial class CombatEventReceiveSystem : SystemBase

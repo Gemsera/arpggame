@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace Game.Presentation
+{
+    /// <summary>
+    /// The player HUD built from CombatHud.uxml: life globe as a bar with "current / max", the plate pips, and the death
+    /// panel with the respawn countdown. Only changes the UI when a shown value changes.
+    /// </summary>
+    public sealed class CombatHudView
+    {
+        private const string PipClass = "hud-plate";
+        private const string PipFullClass = "hud-plate--full";
+
+        private readonly VisualElement _root;
+        private readonly VisualElement _lifeFill;
+        private readonly Label _lifeText;
+        private readonly VisualElement _plates;
+        private readonly VisualElement _deathPanel;
+        private readonly Label _respawnText;
+        private readonly List<VisualElement> _pips = new List<VisualElement>();
+
+        private bool _visible = true;
+        private float _fill = -1f;
+        private string _life;
+        private int _shownPlates = -1;
+        private bool _dead = true;
+        private string _respawn;
+
+        private CombatHudView(VisualElement root, VisualElement lifeFill, Label lifeText, VisualElement plates,
+                              VisualElement deathPanel, Label respawnText)
+        {
+            _root = root;
+            _lifeFill = lifeFill;
+            _lifeText = lifeText;
+            _plates = plates;
+            _deathPanel = deathPanel;
+            _respawnText = respawnText;
+        }
+
+        /// <summary>The view, or null (with an error) when the document is missing one of the named elements.</summary>
+        public static CombatHudView TryCreate(VisualElement documentRoot)
+        {
+            var root = documentRoot.Q<VisualElement>("hud");
+            var lifeFill = documentRoot.Q<VisualElement>("life-fill");
+            var lifeText = documentRoot.Q<Label>("life-text");
+            var plates = documentRoot.Q<VisualElement>("plates");
+            var deathPanel = documentRoot.Q<VisualElement>("death-panel");
+            var respawnText = documentRoot.Q<Label>("respawn-text");
+            if (root == null || lifeFill == null || lifeText == null || plates == null || deathPanel == null || respawnText == null)
+            {
+                Debug.LogError("[Presentation] The HUD document is missing elements (hud, life-fill, life-text, plates, " +
+                               "death-panel, respawn-text). Is the Panel Renderer's Source Asset CombatHud.uxml?");
+                return null;
+            }
+            return new CombatHudView(root, lifeFill, lifeText, plates, deathPanel, respawnText);
+        }
+
+        /// <summary>Hides the whole HUD (no local player yet).</summary>
+        public void Hide() => SetVisible(false);
+
+        /// <summary>Shows the local player's life, plates and, when dead, the respawn countdown.</summary>
+        public void Show(float lifeFraction, string lifeText, int plates, int maxPlates, bool isDead, string respawnText)
+        {
+            SetVisible(true);
+
+            float fill = Mathf.Clamp01(lifeFraction);
+            if (!Mathf.Approximately(fill, _fill))
+            {
+                _fill = fill;
+                _lifeFill.style.width = Length.Percent(fill * 100f);
+            }
+            if (lifeText != _life)
+            {
+                _life = lifeText;
+                _lifeText.text = lifeText;
+            }
+
+            SetPlates(plates, maxPlates);
+
+            if (isDead != _dead)
+            {
+                _dead = isDead;
+                _deathPanel.style.display = isDead ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            if (isDead && respawnText != _respawn)
+            {
+                _respawn = respawnText;
+                _respawnText.text = respawnText;
+            }
+        }
+
+        private void SetVisible(bool visible)
+        {
+            if (visible == _visible)
+                return;
+            _visible = visible;
+            _root.style.display = visible ? DisplayStyle.Flex : DisplayStyle.None;
+        }
+
+        private void SetPlates(int plates, int maxPlates)
+        {
+            maxPlates = Mathf.Max(maxPlates, 0);
+            if (_pips.Count != maxPlates)
+            {
+                while (_pips.Count < maxPlates)
+                {
+                    var pip = new VisualElement();
+                    pip.AddToClassList(PipClass);
+                    _plates.Add(pip);
+                    _pips.Add(pip);
+                }
+                while (_pips.Count > maxPlates)
+                {
+                    _pips[_pips.Count - 1].RemoveFromHierarchy();
+                    _pips.RemoveAt(_pips.Count - 1);
+                }
+                _shownPlates = -1;
+                _plates.style.display = maxPlates > 0 ? DisplayStyle.Flex : DisplayStyle.None;
+            }
+            if (plates == _shownPlates)
+                return;
+            _shownPlates = plates;
+            for (int i = 0; i < _pips.Count; i++)
+                _pips[i].EnableInClassList(PipFullClass, i < plates);
+        }
+    }
+}

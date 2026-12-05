@@ -27,6 +27,7 @@ namespace Game.Combat
                 AddComponent(entity, new CombatDefences());
                 AddComponent(entity, new Health());
                 AddComponent(entity, new OwnerHealth());
+                AddComponent(entity, new PlayerDeathClock());
                 AddComponent(entity, new SkillUse());
             }
         }

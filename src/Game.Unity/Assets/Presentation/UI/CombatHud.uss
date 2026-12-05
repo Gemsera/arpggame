@@ -1,0 +1,86 @@
+/* Player HUD. Colours and sizes are placeholders. */
+
+.hud {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.hud-bottom {
+    position: absolute;
+    left: 24px;
+    bottom: 24px;
+    width: 320px;
+}
+
+.hud-life {
+    height: 26px;
+    background-color: rgba(10, 10, 10, 0.8);
+    border-width: 2px;
+    border-color: rgb(60, 50, 40);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.hud-life__fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 100%;
+    background-color: rgb(170, 25, 20);
+}
+
+.hud-life__text {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    -unity-text-align: middle-center;
+    color: rgb(240, 230, 220);
+    font-size: 14px;
+    -unity-font-style: bold;
+}
+
+.hud-plates {
+    flex-direction: row;
+    margin-bottom: 4px;
+}
+
+.hud-plate {
+    width: 22px;
+    height: 10px;
+    margin-right: 4px;
+    border-radius: 2px;
+    background-color: rgba(50, 50, 55, 0.8);
+}
+
+.hud-plate--full {
+    background-color: rgb(215, 215, 230);
+}
+
+.hud-death {
+    display: none;
+    position: absolute;
+    top: 30%;
+    align-items: center;
+    padding: 16px 32px;
+    background-color: rgba(0, 0, 0, 0.6);
+    border-radius: 6px;
+}
+
+.hud-death__title {
+    font-size: 36px;
+    color: rgb(200, 40, 30);
+    -unity-font-style: bold;
+}
+
+.hud-death__timer {
+    font-size: 18px;
+    color: rgb(230, 220, 210);
+}

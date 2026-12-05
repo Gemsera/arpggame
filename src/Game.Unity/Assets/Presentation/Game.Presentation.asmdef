@@ -1,0 +1,23 @@
+{
+  "name": "Game.Presentation",
+  "rootNamespace": "Game.Presentation",
+  "references": [
+    "Game.Core",
+    "Game.Combat",
+    "Unity.Entities",
+    "Unity.Entities.Graphics",
+    "Unity.Transforms",
+    "Unity.NetCode",
+    "Unity.Collections",
+    "Unity.Mathematics"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": false,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}
