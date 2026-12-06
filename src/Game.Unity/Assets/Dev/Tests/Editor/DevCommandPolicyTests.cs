@@ -1,4 +1,8 @@
+using System;
+using System.IO;
+using System.Linq;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace Game.Dev.Tests
 {
@@ -24,10 +28,33 @@ namespace Game.Dev.Tests
             Assert.That(DevCommandPolicy.Decide(false, false, true, new[] { "-allow-dev-commands=no" }).Allowed, Is.False, "exact flag only");
         }
 
-        [Test]
-        public void TheBuildSymbol_IsTheOneTheAsmdefNeeds()
+        /// <summary>The part of an asmdef this test reads.</summary>
+        [Serializable]
+        private sealed class AsmdefConstraints
         {
-            Assert.That(DevCommandPolicy.BuildSymbol, Is.EqualTo("ARPG_DEV_TOOLS"));
+            public string name;
+            public string[] defineConstraints;
+        }
+
+        [Test]
+        public void TheBuildSymbol_IsInTheDevAsmdefsDefineConstraints()
+        {
+            // Application.dataPath is src/Game.Unity/Assets in the editor.
+            string path = Path.Combine(Application.dataPath, "Dev", "Game.Unity.Dev.asmdef");
+            Assert.That(File.Exists(path), Is.True, $"no asmdef at {path}");
+
+            var asmdef = JsonUtility.FromJson<AsmdefConstraints>(File.ReadAllText(path));
+            Assert.That(asmdef.name, Is.EqualTo("Game.Unity.Dev"));
+            Assert.That(asmdef.defineConstraints, Is.Not.Null.And.Not.Empty, "Game.Unity.Dev must have define constraints");
+
+            // Each constraint is an expression such as "UNITY_EDITOR || ARPG_DEV_TOOLS"; compare whole symbols, not substrings.
+            string[] symbols = asmdef.defineConstraints
+                .SelectMany(c => c.Split(new[] { ' ', '|', '&', '!', '(', ')' }, StringSplitOptions.RemoveEmptyEntries))
+                .ToArray();
+            Assert.That(symbols, Has.Member(DevCommandPolicy.BuildSymbol),
+                $"Game.Unity.Dev.asmdef's defineConstraints ({string.Join("; ", asmdef.defineConstraints)}) " +
+                $"must use DevCommandPolicy.BuildSymbol ({DevCommandPolicy.BuildSymbol})");
+            Assert.That(symbols, Has.Member("UNITY_EDITOR"), "the editor must always compile the dev tools");
         }
 
         [Test]

@@ -36,11 +36,11 @@ namespace Game.Dev
     /// what managed code contains, and a shipped game can be given a development player binary without rebuilding its
     /// scripts. Only a build made with the dev build profile, which sets <see cref="BuildSymbol"/>, has these tools.
     /// </para>
-    /// </remarks>
-    /// <remarks>
+    /// <para>
     /// DevCommandServerSystem reads this when the server world is created (its OnCreate), into the system, never into a
     /// static: with domain reload off, statics survive between play sessions, and toggling the menu item then entering
     /// play mode again must take effect.
+    /// </para>
     /// </remarks>
     public static class DevCommandPolicy
     {
@@ -48,6 +48,7 @@ namespace Game.Dev
 
         /// <summary>The scripting symbol that compiles Game.Unity.Dev into a build (set it in the dev build profile only).</summary>
         public const string BuildSymbol = "ARPG_DEV_TOOLS";
+
         public const string MenuPath = "ARPG/Dev/Allow Dev Commands";
 
         /// <summary>The decision, from the facts. Pure, for tests.</summary>
