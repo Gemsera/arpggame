@@ -1031,6 +1031,35 @@
                     "isPartOfComposite": false
                 }
             ]
+        },
+        {
+            "name": "Dev",
+            "id": "bb1ae4ef-08b4-4f55-84f3-27e8d62e3f0e",
+            "actions": [
+                {
+                    "name": "Console",
+                    "type": "Button",
+                    "id": "f1216fd1-efa1-4cf9-a1d5-62213499914d",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false,
+                    "priority": 0
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "5a309b17-a9c1-47c9-b61f-1bf9af1a0d59",
+                    "path": "<Keyboard>/backquote",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "Console",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
         }
     ],
     "controlSchemes": [
