@@ -8,7 +8,8 @@ namespace Game.Core.Tests.Dev
 {
     /// <summary>
     /// Data for the dev command and RollItem tests: the inventory fixture's bases, stats and containers, plus a ring that
-    /// drops from level 30 (high_ring, listed first, so it is the first 1x1 base that can drop), a ring that needs 15
+    /// drops from level 30 (high_ring: bases are sorted by id, and it comes before every other 1x1 base, so it is the
+    /// first 1x1 base that can drop), a ring that needs 15
     /// strength (mid_ring: a witch's 20 is enough until a negative bonus), six drop mods for rings
     /// (so a rare can roll 3 to 6), and drop rates whose most mods and highest cap are both 6.
     /// </summary>

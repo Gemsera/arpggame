@@ -353,10 +353,12 @@ namespace Game.Core.Tests.Dev
             DevResult all = Ok("bases");
 
             Assert.That(all.Lines, Has.Count.EqualTo(_data.ItemBases.Count));
-            Assert.That(all.Lines, Has.Member("great_sword  great_sword  2x4  weapon,two_hand  no requirements"));
+            Assert.That(all.Lines, Has.Member("great_sword  great_sword  2x4  two_hand,weapon  no requirements"),
+                "tags in registry order, which is sorted by id");
             Assert.That(all.Lines, Has.Member("needy_ring  ring  1x1  ring  str 30"));
             Assert.That(all.Lines, Has.Member("level_vest  body_armour  2x3  armour  level 10"));
-            Assert.That(all.Lines[0], Does.StartWith("high_ring  "), "data order");
+            Assert.That(all.Lines.Select(l => l.Split(' ')[0]), Is.Ordered.Using((IComparer<string>)StringComparer.Ordinal),
+                "registry order, which is sorted by id");
         }
 
         [Test]
@@ -366,7 +368,7 @@ namespace Game.Core.Tests.Dev
             Assert.That(Ok("bases TWO_HAND").Lines.Single(), Does.StartWith("great_sword  "), "a tag");
             Assert.That(Ok("bases body_armour").Lines, Has.Count.EqualTo(3), "a class: three vests");
             Assert.That(Ok("bases ring").Lines.Select(l => l.Split(' ')[0]),
-                Is.EqualTo(new[] { "high_ring", "mid_ring", "life_ring", "str_ring", "needy_ring" }));
+                Is.EqualTo(new[] { "high_ring", "life_ring", "mid_ring", "needy_ring", "str_ring" }));
         }
 
         [Test]

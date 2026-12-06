@@ -281,8 +281,9 @@ namespace Game.Core.Dev
         // --- bases ---
 
         /// <summary>
-        /// One line per item base, "rusted_axe  one_hand_axe  2x3  weapon,axe,one_hand  level 1, str 10", in data order.
-        /// The filter matches case-insensitively as part of the id, the class id or any tag.
+        /// One line per item base, "rusted_axe  one_hand_axe  2x3  axe,one_hand,weapon  level 1, str 10". Bases and tags come
+        /// in registry order, which the loaders sort by id (a TagSet keeps no file order). The filter matches
+        /// case-insensitively as part of the id, the class id or any tag.
         /// </summary>
         private static DevResult Bases(IReadOnlyList<string> args, DevContext c)
         {
