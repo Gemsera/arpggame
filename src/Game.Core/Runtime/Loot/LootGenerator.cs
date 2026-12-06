@@ -76,6 +76,55 @@ namespace Game.Core.Loot
             return whole + (random.NextFloat() < fraction ? 1 : 0);
         }
 
+        /// <summary>Most mods <see cref="RollItem"/> asks for on a rare when no drop rates are loaded.</summary>
+        public const int FallbackMaxRareMods = 6;
+
+        /// <summary>
+        /// Rolls one item of a chosen base, the way a drop is rolled once its base is picked: the same mod cap rule and
+        /// the same mod rolling (<see cref="ModRoller"/>, drop mods only). For tools such as the dev console.
+        /// </summary>
+        /// <remarks>
+        /// The rarity decides how many mods are asked for: Normal 0, Magic 1 or 2, Rare 3 up to the most mods any monster
+        /// can drop with (and that a mod cap can hold) in the drop rates, or <see cref="FallbackMaxRareMods"/> without drop
+        /// rates. A base with too few possible mods gets fewer, so the item's <see cref="Item.Rarity"/> can come out lower
+        /// than asked. Unlike a drop, the item stays identified unless <paramref name="unidentified"/> is set (and it has
+        /// mods). Draws from <paramref name="random"/> only; the same seed gives the same item.
+        /// </remarks>
+        /// <exception cref="ArgumentOutOfRangeException">The item level is below 1.</exception>
+        public static Item RollItem(ItemBaseDefinition itemBase, int itemLevel, ItemRarity rarity, GameData data,
+                                    GameRandom random, bool unidentified = false)
+        {
+            if (itemBase == null)
+                throw new ArgumentNullException(nameof(itemBase));
+            if (data == null)
+                throw new ArgumentNullException(nameof(data));
+            if (random == null)
+                throw new ArgumentNullException(nameof(random));
+            if (itemLevel < 1)
+                throw new ArgumentOutOfRangeException(nameof(itemLevel), itemLevel, "Item level must be 1 or higher.");
+
+            int modCount;
+            switch (rarity)
+            {
+                case ItemRarity.Normal:
+                    modCount = 0;
+                    break;
+                case ItemRarity.Magic:
+                    modCount = random.NextInt(1, 2);
+                    break;
+                default:
+                    int max = Math.Max(3, MaxRareMods(data.DropRates));
+                    modCount = random.NextInt(3, max);
+                    break;
+            }
+            int modCap = data.DropRates.IsEmpty ? modCount : RollModCap(data.DropRates.ModCapWeights, modCount, random);
+
+            Item item = MakeItem(itemBase, itemLevel, modCount, modCap, data, random);
+            if (unidentified && item.Mods.Count > 0)
+                item.MarkUnidentified();
+            return item;
+        }
+
         private static Item RollGear(LootRequest request, GameData data, MonsterDropRates monster, GameRandom random)
         {
             ItemBaseDefinition itemBase = RollBase(data.ItemBases, request.ItemLevel, random);
@@ -85,11 +134,40 @@ namespace Game.Core.Loot
             int modCount = RollModCount(monster.ModCountWeights, request.RarityBonus, data.DropRates.MaxRarityBonus, random);
             int modCap = RollModCap(data.DropRates.ModCapWeights, modCount, random);
 
-            var item = new Item(itemBase, request.ItemLevel, modCap, data.Mods, data.ModCategories);
-            ModRoller.AddRandomMods(item, modCount, data.Mods, ModSources.Drop, random);
+            Item item = MakeItem(itemBase, request.ItemLevel, modCount, modCap, data, random);
             if (item.Mods.Count > 0)
                 item.MarkUnidentified();
             return item;
+        }
+
+        /// <summary>A new item with up to <paramref name="modCount"/> random drop mods. Shared by drops and RollItem.</summary>
+        private static Item MakeItem(ItemBaseDefinition itemBase, int itemLevel, int modCount, int modCap, GameData data,
+                                     GameRandom random)
+        {
+            var item = new Item(itemBase, itemLevel, modCap, data.Mods, data.ModCategories);
+            ModRoller.AddRandomMods(item, modCount, data.Mods, ModSources.Drop, random);
+            return item;
+        }
+
+        /// <summary>The most mods a drop can have: the highest weighted mod count of any monster rarity, within the highest weighted cap.</summary>
+        private static int MaxRareMods(DropRates rates)
+        {
+            if (rates.IsEmpty)
+                return FallbackMaxRareMods;
+            int count = 0;
+            foreach (MonsterRarity monster in new[] { MonsterRarity.Normal, MonsterRarity.Magic, MonsterRarity.Rare, MonsterRarity.Unique })
+                count = Math.Max(count, HighestWeighted(rates.For(monster).ModCountWeights));
+            return Math.Min(count, HighestWeighted(rates.ModCapWeights));
+        }
+
+        private static int HighestWeighted(IReadOnlyList<int> weights)
+        {
+            for (int i = weights.Count - 1; i >= 0; i--)
+            {
+                if (weights[i] > 0)
+                    return i;
+            }
+            return 0;
         }
 
         private static ItemBaseDefinition RollBase(ItemBaseRegistry bases, int itemLevel, GameRandom random)
