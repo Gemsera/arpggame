@@ -23,7 +23,7 @@ namespace Game.Presentation
                 case MoveOutcome.NotFound: return "That item isn't there any more";
                 case MoveOutcome.BadTarget: return "Can't put it there";
                 case MoveOutcome.SlotDoesNotAccept: return "That slot doesn't take this item";
-                case MoveOutcome.Blocked: return "The other hand is in the way";
+                case MoveOutcome.Blocked: return "Another item blocks that slot"; // blocks are data-driven, not only hands
                 case MoveOutcome.RequirementsNotMet: return Requirements(unmet);
                 case MoveOutcome.NoRoom: return "No room in the backpack";
                 case MoveOutcome.CellsOccupied: return "Something is in the way";

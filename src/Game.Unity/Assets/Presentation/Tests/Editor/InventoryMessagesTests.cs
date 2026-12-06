@@ -40,6 +40,7 @@ namespace Game.Presentation.Tests
             Assert.That(InventoryMessages.Text(MoveOutcome.CellsOccupied), Is.EqualTo("Something is in the way"));
             Assert.That(InventoryMessages.Text(MoveOutcome.Dead), Is.EqualTo("Can't move items while dead"));
             Assert.That(InventoryMessages.Text(MoveOutcome.RequirementsNotMet), Is.EqualTo("Requirements not met"));
+            Assert.That(InventoryMessages.Text(MoveOutcome.Blocked), Is.EqualTo("Another item blocks that slot"));
         }
     }
 }

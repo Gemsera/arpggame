@@ -8,7 +8,8 @@ namespace Game.Core.Tests.Dev
 {
     /// <summary>
     /// Data for the dev command and RollItem tests: the inventory fixture's bases, stats and containers, plus a ring that
-    /// drops from level 30 (high_ring, listed first, so it is the first 1x1 base that can drop), six drop mods for rings
+    /// drops from level 30 (high_ring, listed first, so it is the first 1x1 base that can drop), a ring that needs 15
+    /// strength (mid_ring: a witch's 20 is enough until a negative bonus), six drop mods for rings
     /// (so a rare can roll 3 to 6), and drop rates whose most mods and highest cap are both 6.
     /// </summary>
     internal static class DevTestData
@@ -22,7 +23,8 @@ namespace Game.Core.Tests.Dev
             var folders = new Dictionary<string, string>(InventoryFixture.Folders);
             folders["item_bases"] = folders["item_bases"].Replace(
                 "{'bases': [",
-                "{'bases': [{'id': 'high_ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 30},");
+                "{'bases': [{'id': 'high_ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 30}," +
+                "{'id': 'mid_ring', 'class': 'ring', 'tags': ['ring'], 'drop_level': 1, 'requirements': {'strength': 15}},");
             folders["mods"] = "{'mods': [" +
                 string.Join(",", Enumerable.Range(1, 6).Select(i => RingMod("ring_mod_" + i))) + "]}";
             folders["drop_rates"] = "{'monster_rarities': {" +

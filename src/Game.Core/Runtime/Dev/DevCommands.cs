@@ -35,6 +35,8 @@ namespace Game.Core.Dev
     public static class DevCommands
     {
         public const int MaxLevel = 100;
+
+        /// <summary>Largest dev attribute bonus either way: str/dex/int take -10000 to 10000 (0 removes the bonus).</summary>
         public const int MaxAttributeBonus = 10000;
 
         /// <summary>
@@ -48,11 +50,12 @@ namespace Game.Core.Dev
             new DevCommandInfo("give", "give <base> [normal|magic|rare] [unid] [ilvl N]", "rolls an item into your backpack"),
             new DevCommandInfo("drop", "drop <base> [normal|magic|rare] [unid] [ilvl N]", "rolls an item onto the ground at your feet"),
             new DevCommandInfo("level", "level N", $"sets your level (1 to {MaxLevel})"),
-            new DevCommandInfo("str", "str N", "sets a dev bonus to strength (0 removes it)"),
-            new DevCommandInfo("dex", "dex N", "sets a dev bonus to dexterity (0 removes it)"),
-            new DevCommandInfo("int", "int N", "sets a dev bonus to intelligence (0 removes it)"),
+            new DevCommandInfo("str", "str N", $"sets a dev bonus to strength, -{MaxAttributeBonus} to {MaxAttributeBonus} (0 removes it)"),
+            new DevCommandInfo("dex", "dex N", $"sets a dev bonus to dexterity, -{MaxAttributeBonus} to {MaxAttributeBonus} (0 removes it)"),
+            new DevCommandInfo("int", "int N", $"sets a dev bonus to intelligence, -{MaxAttributeBonus} to {MaxAttributeBonus} (0 removes it)"),
             new DevCommandInfo("fill", "fill [base]", "fills every empty backpack cell with 1x1 items"),
             new DevCommandInfo("clear", "clear", "empties the backpack (not your equipment)"),
+            new DevCommandInfo("bases", "bases [filter]", "lists item bases: id, class, size, tags, requirements (filter: part of an id, class or tag)"),
             new DevCommandInfo("help", "help [command]", "lists the commands, or shows one"),
         };
 
@@ -78,6 +81,7 @@ namespace Game.Core.Dev
                     case "int": return Attribute(parsed.Args, context, 2, RequirementResolver.IntelligenceStat);
                     case "fill": return Fill(parsed.Args, context);
                     case "clear": return Clear(parsed.Args, context);
+                    case "bases": return Bases(parsed.Args, context);
                     case "help": return Help(parsed.Args);
                     default: return DevResult.Error($"unknown command '{parsed.Command}' (try 'help')");
                 }
@@ -150,8 +154,8 @@ namespace Game.Core.Dev
         {
             string name = statId == RequirementResolver.StrengthStat ? "str" : statId == RequirementResolver.DexterityStat ? "dex" : "int";
             if (args.Count != 1)
-                return DevResult.Error($"{name} needs one number from 0 to {MaxAttributeBonus}, e.g. '{name} 50'");
-            if (!DevCommandLine.TryNumber(args[0], name, 0, MaxAttributeBonus, out int bonus, out string error))
+                return DevResult.Error($"{name} needs one number from -{MaxAttributeBonus} to {MaxAttributeBonus}, e.g. '{name} 50'");
+            if (!DevCommandLine.TryNumber(args[0], name, -MaxAttributeBonus, MaxAttributeBonus, out int bonus, out string error))
                 return DevResult.Error(error);
             if (!c.Data.Stats.TryGetIndex(statId, out int statIndex))
                 return DevResult.Error($"this data has no '{statId}' stat");
@@ -167,7 +171,7 @@ namespace Game.Core.Dev
             else
             {
                 c.Character.SetStatSource(source, new[] { StatGrant.Plain(statIndex, bonus) });
-                lines.Add($"dev {statId} bonus +{bonus}");
+                lines.Add($"dev {statId} bonus {(bonus > 0 ? "+" : "")}{bonus}");
             }
             lines[0] += $" ({statId} now {StatText.Number(c.Character.Stats[statIndex])})";
             AddActivityChanges(before, Activity(c.Character), lines);
@@ -272,6 +276,52 @@ namespace Game.Core.Dev
                 c.World.Forget(item);
             }
             return DevResult.Success($"cleared {items.Count} item{(items.Count == 1 ? "" : "s")} from the backpack");
+        }
+
+        // --- bases ---
+
+        /// <summary>
+        /// One line per item base, "rusted_axe  one_hand_axe  2x3  weapon,axe,one_hand  level 1, str 10", in data order.
+        /// The filter matches case-insensitively as part of the id, the class id or any tag.
+        /// </summary>
+        private static DevResult Bases(IReadOnlyList<string> args, DevContext c)
+        {
+            if (args.Count > 1)
+                return DevResult.Error("bases takes at most one filter, e.g. 'bases axe'");
+            string filter = args.Count == 1 ? args[0] : null;
+
+            var lines = new List<string>();
+            var tags = new List<string>();
+            foreach (ItemBaseDefinition b in c.Data.ItemBases.All)
+            {
+                string classId = c.Data.ItemClasses[b.ClassIndex].Id;
+                tags.Clear();
+                for (int t = 0; t < c.Data.ItemTags.Count; t++)
+                {
+                    if (b.Tags.Contains(t))
+                        tags.Add(c.Data.ItemTags[t]);
+                }
+                if (filter != null && !Matches(b.Id, filter) && !Matches(classId, filter) && !tags.Exists(t => Matches(t, filter)))
+                    continue;
+                lines.Add($"{b.Id}  {classId}  {b.Size.Width}x{b.Size.Height}  " +
+                          $"{(tags.Count > 0 ? string.Join(",", tags) : "no tags")}  {Requirements(b.Requirements)}");
+            }
+            if (lines.Count == 0)
+                return DevResult.Error(filter == null ? "the data has no item bases" : $"no base matches '{filter}'");
+            return DevResult.Success(lines);
+        }
+
+        private static bool Matches(string text, string filter) => text.IndexOf(filter, StringComparison.OrdinalIgnoreCase) >= 0;
+
+        /// <summary>"level 1, str 10", only the parts above 0; "no requirements" for none.</summary>
+        private static string Requirements(ItemRequirements r)
+        {
+            var parts = new List<string>(4);
+            if (r.Level > 0) parts.Add($"level {r.Level}");
+            if (r.Strength > 0) parts.Add($"str {r.Strength}");
+            if (r.Dexterity > 0) parts.Add($"dex {r.Dexterity}");
+            if (r.Intelligence > 0) parts.Add($"int {r.Intelligence}");
+            return parts.Count > 0 ? string.Join(", ", parts) : "no requirements";
         }
 
         // --- help ---

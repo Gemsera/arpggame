@@ -52,6 +52,14 @@ namespace Game.Presentation
         private readonly List<InventorySlotBlocks.Equipped> _equipped = new List<InventorySlotBlocks.Equipped>();
         private readonly List<TooltipLine> _fallbackLines = new List<TooltipLine>();
 
+        // The hovered item's tooltip lines, rebuilt only when the hovered entry, its version, the attributes or the data
+        // change (not every frame). The entry is compared by reference: a Reset makes new entries.
+        private IReadOnlyList<TooltipLine> _tooltipLines;
+        private InventoryMirror.Entry _tooltipEntry;
+        private int _tooltipVersion;
+        private CharacterAttributes? _tooltipAttributes;
+        private GameData _tooltipData;
+
         private Func<Vector2, bool> _gate; // one delegate, so Unregister finds what Register added
         private InventoryPanelView _view;
         private VisualElement _viewRoot;
@@ -328,9 +336,23 @@ namespace Game.Presentation
                 hovered = _view.HoverSlot != null ? _view.ItemInSlot(_view.HoverSlot)
                     : _view.HoverCell.x >= 0 ? _view.ItemAtCell(_view.HoverCell.x, _view.HoverCell.y) : 0;
             if (hovered != 0 && mirror.TryGet(hovered, out InventoryMirror.Entry entry))
-                _view.Tooltip.Show(entry, TooltipLines(entry, data, attributes), RarityOf(entry), layerPos);
+                _view.Tooltip.Show(entry, CachedTooltipLines(entry, data, attributes), RarityOf(entry), layerPos);
             else
                 _view.Tooltip.Hide();
+        }
+
+        private IReadOnlyList<TooltipLine> CachedTooltipLines(InventoryMirror.Entry entry, GameData data, CharacterAttributes? attributes)
+        {
+            if (_tooltipLines == null || !ReferenceEquals(entry, _tooltipEntry) || entry.Version != _tooltipVersion
+                || !Nullable.Equals(attributes, _tooltipAttributes) || !ReferenceEquals(data, _tooltipData))
+            {
+                _tooltipLines = TooltipLines(entry, data, attributes);
+                _tooltipEntry = entry;
+                _tooltipVersion = entry.Version;
+                _tooltipAttributes = attributes;
+                _tooltipData = data;
+            }
+            return _tooltipLines;
         }
 
         private IReadOnlyList<TooltipLine> TooltipLines(InventoryMirror.Entry entry, GameData data, CharacterAttributes? attributes)

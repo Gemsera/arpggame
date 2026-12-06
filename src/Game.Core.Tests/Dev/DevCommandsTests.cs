@@ -236,6 +236,24 @@ namespace Game.Core.Tests.Dev
         }
 
         [Test]
+        public void Str_Negative_LowersStrength_AndTurnsAStrengthItemOffUntilRemoved()
+        {
+            Equip("mid_ring", "ring_1"); // needs 15; the witch has 20
+
+            Assert.That(Ok("str -10").Lines,
+                Is.EqualTo(new[] { "dev strength bonus -10 (strength now 10)", "now inactive: mid_ring (ring_1)" }));
+            Assert.That(Ok("str 0").Lines,
+                Is.EqualTo(new[] { "removed the dev strength bonus (strength now 20)", "now active again: mid_ring (ring_1)" }));
+        }
+
+        [Test]
+        public void Attributes_GoBelowZero_WithNoFloor()
+        {
+            Assert.That(Ok("str -30").Lines.Single(), Is.EqualTo("dev strength bonus -30 (strength now -10)"));
+            Assert.That(Ok("int -10000").Lines.Single(), Is.EqualTo("dev intelligence bonus -10000 (intelligence now -9980)"));
+        }
+
+        [Test]
         public void DexAndInt_HaveTheirOwnBonuses()
         {
             Ok("str 100");
@@ -250,10 +268,11 @@ namespace Game.Core.Tests.Dev
         [Test]
         public void Attribute_Errors()
         {
-            Assert.That(Error("str"), Is.EqualTo("str needs one number from 0 to 10000, e.g. 'str 50'"));
-            Assert.That(Error("dex 1 2"), Is.EqualTo("dex needs one number from 0 to 10000, e.g. 'dex 50'"));
-            Assert.That(Error("int -1"), Is.EqualTo("'int' needs a number from 0 to 10000; got '-1'"));
-            Assert.That(Error("str 10001"), Is.EqualTo("'str' needs a number from 0 to 10000; got '10001'"));
+            Assert.That(Error("str"), Is.EqualTo("str needs one number from -10000 to 10000, e.g. 'str 50'"));
+            Assert.That(Error("dex 1 2"), Is.EqualTo("dex needs one number from -10000 to 10000, e.g. 'dex 50'"));
+            Assert.That(Error("int -10001"), Is.EqualTo("'int' needs a number from -10000 to 10000; got '-10001'"));
+            Assert.That(Error("str 10001"), Is.EqualTo("'str' needs a number from -10000 to 10000; got '10001'"));
+            Assert.That(Error("str --5"), Is.EqualTo("'str' needs a number from -10000 to 10000; got '--5'"));
             Assert.That(_witch.Stats[_data.Stats.GetIndex("strength")], Is.EqualTo(20));
         }
 
@@ -326,6 +345,37 @@ namespace Game.Core.Tests.Dev
             Assert.That(Error("clear all"), Is.EqualTo("clear takes no arguments"));
         }
 
+        // --- bases ---
+
+        [Test]
+        public void Bases_ListsEveryBase_WithClassSizeTagsAndRequirements()
+        {
+            DevResult all = Ok("bases");
+
+            Assert.That(all.Lines, Has.Count.EqualTo(_data.ItemBases.Count));
+            Assert.That(all.Lines, Has.Member("great_sword  great_sword  2x4  weapon,two_hand  no requirements"));
+            Assert.That(all.Lines, Has.Member("needy_ring  ring  1x1  ring  str 30"));
+            Assert.That(all.Lines, Has.Member("level_vest  body_armour  2x3  armour  level 10"));
+            Assert.That(all.Lines[0], Does.StartWith("high_ring  "), "data order");
+        }
+
+        [Test]
+        public void Bases_Filter_MatchesPartOfTheIdClassOrATag_IgnoringCase()
+        {
+            Assert.That(Ok("bases needy").Lines, Is.EqualTo(new[] { "needy_ring  ring  1x1  ring  str 30" }));
+            Assert.That(Ok("bases TWO_HAND").Lines.Single(), Does.StartWith("great_sword  "), "a tag");
+            Assert.That(Ok("bases body_armour").Lines, Has.Count.EqualTo(3), "a class: three vests");
+            Assert.That(Ok("bases ring").Lines.Select(l => l.Split(' ')[0]),
+                Is.EqualTo(new[] { "high_ring", "mid_ring", "life_ring", "str_ring", "needy_ring" }));
+        }
+
+        [Test]
+        public void Bases_Errors()
+        {
+            Assert.That(Error("bases nope"), Is.EqualTo("no base matches 'nope'"));
+            Assert.That(Error("bases ring vest"), Is.EqualTo("bases takes at most one filter, e.g. 'bases axe'"));
+        }
+
         // --- help, unknown, robustness ---
 
         [Test]
@@ -334,7 +384,7 @@ namespace Game.Core.Tests.Dev
             DevResult all = Ok("help");
             Assert.That(all.Lines, Has.Count.EqualTo(DevCommands.All.Count));
             Assert.That(all.Lines[0], Is.EqualTo("give <base> [normal|magic|rare] [unid] [ilvl N]: rolls an item into your backpack"));
-            foreach (string name in new[] { "give", "drop", "level", "str", "dex", "int", "fill", "clear", "help" })
+            foreach (string name in new[] { "give", "drop", "level", "str", "dex", "int", "fill", "clear", "bases", "help" })
                 Assert.That(DevCommands.All.Any(i => i.Name == name), Is.True, name);
 
             Assert.That(Ok("help LEVEL").Lines, Is.EqualTo(new[] { "level N: sets your level (1 to 100)" }));
