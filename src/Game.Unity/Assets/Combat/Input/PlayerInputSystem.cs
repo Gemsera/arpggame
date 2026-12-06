@@ -16,6 +16,11 @@ namespace Game.Combat
     /// skill until released (<see cref="SkillClickGate"/>). The only place raw input is read; netcode sends the intents
     /// to the server.
     /// </summary>
+    /// <remarks>
+    /// While <see cref="TextInputGate.IsTyping"/> (the dev console is open), the command is still written every tick, but
+    /// neutral: no movement and no skill. Skipping the write instead would leave the last command in place, so a held W
+    /// would keep the character walking while the player types.
+    /// </remarks>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     [UpdateInGroup(typeof(GhostInputSystemGroup))]
     public sealed partial class PlayerInputSystem : SystemBase
@@ -59,8 +64,16 @@ namespace Game.Combat
             if (camera == null)
                 camera = Camera.main;
 
-            PlayerCommand command = MoveInputMath.FromStick(stick, yaw);
-            command.UseSkill = useSkill;
+            PlayerCommand command;
+            if (TextInputGate.IsTyping)
+            {
+                command = default; // neutral: no movement intent, no skill
+            }
+            else
+            {
+                command = MoveInputMath.FromStick(stick, yaw);
+                command.UseSkill = useSkill;
+            }
 
             foreach (var (playerCommand, transform) in SystemAPI.Query<RefRW<PlayerCommand>, RefRO<LocalTransform>>()
                          .WithAll<GhostOwnerIsLocal, Player>())

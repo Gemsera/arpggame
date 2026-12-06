@@ -1,0 +1,9 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
+    <Style src="DevConsole.uss" />
+    <ui:VisualElement name="dev-console-layer" class="dev-layer" picking-mode="Ignore">
+        <ui:VisualElement name="dev-console-panel" class="dev-panel" picking-mode="Position">
+            <ui:ScrollView name="dev-console-log" class="dev-log" mode="Vertical" horizontal-scroller-visibility="Hidden" />
+            <ui:TextField name="dev-console-input" class="dev-input" max-length="200" />
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

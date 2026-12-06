@@ -17,5 +17,8 @@ namespace Game.Combat
 
         /// <summary>Loot generation.</summary>
         public RandomState Loot;
+
+        /// <summary>Dev console rolls (give, drop), so testing never moves the loot or combat rolls.</summary>
+        public RandomState Dev;
     }
 }

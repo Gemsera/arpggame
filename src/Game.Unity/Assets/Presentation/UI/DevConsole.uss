@@ -1,0 +1,66 @@
+/* Dev console (editor and ARPG_DEV_TOOLS builds only). Colours and sizes are placeholders. */
+
+.dev-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.dev-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+/* Hidden until the console opens it (display is set by code). */
+.dev-panel {
+    display: none;
+    position: absolute;
+    left: 16px;
+    top: 16px;
+    width: 55%;
+    height: 40%;
+    padding: 6px;
+    background-color: rgba(8, 8, 10, 0.9);
+    border-width: 1px;
+    border-color: rgb(70, 70, 80);
+    border-radius: 3px;
+}
+
+.dev-log {
+    flex-grow: 1;
+    margin-bottom: 4px;
+}
+
+.dev-line {
+    font-size: 13px;
+    color: rgb(200, 200, 200);
+    white-space: normal;
+    margin: 0;
+    padding: 0 2px;
+}
+
+.dev-line--sent {
+    color: rgb(140, 170, 220);
+}
+
+.dev-line--ok {
+    color: rgb(170, 220, 160);
+}
+
+.dev-line--error {
+    color: rgb(235, 120, 110);
+}
+
+.dev-line--info {
+    color: rgb(150, 150, 150);
+}
+
+.dev-input {
+    margin: 0;
+    font-size: 13px;
+}

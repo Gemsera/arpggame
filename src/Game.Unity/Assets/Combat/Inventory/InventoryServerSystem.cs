@@ -90,6 +90,14 @@ namespace Game.Combat
         /// <summary>Items with a handle now. For checks and tests.</summary>
         public int HandleCount => _handles.Count;
 
+        /// <summary>
+        /// Forgets the handle of an item that left the game for good outside a move (the dev console's clear), so the table
+        /// doesn't keep it alive. Safe to call for an item without a handle, or twice: DropGoneRecords later releases the
+        /// last-sent items again, and releasing a released item does nothing. The next sync still sends ItemGone for it,
+        /// because the last-sent state keeps the handle number.
+        /// </summary>
+        public bool ReleaseHandle(Item item) => item != null && _handles.Release(item);
+
         protected override void OnUpdate()
         {
             ReadRequests();

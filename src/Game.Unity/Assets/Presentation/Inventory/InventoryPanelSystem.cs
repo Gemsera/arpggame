@@ -25,7 +25,8 @@ namespace Game.Presentation
     /// move is pending lets it settle. Left click picks up and places; Ctrl+left click sends Auto at once (the item doesn't
     /// stay on the cursor). Right click, UI/Cancel (Esc) or a click outside the panel puts a held item back; Esc with
     /// nothing held closes the panel. UI/Cancel is enabled here if nothing else enabled it (that one action, not the UI
-    /// map), and disabled again on destroy only if this system enabled it.
+    /// map), and disabled again on destroy only if this system enabled it. While <see cref="TextInputGate.IsTyping"/> (the
+    /// dev console is open) I and Esc are ignored, so typing an "i" doesn't toggle the panel.
     /// </para>
     /// <para>
     /// UiPointerGate: true while the panel is open and the pointer is over it (by panel.Pick, as UI Toolkit hits it), and
@@ -100,8 +101,9 @@ namespace Game.Presentation
                 return;
             _view.Build(data);
 
-            // 3. Input.
-            HandleKeys();
+            // 3. Input (keys are the text field's while typing).
+            if (!TextInputGate.IsTyping)
+                HandleKeys();
             if (_view.IsOpen)
             {
                 _view.TakeClicks(_clicks);

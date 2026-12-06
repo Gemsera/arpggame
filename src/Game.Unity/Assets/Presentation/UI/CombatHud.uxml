@@ -1,5 +1,6 @@
 <ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:uie="UnityEditor.UIElements" editor-extension-mode="False">
     <ui:Template name="Inventory" src="Inventory.uxml" />
+    <ui:Template name="DevConsole" src="DevConsole.uxml" />
     <Style src="CombatHud.uss" />
     <ui:VisualElement name="hud" class="hud" picking-mode="Ignore">
         <ui:VisualElement name="ground-labels" class="hud-ground-labels" picking-mode="Ignore" />
@@ -10,6 +11,7 @@
             <ui:Label name="respawn-text" text="Respawning…" class="hud-death__timer" picking-mode="Ignore" />
         </ui:VisualElement>
         <ui:Instance template="Inventory" name="inventory" class="inv-root" picking-mode="Ignore" />
+        <ui:Instance template="DevConsole" name="dev-console" class="dev-root" picking-mode="Ignore" />
         <ui:VisualElement class="hud-bottom" picking-mode="Ignore">
             <ui:VisualElement name="plates" class="hud-plates" picking-mode="Ignore" />
             <ui:VisualElement class="hud-life" picking-mode="Ignore">

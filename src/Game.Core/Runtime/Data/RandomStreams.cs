@@ -16,10 +16,16 @@ namespace Game.Core.Data
         /// <summary>Loot generation.</summary>
         public const ulong LootStream = 2;
 
+        /// <summary>Dev console commands (give, drop): their rolls never move the loot or combat streams.</summary>
+        public const ulong DevStream = 3;
+
         /// <summary>The combat stream for a seed.</summary>
         public static RandomState Combat(ulong seed) => RandomState.Create(seed, CombatStream);
 
         /// <summary>The loot stream for a seed.</summary>
         public static RandomState Loot(ulong seed) => RandomState.Create(seed, LootStream);
+
+        /// <summary>The dev console stream for a seed.</summary>
+        public static RandomState Dev(ulong seed) => RandomState.Create(seed, DevStream);
     }
 }

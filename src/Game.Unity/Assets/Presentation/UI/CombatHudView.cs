@@ -7,8 +7,9 @@ namespace Game.Presentation
     /// <summary>
     /// The player HUD built from CombatHud.uxml: life as a bar with "current / max", the plate pips, the death panel with
     /// the respawn countdown, the damage numbers layer (<see cref="Numbers"/>) and the inventory panel's root
-    /// (<see cref="InventoryRoot"/>, drawn by InventoryPanelSystem). Only changes the UI when a shown
-    /// value changes.
+    /// (<see cref="InventoryRoot"/>, drawn by InventoryPanelSystem) and the dev console's root (<see cref="DevConsoleRoot"/>,
+    /// used by Game.Unity.Dev's console in the editor and ARPG_DEV_TOOLS builds). Only changes the UI when a shown value
+    /// changes.
     /// </summary>
     public sealed class CombatHudView
     {
@@ -79,6 +80,10 @@ namespace Game.Presentation
                                  "panel. Is the Panel Renderer's Source Asset the current CombatHud.uxml?");
             else
                 FillAndIgnorePointer(view.InventoryRoot);
+            // No warning when missing: release builds have no console, and the console itself reports a missing root.
+            view.DevConsoleRoot = documentRoot.Q<VisualElement>("dev-console");
+            if (view.DevConsoleRoot != null)
+                FillAndIgnorePointer(view.DevConsoleRoot);
             return view;
         }
 
@@ -87,6 +92,12 @@ namespace Game.Presentation
         /// the pointer itself; only the panel inside it takes clicks.
         /// </summary>
         public VisualElement InventoryRoot { get; private set; }
+
+        /// <summary>
+        /// The dev console's instance (DevConsole.uxml); null when the document has none. Fills the screen and ignores the
+        /// pointer itself, like <see cref="InventoryRoot"/>; hidden (by its USS) until the console opens it.
+        /// </summary>
+        public VisualElement DevConsoleRoot { get; private set; }
 
         private static void FillAndIgnorePointer(VisualElement element)
         {

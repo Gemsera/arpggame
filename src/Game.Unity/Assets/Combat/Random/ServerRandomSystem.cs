@@ -21,6 +21,7 @@ namespace Game.Combat
                 Seed = seed,
                 Combat = RandomStreams.Combat(seed),
                 Loot = RandomStreams.Loot(seed),
+                Dev = RandomStreams.Dev(seed),
             };
 
             Entity entity = state.EntityManager.CreateEntity(typeof(ServerRandom));
@@ -28,7 +29,7 @@ namespace Game.Combat
             state.EntityManager.SetName(entity, "ServerRandom");
 
             Debug.Log($"[Combat] Server random: seed {seed}, combat stream {RandomStreams.CombatStream}, " +
-                      $"loot stream {RandomStreams.LootStream}.");
+                      $"loot stream {RandomStreams.LootStream}, dev stream {RandomStreams.DevStream}.");
             state.Enabled = false; // nothing to do per frame
         }
     }

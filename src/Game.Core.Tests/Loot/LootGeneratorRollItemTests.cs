@@ -136,6 +136,8 @@ namespace Game.Core.Tests.Loot
 
         // A verbatim copy of LootGenerator.Roll and its helpers as they were before RollItem was added (commit 3d2d767).
         // Don't change it to match new behaviour: it is the "before" side of the comparison above.
+        // It guards only the RollItem refactor (drops must roll the same after sharing MakeItem). The next time the drop
+        // rules change on purpose, delete this copy together with Drops_RollExactlyAsBeforeTheRefactor_ForTheSameSeeds.
 
         private static IReadOnlyList<Item> ReferenceRoll(LootRequest request, GameData data)
         {

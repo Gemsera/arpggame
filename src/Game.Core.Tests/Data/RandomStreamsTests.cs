@@ -12,6 +12,7 @@ namespace Game.Core.Tests.Data
             // Renumbering would change what every logged seed reproduces.
             Assert.That(RandomStreams.CombatStream, Is.EqualTo(1UL));
             Assert.That(RandomStreams.LootStream, Is.EqualTo(2UL));
+            Assert.That(RandomStreams.DevStream, Is.EqualTo(3UL));
         }
 
         [Test]
@@ -25,6 +26,23 @@ namespace Game.Core.Tests.Data
                 anyDifferent |= combat.NextUInt() != loot.NextUInt();
 
             Assert.That(anyDifferent, Is.True);
+        }
+
+        [Test]
+        public void TheDevStream_DiffersFromLootAndCombat_AndIsTheSameAsCreatingItDirectly()
+        {
+            RandomState dev = RandomStreams.Dev(12345), loot = RandomStreams.Loot(12345), combat = RandomStreams.Combat(12345);
+            RandomState direct = RandomState.Create(12345, RandomStreams.DevStream);
+
+            bool differsFromLoot = false, differsFromCombat = false;
+            for (int i = 0; i < 20; i++)
+            {
+                uint d = dev.NextUInt();
+                Assert.That(direct.NextUInt(), Is.EqualTo(d));
+                differsFromLoot |= d != loot.NextUInt();
+                differsFromCombat |= d != combat.NextUInt();
+            }
+            Assert.That(differsFromLoot && differsFromCombat, Is.True);
         }
 
         [Test]

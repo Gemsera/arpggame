@@ -3,7 +3,15 @@
   "rootNamespace": "Game.Dev",
   "references": [
     "Game.Core",
-    "Game.Unity.Data"
+    "Game.Unity.Data",
+    "Game.Combat",
+    "Game.Presentation",
+    "Unity.Entities",
+    "Unity.NetCode",
+    "Unity.Collections",
+    "Unity.Mathematics",
+    "Unity.Transforms",
+    "Unity.InputSystem"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
@@ -11,7 +19,9 @@
   "overrideReferences": false,
   "precompiledReferences": [],
   "autoReferenced": false,
-  "defineConstraints": [],
+  "defineConstraints": [
+    "UNITY_EDITOR || ARPG_DEV_TOOLS"
+  ],
   "versionDefines": [],
   "noEngineReferences": false
 }

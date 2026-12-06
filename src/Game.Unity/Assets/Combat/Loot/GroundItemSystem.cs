@@ -21,6 +21,7 @@ namespace Game.Combat
     /// <remarks>
     /// Runs after <see cref="DeathSystem"/> (which writes the deaths) and before <see cref="CombatEventSystem"/> (which
     /// sends and clears them). Drops land at the dead monster's height; there is no ground or wall check yet.
+    /// <see cref="SpawnAt"/> puts single items down for other systems (the dev console).
     /// </remarks>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -48,8 +49,29 @@ namespace Game.Combat
                 EntityManager.DestroyEntity(groundItem);
         }
 
+        /// <summary>
+        /// Puts an item on the ground at a position, outside the death flow (the dev console's drop command). The item
+        /// goes in the roster like any drop. False, with a reason, when there is no ground item prefab.
+        /// </summary>
+        public bool SpawnAt(Item item, float3 position, out string error)
+        {
+            if (item == null)
+                throw new System.ArgumentNullException(nameof(item));
+            if (!_prefabQuery.TryGetSingleton(out GroundItemPrefab prefab) || prefab.Prefab == Entity.Null)
+            {
+                error = "no ground item prefab (add Ground Item Settings Authoring to the combat subscene)";
+                return false;
+            }
+            Spawn(prefab.Prefab, position, item);
+            error = null;
+            return true;
+        }
+
+        private EntityQuery _prefabQuery;
+
         protected override void OnCreate()
         {
+            _prefabQuery = GetEntityQuery(ComponentType.ReadOnly<GroundItemPrefab>());
             RequireForUpdate<CombatQueues>();
             RequireForUpdate<ServerRandom>();
         }
@@ -98,7 +120,7 @@ namespace Game.Combat
                 for (int i = 0; i < pile.Items.Count; i++)
                 {
                     GroundVector at = DropScatter.Position(centre, i, spacing, pile.StartAngle);
-                    Spawn(prefab.Prefab, new float3(at.X, death.Position.y, at.Z), pile.Items[i], data);
+                    Spawn(prefab.Prefab, new float3(at.X, death.Position.y, at.Z), pile.Items[i]);
                 }
                 if (CombatDebugOptions.LogLoot)
                     Debug.Log(Describe(death, pile));
@@ -109,7 +131,7 @@ namespace Game.Combat
             SystemAPI.SetSingleton(random);
         }
 
-        private void Spawn(Entity prefab, float3 position, Item item, GameData data)
+        private void Spawn(Entity prefab, float3 position, Item item)
         {
             Entity entity = EntityManager.Instantiate(prefab);
             LocalTransform transform = EntityManager.GetComponentData<LocalTransform>(entity);
